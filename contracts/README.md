@@ -27,7 +27,7 @@ React + Vite + Tailwind, the same pages and components. Data was not copied; it 
   record and is never replaced. Its last section lists the signature details (time, signer, IP, guid, document
   hash). It is downloaded from the signed document window ("הורדת המסמך החתום") and attached to the sales@ email.
   The browser export (`src/lib/exportPdf.js`) stays as the second button, a picture of the on-screen view.
-- A new signature emails sales@pro-algorithm.co.il through Toro (cars-server `contracts/routes/contractsController.js`)
+- A new signature emails sales@pro-algo.com through Toro (cars-server `contracts/routes/contractsController.js`)
   with the signed PDF attached: the site sends only the signature's guid, Toro reads the details and the PDF from
   `/api/contracts/notice` (answers once, within 30 minutes) and sends the mail.
 
