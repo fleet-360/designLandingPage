@@ -2,13 +2,13 @@
 // one POST to InforU's API v2 with the account's token as the Authorization header, and
 // { Data: { Message, Recipients: [{ Phone }], Settings: { Sender } } }.
 // Needs INFORU_TOKEN (Vercel: landing-page-build -> Settings -> Environment Variables; the value Toro's
-// server has under the same name). Optional: INFORU_URL, and SMS_SENDER, the name the client sees as the
-// sender (up to 11 Latin letters or digits, approved in the InforU account).
+// server has under the same name). The sender the client sees is "Toro Israel", the name the InforU account
+// already sends under from Toro. Optional: INFORU_URL, and SMS_SENDER for another approved sender name.
 import { query } from "./db.js";
 import { mobileIL } from "./sales.js";
 
 const URL_DEFAULT = "https://capi.inforu.co.il/api/v2/SMS/SendSms";
-const SENDER_DEFAULT = "ProAlgo";
+const SENDER_DEFAULT = "Toro Israel";
 
 export const smsConfigured = () => Boolean(process.env.INFORU_TOKEN);
 

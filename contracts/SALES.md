@@ -166,7 +166,7 @@ The site trusts Toro's calls by its IP (`api/_lib/toro.js`), the same as `/api/p
   `CRM_EVENTS_URL` = the address of the CRM's `salesEvent` function. Optional: `LIVE_URL` (the live tool,
   default `https://proalgo-live.vercel.app`), `SALES_PUBLIC_URL` (default `https://www.pro-algo.com`).
 - **Text messages:** `INFORU_TOKEN` = the InforU token Toro's server has under the same name. Optional:
-  `SMS_SENDER`, the sender name the client sees (default `ProAlgo`; it has to be approved in the InforU account).
+  `SMS_SENDER`, the sender name the client sees (default `Toro Israel`, the name the account already sends under from Toro).
 
 - **Calendar (directly from the site):**
   1. In Google Cloud, in a project of Pro Algo's own account: enable the Google Calendar API, create a
