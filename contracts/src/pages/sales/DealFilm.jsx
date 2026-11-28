@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { api, fileToDataUrl } from "@/sales/lib";
+import { withTicket } from "@/sales/embed";
 import DemoFilm, { VideoFilm } from "../../client/DemoFilm.jsx";
 import { Card, run, useApi } from "./AdminUi.jsx";
 import { t } from "@/i18n";
@@ -186,7 +187,7 @@ export default function DealFilm({ id, draft, onDraft, project, summary }) {
 
   if (!data) return <Card title={t("סרטון דמו")}><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></Card>;
 
-  const fileUrl = (kind, v) => `/api/sales/deal-file?${where()}&kind=${kind}&v=${v}`;
+  const fileUrl = (kind, v) => withTicket(`/api/sales/deal-file?${where()}&kind=${kind}&v=${v}`);
   const demoUrl = film?.hasDemo ? fileUrl("demo", film.demoV) : null;
   const logoUrl = film?.hasLogo ? fileUrl("logo", film.logoV) : null;
   const scenes = film?.script?.scenes || [];

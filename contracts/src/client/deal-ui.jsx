@@ -125,7 +125,7 @@ function Node({ stop }) {
     );
   }
   if (stop.state === "value") {
-    return <span className="grid h-10 w-10 place-items-center rounded-full border-[5px] border-emerald-600 bg-emerald-500 text-white shadow-sm">{Icon && <Icon className="h-4 w-4" strokeWidth={2.5} />}</span>;
+    return <span className="grid h-10 w-10 place-items-center rounded-full border-[5px] border-[#1F7A55] bg-[#1F7A55] text-white shadow-sm">{Icon && <Icon className="h-4 w-4" strokeWidth={2.5} />}</span>;
   }
   return <span className="grid h-10 w-10 place-items-center rounded-full border-[5px] border-[#6A4330] bg-white text-[#6A4330] shadow-sm">{Icon && <Icon className="h-4 w-4" strokeWidth={2.5} />}</span>;
 }
@@ -135,9 +135,9 @@ function Label({ stop, className = "", style }) {
   return (
     <div className={className} style={style}>
       <p className={`text-[15px] font-extrabold leading-tight ${here ? "text-[#E0432F]" : ""}`} style={here ? undefined : { color: INK }}>{stop.t}</p>
-      <p className={`mt-0.5 text-[13px] leading-snug ${stop.state === "value" ? "font-semibold text-emerald-700" : stop.s.includes("₪") ? "font-bold text-[#6A4330]" : "text-[#6A4330]"}`}>{stop.s}</p>
+      <p className={`mt-0.5 text-[13px] leading-snug ${stop.state === "value" ? "font-semibold text-[#1F7A55]" : stop.s.includes("₪") ? "font-bold text-[#6A4330]" : "text-[#6A4330]"}`}>{stop.s}</p>
       {stop.s2 && <p className="text-[12px] leading-snug text-[#6A4330]">{stop.s2}</p>}
-      {stop.drop && <p className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 text-[11px] font-semibold text-emerald-700"><TrendingDown className="h-3 w-3" />{t("המחיר יורד")}</p>}
+      {stop.drop && <p className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-[#9ED9C3]/45 px-1.5 text-[11px] font-semibold text-[#1F7A55]"><TrendingDown className="h-3 w-3" />{t("המחיר יורד")}</p>}
     </div>
   );
 }
@@ -239,9 +239,9 @@ export function PayHow({ order }) {
   return (
     <div className="mt-4 space-y-3">
       {p.checks && checks.length > 0 && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-          <p className="text-[15px] font-bold text-amber-950">{t("חשוב: נא להכין את השיקים מראש")}</p>
-          <p className="mt-1 text-sm text-amber-950/90">
+        <div className="pa-warn rounded-2xl p-4">
+          <p className="text-[15px] font-bold">{t("חשוב: נא להכין את השיקים מראש")}</p>
+          <p className="mt-1 text-sm">
             {checks.length === 1 ? t("שיק אחד") : t("{n} שיקים", { n: checks.length })} {t("לפקודת {payee}. כל שיק על הסכום", { payee: p.checks.payee })} <strong>{t('כולל מע"מ')}</strong> {t("ובתאריך שלו:")}
           </p>
           <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
@@ -252,7 +252,7 @@ export function PayHow({ order }) {
               </li>
             ))}
           </ul>
-          <p className="mt-3 flex items-start gap-2 text-sm font-medium text-amber-950">
+          <p className="mt-3 flex items-start gap-2 text-sm font-medium">
             <Truck className="mt-0.5 h-4 w-4 shrink-0" />
             {p.checks.pickupDate
               ? <span>{t("שליח מטעמנו יגיע לאסוף את השיקים ב-")}<span className="pa-num">{dmy(p.checks.pickupDate)}</span>{t(". כדאי שיהיו מוכנים עד אז.")}</span>

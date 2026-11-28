@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { CheckCircle2, Upload, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,6 +56,10 @@ export default function SalesSettings() {
       <PageHeader title={t("הגדרות מכירות")} subtitle={t("הפרטים שמופיעים בהזמנות, בהסכמים ובמיילים ללקוחות")}>
         <Button onClick={save} disabled={busy}>{busy ? t("שומר...") : t("שמירה")}</Button>
       </PageHeader>
+
+      <Card title={t("נוסח ההסכם")} actions={<Button size="sm" variant="outline" asChild><Link to="/sales/agreement">{t("עריכת הנוסח")}</Link></Button>}>
+        <p className="text-sm text-muted-foreground">{t("הסעיפים של ההסכם שכל לקוח חותם עליו. מנהל יכול לשנות סעיף, להוסיף או למחוק. התאמה ללקוח אחד עושים בטופס העסקה שלו.")}</p>
+      </Card>
 
       <Card title={t("החברה")}>
         <div className="grid gap-3 sm:grid-cols-2">

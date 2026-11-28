@@ -126,7 +126,47 @@ The site trusts Toro's calls by its IP (`api/_lib/toro.js`), the same as `/api/p
 | `POST /proAlgoSales/grow/notifyCard` | Grow's callback → `/api/billing/card` |
 | `POST /proAlgoSales/billing/run` | charges what `/api/billing/due` hands out, invoices, reports to `/api/billing/result` (Toro's own 08:00 cron) |
 
+## The CRM, the ROI plan, text messages
+
+- **From a client's card in the CRM** (Pro-Quote, a Base44 app): the card opens these screens in a frame,
+  at `/contracts/sales/discovery/new`, `/contracts/sales/deals/new` or an existing document's screen, with
+  `#ct=<ticket>&p=<the client's details>` after the address. The CRM signs the ticket for the sales person
+  (`api/_lib/crm.js`); the page keeps it in memory and sends it as `X-Crm-Ticket` with every request, since a
+  browser does not send the sign-in cookie from inside another site's frame. A ticket opens the sales screens
+  only (spec requests, deals, their files, the settings to read), names the sales person in the history, and
+  carries their email for "send to myself". Changing the settings or the agreement's text needs the admin
+  sign-in or a ticket the CRM marked as a manager's. `vercel.json` lets `/contracts`, `/discovery/` and
+  `/deal/` be framed by `*.base44.app` and `*.base44.com` only; add the CRM's own domain there if it has one.
+- **The client's stage in the CRM moves by itself:** creating a spec request or a deal, the client's first
+  visit, a payment, a booked meeting, an approval, a signature and a cancellation are each reported to
+  `CRM_EVENTS_URL` (the CRM's `salesEvent` function) with the document's `crm_client_id`. A report that did
+  not arrive is in the document's history as "הסטטוס ב-CRM לא התעדכן"; the document itself is never held back.
+- **The card's list:** the CRM's server reads a client's documents from `POST /api/crm/docs { clientId, emails }`
+  (Bearer `CRM_LINK_SECRET`).
+- **Who gets the link:** the forms and "שליחה ללקוח" on a document's screen take `to` (more of the client's
+  addresses), `cc` (the sender), `sms` (mobiles), `skipMain` and `emailOff`. Text messages go through InforU
+  the way Toro sends them (`api/_lib/sms.js`), and are kept in `sales.sms`.
+- **Preview:** `POST /api/sales/discovery?preview=1` and `POST /api/sales/deals?preview=page` answer the
+  client's page for what is in the form, saving nothing; the page is shown at `/discovery/preview` or
+  `/deal/preview`. A saved document's own link with `?peek=1`, opened by someone working in the system, does
+  not count as the client's visit.
+- **The ROI plan** (the live tool, proalgo-live, writes it during the sales call): a spec request keeps its
+  link (`roi`), and shows it on the client's page unless sales turned that off. With it, the key lines are
+  written from the plan and the call (`api/_lib/live.js` reads them from the tool's server).
+- **The agreement's text:** a manager edits the text every new deal gets at `/contracts/sales/agreement`
+  (kept in `sales.settings`, key `agreement`), and one deal's own text in that deal's form
+  (`data.agreement`: clause texts replaced, special clauses added as a last section). A deal can be edited
+  until the client signs; if they already approved the order, the edit takes the approval back and they
+  approve again.
+
 ## What has to be set up once
+
+- **The CRM link:** in Vercel (landing-page-build → Settings → Environment Variables): `CRM_LINK_SECRET` =
+  a long random value, the same one set in the CRM (Base44 secrets) and in the live tool's Vercel project;
+  `CRM_EVENTS_URL` = the address of the CRM's `salesEvent` function. Optional: `LIVE_URL` (the live tool,
+  default `https://proalgo-live.vercel.app`), `SALES_PUBLIC_URL` (default `https://www.pro-algo.com`).
+- **Text messages:** `INFORU_TOKEN` = the InforU token Toro's server has under the same name. Optional:
+  `SMS_SENDER`, the sender name the client sees (default `ProAlgo`; it has to be approved in the InforU account).
 
 - **Calendar (directly from the site):**
   1. In Google Cloud, in a project of Pro Algo's own account: enable the Google Calendar API, create a
@@ -154,10 +194,12 @@ The agreement text is `api/_lib/agreement-v1.js` (from the Word file), `agreemen
 v3 (clauses 5.2–5.4, 9.2א) describes payments set one by one: each with its date, amount and method, checks
 collected on the pickup day in the order. Deals made before that (deposit % and equal installments) keep v2. A deal shows the current version until it is signed; the signed text is frozen in its snapshot.
 In v2, clause 6.2 names the first charge date that sales sets on the deal ("{{firstChargeDate}}").
+A manager's edit of the current version's text (see above) keeps the version's name; the signed PDF prints the
+date of that edit next to it.
 
 ## Database
 
-`db/migrations/004_sales.sql` (`sales.*`), `005_billing.sql` (`billing.*`), `006`–`009`, run by
+`db/migrations/004_sales.sql` (`sales.*`), `005_billing.sql` (`billing.*`), `006`–`016`, run by
 `tools/migrate.mjs` in the Vercel build. Files (signatures, signed PDFs, specs, invoices) are in `sign.files`.
 
 ## Tests

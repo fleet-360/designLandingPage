@@ -18,6 +18,7 @@ import { createDealSubscription, firstCharge, subscriptionRow } from "../../_lib
 import { syncSignedDeal } from "../../_lib/collections.js";
 import { israelDate } from "../../_lib/sales-calc.js";
 import { callToro, growReason } from "../../_lib/toro.js";
+import { salesIdentity } from "../../_lib/session.js";
 
 const iso = (d) => (d ? new Date(d).toISOString() : null);
 
@@ -28,6 +29,8 @@ async function load(token) {
   if (!d || (d.canceled_at && !d.signed_at)) throw new HttpError(404, "not_found");
   return d;
 }
+
+export const dealView = (d, settings, base) => view(d, settings, base);
 
 async function view(d, settings, base) {
   const order = d.snapshot?.order || buildOrder(d, settings);
@@ -49,12 +52,12 @@ async function view(d, settings, base) {
     signature: d.signature ? { name: d.signature.name, role: d.signature.role, at: d.signature.at, manual: Boolean(d.signature.manual) } : null,
     subscription,
     links: {
-      spec: d.data.project?.specFileId ? `${base}/api/sales/deal-file?token=${d.token}&kind=spec` : null,
+      spec: d.data.project?.specFileId && d.token ? `${base}/api/sales/deal-file?token=${d.token}&kind=spec` : null,
       signedPdf: d.signed_pdf_file_id ? `${base}/api/sales/deal-file?token=${d.token}&kind=signed` : null,
     },
     // the demo film above the price (api/_lib/demo-film.js), once sales published it
     // a ready video, when one was uploaded, takes the film's place
-    film: d.film?.published && (d.film.video || (d.film.script && d.film.demoFileId)) ? {
+    film: d.token && d.film?.published && (d.film.video || (d.film.script && d.film.demoFileId)) ? {
       video: d.film.video ? `${base}/api/sales/deal-file?token=${d.token}&kind=video&v=${encodeURIComponent(d.film.video.parts[0].slice(0, 8))}` : null,
       demo: d.film.video ? null : `${base}/api/sales/deal-file?token=${d.token}&kind=demo&v=${encodeURIComponent(d.film.demoFileId.slice(0, 8))}`,
       logo: d.film.logoFileId ? `${base}/api/sales/deal-file?token=${d.token}&kind=logo&v=${encodeURIComponent(d.film.logoFileId.slice(0, 8))}` : null,
@@ -76,6 +79,8 @@ export default route(["GET", "POST"], async (req, res) => {
   const settings = await getSettings();
 
   if (req.method === "GET") {
+    // peek=1 from someone working in the system: sales looking at the page before the client does
+    if (new URL(req.url, "http://x").searchParams.get("peek") && salesIdentity(req)) return json(res, 200, { ...(await view(d, settings, base)), preview: true });
     if (!d.viewed_at) {
       await query("UPDATE sales.deals SET viewed_at = now(), order_status = CASE WHEN order_status = 'sent' THEN 'viewed' ELSE order_status END WHERE id = $1", [d.id]);
       await logEvent("deal", d.id, "viewed", { ip: clientIp(req) });

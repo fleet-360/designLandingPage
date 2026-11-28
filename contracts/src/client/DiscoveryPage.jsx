@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarCheck, CalendarDays, CalendarPlus, Check, ChevronRight, Clock, CreditCard, FileText, Gift, Lock, MousePointerClick, Phone, PlaneTakeoff, Plus, Presentation, Ticket, UserRoundCheck, Video, X } from "lucide-react";
 import { api, dayLabel, errorText, FIELD_ERRORS, fullNameOk, getWithRetry, isEmail, meetingTime, mobileIL, nis, taxIdIL, timeLabel, cleanText } from "@/sales/lib";
 import { createPayment, openWidget, warmUp } from "@/sales/grow";
-import { Loading, LoadFailed, Notice, Shell } from "./ui.jsx";
+import { Loading, LoadFailed, Notice, PreviewStrip, Shell } from "./ui.jsx";
 import { DEMO_MOCK, HOLOGRAM_SVG } from "./discoveryArt.js";
 import "./discovery.css";
 import { isEn, t } from "@/i18n";
@@ -31,8 +31,12 @@ function priceOf(d) {
 // nothing left for the client to do on the page: the meeting is set (or sales sets it) and paid (or paid outside it)
 const finished = (v) => (v.booked || !v.showBooking) && (v.paid || !v.showPayment);
 
-export default function DiscoveryPage({ token }) {
-  const [d, setD] = useState(undefined);
+// sales looking at a saved request's page: not the client's visit (the server checks who is asking)
+const PEEK = new URLSearchParams(window.location.search).get("peek") === "1";
+
+// initial: the page of a request not saved yet, handed in by the sales screens (ClientApp Preview)
+export default function DiscoveryPage({ token, initial }) {
+  const [d, setD] = useState(initial);
   // view -> schedule (pick a time; it is held for the client) -> pay -> waiting (the invite goes out once the
   // payment is confirmed) -> done. A request paid without a time (marked paid by hand) goes straight to schedule.
   // Sales may take either part off the page: a meeting time they set is shown, and a payment made outside
@@ -43,7 +47,7 @@ export default function DiscoveryPage({ token }) {
   // visit=1: opening the page, which goes in the request's history (not the payment polling's reloads)
   const load = useCallback(async (visit) => {
     try {
-      const v = await getWithRetry(`sales/discovery-public?token=${encodeURIComponent(token)}${visit ? "&visit=1" : ""}`);
+      const v = await getWithRetry(`sales/discovery-public?token=${encodeURIComponent(token)}${PEEK ? "&peek=1" : visit ? "&visit=1" : ""}`);
       setD(v);
       return v;
     } catch (err) {
@@ -52,7 +56,9 @@ export default function DiscoveryPage({ token }) {
     }
   }, [token]);
 
+  useEffect(() => { if (initial) setD(initial); }, [initial]);
   useEffect(() => {
+    if (initial) return;
     // coming back from Grow's page after paying is not a new visit
     load(new URLSearchParams(window.location.search).get("paid") !== "1").then((v) => {
       if (!v) return;
@@ -70,6 +76,15 @@ export default function DiscoveryPage({ token }) {
   if (d === null) return <Shell><Notice title={t("הקישור אינו פעיל")} text={t("ייתכן שההצעה בוטלה או שהקישור הועתק חלקית. נשמח לשלוח קישור חדש.")} /></Shell>;
   if (d === "failed") return <Shell><LoadFailed /></Shell>;
 
+  // a preview shows the offer as the client first meets it; its buttons lead nowhere
+  if (d.preview) {
+    return (
+      <>
+        <PreviewStrip />
+        <Offer d={d} canBook={d.showBooking && !d.booked} canPay={d.showPayment && !d.paid} onGo={() => {}} />
+      </>
+    );
+  }
   if (stage === "done") return <Booked d={d} />;
   const back = d.showBooking ? "schedule" : "view";
   const waiting = stage === "waiting" && (
@@ -205,6 +220,14 @@ function Offer({ d, canBook, canPay, onGo }) {
               </>
             ) : <p className="sub">{t("יושבים עם מומחה תוכנה, משרטטים יחד את המסכים והתהליכים, ומקבלים דמו עובד של המערכת שלכם.")}</p>}
             {d.note && <div className="note">{d.note}{d.contacts?.sales?.name && <small>{t("{name}, איש המכירות שלכם", { name: d.contacts.sales.name })}</small>}</div>}
+            {d.roi && (
+              // the plan written during the sales call, when sales chose to attach it
+              <a className="roi" href={d.roi.url} target="_blank" rel="noreferrer">
+                <FileText className="h-5 w-5" aria-hidden="true" />
+                <span><b>{t("התוכנית שבנינו יחד בשיחה")}</b><small>{t("לצפייה באיפיון הראשוני")}</small></span>
+                <ChevronRight className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
+              </a>
+            )}
             {bar && <div className="cta"><button type="button" className="btn" onClick={onGo}><PlaneTakeoff className="h-5 w-5" aria-hidden="true" />{go}</button><span>{goNote}</span></div>}
           </div>
           <div>

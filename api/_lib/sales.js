@@ -4,7 +4,8 @@ import { randomBytes } from "node:crypto";
 import { query } from "./db.js";
 import { callToro } from "./toro.js";
 import { clientIp, HttpError } from "./http.js";
-import { sessionUser } from "./session.js";
+import { salesIdentity } from "./session.js";
+import { crmEventName, postCrmEvent } from "./crm.js";
 
 export const newToken = () => randomBytes(18).toString("base64url");
 
@@ -74,15 +75,28 @@ const merge = (base, over) => {
   return out;
 };
 
+// settings.agreement: the agreement's text as a manager changed it ({ text, updatedAt, updatedBy }), or null
+// for the text as written (api/_lib/deal.js). Kept in its own row, saved by saveAgreementText only.
 export async function getSettings() {
-  const { rows } = await query("SELECT value FROM sales.settings WHERE key = 'main'");
-  return merge(DEFAULT_SETTINGS, rows[0]?.value || {});
+  const { rows } = await query("SELECT key, value FROM sales.settings WHERE key IN ('main', 'agreement')");
+  const of = (k) => rows.find((r) => r.key === k)?.value;
+  return { ...merge(DEFAULT_SETTINGS, of("main") || {}), agreement: of("agreement") || null };
 }
 
 export async function saveSettings(value) {
+  const { agreement: _text, ...main } = value;
   await query(
     `INSERT INTO sales.settings (key, value) VALUES ('main', $1)
-     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify(value)]);
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify(main)]);
+}
+
+// text: the cleaned text, or null to go back to the text as written
+export async function saveAgreementText(text, user) {
+  if (!text) return query("DELETE FROM sales.settings WHERE key = 'agreement'");
+  await query(
+    `INSERT INTO sales.settings (key, value) VALUES ('agreement', $1)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+    [JSON.stringify({ text, updatedAt: new Date().toISOString(), updatedBy: user })]);
 }
 
 // ---- Event log ----
@@ -90,13 +104,53 @@ export async function saveSettings(value) {
 export async function logEvent(entity, entityId, type, detail = null, db = { query }) {
   await db.query("INSERT INTO sales.events (entity, entity_id, type, detail) VALUES ($1, $2, $3, $4)",
     [entity, entityId, type, detail ? JSON.stringify(detail) : null]);
+  // outside a transaction only: the CRM is told about what is already saved
+  if (db.query === query) await tellCrm(entity, entityId, type, detail);
+}
+
+// The address the client's links are built on when there is no request to take it from
+export const siteUrl = () => (process.env.SALES_PUBLIC_URL || "https://www.pro-algo.com").replace(/\/$/, "");
+
+// The steps of a spec request and of a deal that move the client's stage in the CRM (api/_lib/crm.js).
+// A report that did not arrive is kept in the document's history; it never fails the step itself.
+async function tellCrm(entity, id, type, detail) {
+  const event = crmEventName(entity, type);
+  if (!event || !process.env.CRM_EVENTS_URL) return;
+  try {
+    const deal = entity === "deal";
+    const r = (await query(`SELECT * FROM ${deal ? "sales.deals" : "sales.discovery"} WHERE id = $1`, [id])).rows[0];
+    if (!r) return;
+    const c = r.client || {};
+    const sent = await postCrmEvent({
+      event,
+      kind: deal ? "deal" : "discovery",
+      docId: r.id,
+      crmClientId: r.crm_client_id || null,
+      email: (deal ? c.email : r.email) || null,
+      phone: (deal ? c.phone : r.phone) || null,
+      clientName: (deal ? c.signerName : r.client_name) || "",
+      companyName: (deal ? c.companyName : r.company_name) || "",
+      url: `${siteUrl()}/${deal ? "deal" : "discovery"}/${r.token}`,
+      number: deal ? r.number : null,
+      at: new Date().toISOString(),
+      by: detail?.by || null,
+      meetingStart: !deal && r.meeting_start && r.booking_status !== "held" ? new Date(r.meeting_start).toISOString() : null,
+    }, type === "viewed" ? 2500 : 5000);   // the client is waiting for the page on "viewed"
+    if (!sent.ok) {
+      console.warn(`[sales] CRM not told about ${event} ${id}: ${sent.error}`);
+      await query("INSERT INTO sales.events (entity, entity_id, type, detail) VALUES ($1, $2, 'crm_failed', $3)",
+        [entity, id, JSON.stringify({ event, error: String(sent.error || "").slice(0, 200) })]);
+    }
+  } catch (err) {
+    console.warn(`[sales] CRM report failed: ${err.message}`);
+  }
 }
 
 // Every time the client opens their link again (the first time is "viewed"). The page sends visit=1 on its
 // first load only, so the data it fetches again while open (after a payment, the card check) is not a visit.
 // Not logged when someone signed in to the system opens the link, nor twice within a minute (a quick refresh).
 export async function logVisit(req, entity, entityId) {
-  if (new URL(req.url, "http://x").searchParams.get("visit") !== "1" || sessionUser(req)) return;
+  if (new URL(req.url, "http://x").searchParams.get("visit") !== "1" || salesIdentity(req)) return;
   const { rows } = await query(
     `SELECT 1 FROM sales.events WHERE entity = $1 AND entity_id = $2 AND type IN ('viewed', 'visit')
        AND at > now() - interval '1 minute' LIMIT 1`, [entity, entityId]);
@@ -116,6 +170,8 @@ const cleanList = (v) => [...new Set([].concat(v || []).map((s) => String(s || "
 
 // the copies sales adds to an invite (more addresses, the sender), from the request body
 export const ccOf = (b) => cleanList(b.cc).slice(0, 10);
+// more of the client's addresses the invite goes to, next to the main one
+export const toOf = (b) => cleanList(b.to).slice(0, 10);
 
 // mail: { entity, entityId, kind, to, cc, replyTo, subject, html, attachments: [{ filename, fileId }] }
 // -> { id, sent, error }

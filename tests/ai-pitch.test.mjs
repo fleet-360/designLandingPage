@@ -31,7 +31,7 @@ test("sends only the problem, with structured output and fallbacks, and returns 
     lines: ["א", "", "ב", "ג", "ד"],
   })));
   const r = await writePitch("להוזיל מחיר ליד בפייסבוק");
-  assert.deepEqual(r, { headlines: ["נצא יחד לדרך שבסופה כל ליד יעלה לכם הרבה פחות!", "ב", "ג"], lines: ["א", "ב", "ג"] });
+  assert.deepEqual(r, { headlines: ["נצא יחד לדרך שבסופה כל ליד יעלה לכם הרבה פחות!", "ב", "ג"], lines: ["א", "ב", "ג"], problem: "להוזיל מחיר ליד בפייסבוק" });
   const { url, headers, body } = calls[0];
   assert.match(url, /\/v1\/messages/);
   assert.match(`${headers.get("x-api-key")} ${headers.get("authorization")}`, /test-key/);
@@ -40,6 +40,30 @@ test("sends only the problem, with structured output and fallbacks, and returns 
   assert.equal(body.fallbacks, "default");
   assert.equal(body.output_config.format.type, "json_schema");
   assert.deepEqual(body.messages, [{ role: "user", content: "להוזיל מחיר ליד בפייסבוק" }]);
+});
+
+test("with the ROI plan from the sales call: the plan and the call go in, and the problem comes back", async () => {
+  const calls = stubFetch(message(JSON.stringify({ headlines: ["א"], lines: ["ב"], problem: " להפסיק להקליד הזמנות ידנית " })));
+  const brief = {
+    plan: { currentProcess: { intro: "הזמנות מוקלדות ידנית", bullets: [] }, solution: { title: "קליטה אוטומטית" }, stages: [{ title: "שלב 1", goal: "קליטה", intro: "לא נשלח" }] },
+    insights: { roi: ["חיסכון בזמן הקלדה"] },
+    transcript: `${"x".repeat(12000)}לקוח: אנחנו מקלידים כל הזמנה ביד`,
+  };
+  const r = await writePitch("", "discovery", brief);
+  assert.deepEqual(r, { headlines: ["א"], lines: ["ב"], problem: "להפסיק להקליד הזמנות ידנית" });
+  const { body } = calls[0];
+  assert.deepEqual(body.output_config.format.schema.required, ["headlines", "lines", "problem"]);
+  assert.match(body.system, /work plan our consultant wrote/);
+  const sent = body.messages[0].content;
+  assert.match(sent, /<work_plan>/);
+  assert.match(sent, /קליטה אוטומטית/);
+  assert.doesNotMatch(sent, /לא נשלח/, "only the stage's title, goal and summary");
+  assert.ok(sent.includes("<worth_building>\nחיסכון בזמן הקלדה"));
+  assert.ok(sent.includes("אנחנו מקלידים כל הזמנה ביד\n</call_transcript>"), "the end of the call");
+  assert.ok(sent.length < 11000, "the transcript is cut to its end");
+  // what sales typed stays theirs
+  stubFetch(message(JSON.stringify({ headlines: ["א"], lines: [], problem: "מהשיחה" })));
+  assert.equal((await writePitch("להדגיש את ההזמנות", "deal", brief)).problem, "להדגיש את ההזמנות");
 });
 
 test("a refusal, a reply that is not JSON, and a rejected key each give a clear error", async () => {

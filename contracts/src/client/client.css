@@ -50,6 +50,13 @@
 /* the old brand colors written into the page, mapped to this palette */
 .pa .text-\[\#1c1a4f\] { color: #3A2418; }
 .pa .text-\[\#2d2a8f\] { color: #E0432F; }
+/* a confirmation ("the order was approved", "the agreement was signed"): mint with coffee ink, as the page's top */
+.pa-ok { background: rgba(158, 217, 195, 0.45); border: 1px solid #7FBFA8; color: #3A2418; }
+.pa-ok a { color: #3A2418; }
+/* the note that asks the client to prepare checks: paper with a tomato edge, in place of the old amber */
+.pa-warn { background: #FFF9EC; border: 1px solid #E3D6B8; border-inline-start: 4px solid #E0432F; color: #3A2418; }
+/* the stepper's bar and the order's inner cards sit on paper, not on white */
+.pa .bg-white\/70 { background-color: rgba(255, 249, 236, 0.8); }
 /* done and confirmed stay green, a deeper one that holds on cream */
 .pa .bg-emerald-600 { background-color: #1F7A55; }
 

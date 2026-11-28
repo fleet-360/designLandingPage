@@ -46,6 +46,14 @@
 .dv .pitch svg { flex-shrink: 0; margin-top: 3px; color: var(--acc); }
 .dv .note { margin-top: 22px; max-width: 560px; background: var(--tk); color: var(--tk-ink); border-radius: 14px; padding: 14px 18px; font-size: 16px; line-height: 1.6; }
 .dv .note small { display: block; margin-top: 6px; color: var(--tk-muted); font-size: 13.5px; font-weight: 700; }
+/* the link to the plan from the sales call: a paper card under the note */
+.dv .roi { display: flex; align-items: center; gap: 12px; margin-top: 14px; max-width: 560px; background: var(--tk); color: var(--tk-ink); border: 1px solid var(--tk-line); border-radius: 14px; padding: 12px 16px; text-decoration: none; }
+.dv .roi:hover { border-color: var(--acc); }
+.dv .roi:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+.dv .roi > svg:first-child { flex-shrink: 0; color: var(--acc); }
+.dv .roi span { flex: 1; min-width: 0; }
+.dv .roi b { display: block; font-size: 16px; font-weight: 800; }
+.dv .roi small { display: block; color: var(--tk-muted); font-size: 13.5px; font-weight: 600; }
 .dv .cta { display: flex; align-items: center; gap: 18px; margin-top: 30px; }
 .dv .cta span { color: var(--hero-muted); font-size: 15px; font-weight: 600; }
 

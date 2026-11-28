@@ -2,7 +2,8 @@
 // client's problem ("הלקוח רוצה להוציא כתבי כמויות של ברזל"). Sales reviews and edits them before saving.
 // Needs ANTHROPIC_API_KEY (Vercel: landing-page-build -> Settings -> Environment Variables).
 // Optional: ANTHROPIC_MODEL replaces the model below.
-// Only the problem text goes to the API: no client name, company or contact details.
+// What goes to the API: the problem text, and, when the spec request carries the client's ROI plan from the
+// sales call (api/_lib/live.js), that plan and the end of the call's transcript. No contact details.
 import Anthropic from "@anthropic-ai/sdk";
 import { HttpError } from "./http.js";
 
@@ -36,6 +37,15 @@ Rules:
 - Avoid phrasing that reads like a chatbot: no "לא X, אלא Y" contrasts, no colons, no dashes, no emoji, no quotation marks.
 - If the input is not a real business problem, still write your best lines for whatever goal it suggests.`;
 
+// added when the lines are written from the sales call itself
+const FROM_CALL = `
+
+This time you also get the work plan our consultant wrote during the sales call with this client, and the end of the call's transcript (Hebrew, transcribed automatically, so expect small errors; "מכירות" is our salesperson, "לקוח" is the client).
+- Write from what the client said in the call: their own words for the pain, the process they described, what they want to stop doing by hand. The plan tells you what we proposed to build.
+- The salesperson's few words, when given, say what to put first.
+- Also return "problem": one plain Hebrew sentence (up to 20 words) that says what this client wants solved, the way the salesperson would jot it down. No client or company names in it.
+- Do not use names of people or companies from the call, and no numbers from it either.`;
+
 const SCHEMA = {
   type: "object",
   properties: {
@@ -45,13 +55,32 @@ const SCHEMA = {
   required: ["headlines", "lines"],
   additionalProperties: false,
 };
+const SCHEMA_FROM_CALL = { ...SCHEMA, properties: { ...SCHEMA.properties, problem: { type: "string" } }, required: ["headlines", "lines", "problem"] };
+
+// the plan and the call, as the model reads them
+function callContext(brief, problem) {
+  const p = brief.plan || {};
+  const plan = {
+    currentProcess: p.currentProcess, solution: p.solution, parts: p.parts,
+    stages: (p.stages || []).map((s) => ({ title: s.title, goal: s.goal, summary: s.summary })),
+    requirements: p.requirements,
+  };
+  const transcript = String(brief.transcript || "").slice(-9000);
+  return [
+    `<work_plan>\n${JSON.stringify(plan)}\n</work_plan>`,
+    brief.insights?.roi?.length ? `<worth_building>\n${brief.insights.roi.join("\n")}\n</worth_building>` : "",
+    transcript ? `<call_transcript>\n${transcript}\n</call_transcript>` : "",
+    `<salesperson_words>\n${problem || "(none)"}\n</salesperson_words>`,
+  ].filter(Boolean).join("\n\n");
+}
 
 let client = null;
 
 export const pitchConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY);
 
-/** problem (a few words from sales), stage "discovery" | "deal" -> { headlines: [3], lines: [3] } */
-export async function writePitch(problem, stage = "discovery") {
+/** problem (a few words from sales), stage "discovery" | "deal", brief: the ROI plan and the call (live.js) or null
+ *  -> { headlines: [3], lines: [3], problem } */
+export async function writePitch(problem, stage = "discovery", brief = null) {
   if (!pitchConfigured()) throw new HttpError(503, "ai_not_configured");
   client ||= new Anthropic({ timeout: 60_000, maxRetries: 1 });
   let response;
@@ -60,12 +89,12 @@ export async function writePitch(problem, stage = "discovery") {
       model: process.env.ANTHROPIC_MODEL || MODEL,
       max_tokens: 8000,
       // a few short lines: low effort keeps the wait for sales short
-      output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
+      output_config: { effort: "low", format: { type: "json_schema", schema: brief ? SCHEMA_FROM_CALL : SCHEMA } },
       // a declined request is retried on another model inside the same call
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      system: system(stage),
-      messages: [{ role: "user", content: problem }],
+      system: system(stage) + (brief ? FROM_CALL : ""),
+      messages: [{ role: "user", content: brief ? callContext(brief, problem) : problem }],
     });
   } catch (err) {
     if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
@@ -90,7 +119,7 @@ export async function writePitch(problem, stage = "discovery") {
     throw new HttpError(502, "ai_failed");
   }
   const clean = (a, n) => (Array.isArray(a) ? a : []).map((s) => String(s).trim()).filter(Boolean).slice(0, n);
-  const result = { headlines: clean(out.headlines, 3), lines: clean(out.lines, 3) };
+  const result = { headlines: clean(out.headlines, 3), lines: clean(out.lines, 3), problem: problem || String(out.problem || "").trim().slice(0, 500) };
   if (!result.headlines.length) throw new HttpError(502, "ai_failed");
   return result;
 }

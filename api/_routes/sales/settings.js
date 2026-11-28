@@ -1,12 +1,14 @@
 // GET/PUT /api/sales/settings   admin: company details, bank, signer, VAT, calendar hours...
 // PUT takes the whole object (as GET returned it, edited). Defaults: api/_lib/sales.js DEFAULT_SETTINGS.
 import { HttpError, json, readJson, route } from "../../_lib/http.js";
-import { requireAdmin } from "../../_lib/auth.js";
+import { requireManager, requireSales } from "../../_lib/auth.js";
 import { DEFAULT_SETTINGS, getSettings, isEmail, saveSettings } from "../../_lib/sales.js";
 import { availabilityUsers, calendarBusy, calendarUser, calendarVia } from "../../_lib/calendar.js";
+import { smsConfigured } from "../../_lib/sms.js";
 
 export default route(["GET", "PUT"], async (req, res) => {
-  requireAdmin(req);
+  // the forms read the settings (prices, contacts); changing them is a manager's
+  if (req.method === "GET") requireSales(req); else requireManager(req);
   if (req.method === "GET") {
     const q = new URL(req.url, "http://x").searchParams;
     const settings = await getSettings();
@@ -16,7 +18,8 @@ export default route(["GET", "PUT"], async (req, res) => {
       const r = await calendarBusy(settings, new Date().toISOString(), new Date(Date.now() + 3600e3).toISOString());
       calendar = { connected: r.ok, error: r.ok ? null : r.error, via: calendarVia(), user: calendarUser(settings), availability: availabilityUsers(settings) };
     }
-    return json(res, 200, { settings, defaults: DEFAULT_SETTINGS, calendar });
+    const { agreement: _text, ...shown } = settings;   // the agreement's text has its own screen (sales/agreement)
+    return json(res, 200, { settings: shown, defaults: DEFAULT_SETTINGS, calendar, sms: smsConfigured() });
   }
   const b = await readJson(req, 256 * 1024);
   const s = b.settings;

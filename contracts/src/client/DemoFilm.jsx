@@ -9,7 +9,7 @@ import { t } from "@/i18n";
 
 const W = 1280;
 const H = 720;
-const INK = "#1c1a4f";
+const INK = "#3A2418";   // coffee, the client pages' ink (client.css)
 // the film plays faster than the demo's real pace, like a video at 1.5x: the demo's own clock runs at this
 // speed inside the frame (api/_lib/demo-film.js), and the player's pauses shrink with it
 export const SPEED = 1.5;
@@ -287,19 +287,19 @@ export default function DemoFilm({ demo, logo, script, title, autoplay = true, o
       {/* the scenes as a progress bar, with pause and replay */}
       <div className="mt-3 flex items-center gap-3">
         <button type="button" disabled={phase !== "playing"} onClick={togglePause} aria-label={paused ? t("המשך") : t("השהיה")}
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[#1c1a4f] shadow ring-1 ring-black/5 disabled:opacity-40">
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[#3A2418] shadow ring-1 ring-black/5 disabled:opacity-40">
           {paused || phase !== "playing" ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
         </button>
         <div className="flex flex-1 gap-1" aria-hidden="true">
           {scenes.map((_, i) => (
             <span key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#d9d3c4]">
-              <span className="block h-full rounded-full bg-[#2d2a8f] transition-[width] duration-700"
+              <span className="block h-full rounded-full bg-[#E0432F] transition-[width] duration-700"
                 style={{ width: i < progress ? "100%" : i === scene && phase === "playing" ? `${(100 * step) / Math.max(1, scenes[i].actions.length)}%` : "0%" }} />
             </span>
           ))}
         </div>
         {(phase === "end" || phase === "free" || phase === "playing") && (
-          <button type="button" onClick={play} aria-label={t("מההתחלה")} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#1c1a4f] hover:bg-white/70">
+          <button type="button" onClick={play} aria-label={t("מההתחלה")} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#3A2418] hover:bg-white/70">
             <RotateCcw className="h-4 w-4" />
           </button>
         )}
@@ -351,7 +351,7 @@ export function VideoFilm({ video, logo, title, className = "" }) {
 
 function Intro({ logo, info, title, onPlay }) {
   return (
-    <div className="pa-film-intro absolute inset-0 grid place-items-center bg-[radial-gradient(120%_90%_at_50%_10%,#2d2a8f_0%,#1c1a4f_55%,#0f0e2a_100%)] p-4 text-center">
+    <div className="pa-film-intro absolute inset-0 grid place-items-center bg-[radial-gradient(120%_90%_at_50%_10%,#6A4330_0%,#3A2418_55%,#24150D_100%)] p-4 text-center">
       <div>
         <div className="flex items-center justify-center gap-3 sm:gap-5">
           {logo && <img src={logo} alt="" className="h-10 max-w-[38vw] object-contain sm:h-16" style={onDark(info)} />}

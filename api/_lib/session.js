@@ -3,6 +3,7 @@
 // (or setting PAY_SESSION_SECRET) signs everyone out.
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { cookies, HttpError } from "./http.js";
+import { requestTicket, ticketIdentity } from "./crm.js";
 
 const COOKIE = "pa_admin";
 const TTL_SECONDS = 12 * 60 * 60;
@@ -27,7 +28,7 @@ export function clearSession(res) {
   res.setHeader("Set-Cookie", `${COOKIE}=; Path=/api; Max-Age=0; HttpOnly; Secure; SameSite=Strict`);
 }
 
-// The signed-in user, or null
+// The signed-in admin (the cookie), or null
 export function sessionUser(req) {
   const raw = cookies(req)[COOKIE];
   if (!raw || !raw.includes(".")) return null;
@@ -47,4 +48,13 @@ export function requireUser(req) {
   const user = sessionUser(req);
   if (!user) throw new HttpError(401, "signed_out");
   return user;
+}
+
+// Who is working in the sales screens: the signed-in admin, or a sales person who opened them from the
+// CRM with a ticket (api/_lib/crm.js). -> { user, username, email, manager, crm } | null
+// The admin can do everything; a CRM ticket is a manager only when the CRM says so.
+export function salesIdentity(req) {
+  const admin = sessionUser(req);
+  if (admin) return { user: admin, username: admin, email: "", manager: true, crm: false };
+  return ticketIdentity(requestTicket(req));
 }

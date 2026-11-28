@@ -240,7 +240,7 @@ export async function generateDealPdf(snapshot, { specBytes } = {}) {
   };
   rec("שלב 1 · אישור הזמנת העבודה ולוח התשלומים", approval);
   rec("שלב 2 · חתימה על ההסכם", signature);
-  w.text(`גרסת התנאים הכלליים: ${agreement.version} · הזמנה מס' ${order.number}`, { size: 9 });
+  w.text(`גרסת התנאים הכלליים: ${agreement.version}${agreement.revision ? ` (${agreement.revision})` : ""} · הזמנה מס' ${order.number}`, { size: 9 });
   w.text(`גיבוב המסמך (SHA-256) של כל מה שנחתם: ${snapshot.hash}`, { size: 8.5, color: [107, 114, 128] });
   if (spec?.sha256) w.text(`גיבוב קובץ האפיון שבנספח ב' (SHA-256): ${spec.sha256}`, { size: 8.5, color: [107, 114, 128] });
 

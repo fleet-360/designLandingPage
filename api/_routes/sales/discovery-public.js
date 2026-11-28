@@ -8,6 +8,7 @@
 import { HttpError, json, readJson, route } from "../../_lib/http.js";
 import { query } from "../../_lib/db.js";
 import { getSettings, isEmail, logEvent, logVisit } from "../../_lib/sales.js";
+import { salesIdentity } from "../../_lib/session.js";
 import { withVat } from "../../_lib/sales-calc.js";
 import { availableSlots } from "../../_lib/slots.js";
 import { reserveSlot, sendInvites } from "../../_lib/discovery-book.js";
@@ -21,6 +22,8 @@ async function load(token) {
   if (!d || d.canceled_at) throw new HttpError(404, "not_found");
   return d;
 }
+
+export const discoveryView = (d, settings) => view(d, settings);
 
 function view(d, settings) {
   return {
@@ -60,6 +63,8 @@ function view(d, settings) {
     },
     company: { name: settings.company.name, phone: settings.company.phone, email: settings.officeEmail },
     contacts: d.contacts || null,   // the responsible salesperson and team lead
+    // the plan written during the sales call, when sales chose to show it
+    roi: d.roi?.show && d.roi.url ? { url: d.roi.url, name: d.roi.name || "" } : null,
   };
 }
 
@@ -76,6 +81,8 @@ export default route(["GET", "POST"], async (req, res) => {
   }
 
   if (req.method === "GET") {
+    // peek=1 from someone working in the system: sales looking at the page before the client does
+    if (q.get("peek") && salesIdentity(req)) return json(res, 200, { ...view(d, settings), preview: true });
     if (!d.viewed_at) {
       await query("UPDATE sales.discovery SET viewed_at = now(), status = CASE WHEN status = 'sent' THEN 'viewed' ELSE status END WHERE id = $1", [d.id]);
       await logEvent("discovery", d.id, "viewed");

@@ -416,3 +416,18 @@ export function meetingIcs(d, settings) {
   ];
   return lines.join("\r\n");
 }
+
+// ---- Text messages (api/_lib/sms.js): one short line and the link ----
+
+const firstName = (name) => String(name || "").trim().split(/\s+/)[0] || "";
+
+export function discoveryInviteSms(d, settings, url) {
+  const hi = firstName(d.client_name);
+  return `${hi ? `${hi} שלום, ` : "שלום, "}כאן פרו אלגוריתם. הכנו לכם את פרטי ${settings.discovery.title}: ${url}`;
+}
+
+export function dealInviteSms(deal, settings, url) {
+  const hi = firstName(deal.client?.signerName);
+  const project = deal.data?.project?.name;
+  return `${hi ? `${hi} שלום, ` : "שלום, "}כאן פרו אלגוריתם. הזמנת העבודה${project ? ` ל${project}` : ""} מוכנה לאישור ולחתימה: ${url}`;
+}

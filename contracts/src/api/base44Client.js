@@ -5,6 +5,8 @@
 // Only the calls the app makes are implemented. Errors carry `.status` and `.data` like the SDK's,
 // so existing `e.response?.data?.error || e.data?.error` checks keep working.
 
+import { authHeaders } from "@/sales/embed";
+
 const API = "/api";
 
 async function request(path, { method = "GET", body } = {}) {
@@ -13,7 +15,7 @@ async function request(path, { method = "GET", body } = {}) {
     res = await fetch(API + path, {
       method,
       credentials: "same-origin",
-      headers: body !== undefined ? { "Content-Type": "application/json" } : {},
+      headers: { ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...authHeaders() },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
