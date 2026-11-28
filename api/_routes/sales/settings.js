@@ -22,6 +22,8 @@ export default route(["GET", "PUT"], async (req, res) => {
   const s = b.settings;
   if (!s || typeof s !== "object") throw new HttpError(400, "bad_settings");
   if (!isEmail(s.officeEmail)) throw new HttpError(400, "bad_office_email");
+  // empty = the deal emails are copied to the office email
+  if (s.dealsEmail && !isEmail(s.dealsEmail)) throw new HttpError(400, "bad_deals_email");
   if (s.calendar?.invitees !== undefined && (!Array.isArray(s.calendar.invitees) || !s.calendar.invitees.every(isEmail)))
     throw new HttpError(400, "bad_invitee");
   if (s.calendar?.availability !== undefined && (!Array.isArray(s.calendar.availability) || !s.calendar.availability.every(isEmail)))

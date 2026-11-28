@@ -67,6 +67,10 @@ export function dealInviteMail(deal, settings, url) {
   };
 }
 
+// who on our side gets a copy of the deal emails (the schedule, the signed agreement, the order confirmation)
+// and of the standing order emails; the spec request emails go to the office email
+const dealsCopy = (settings) => settings.dealsEmail || settings.officeEmail;
+
 // the payment schedule table and how to pay it, shared by the accounting email and the order confirmation
 const scheduleRows = (s) => [["<strong>#</strong>", "<strong>מועד</strong>", "<strong>לפני מע\"מ</strong>", "<strong>כולל מע\"מ</strong>"],
   ...s.rows.map((r) => [r.n, `${r.kind === "deposit" ? "מקדמה · " : ""}${ddmmyyyy(r.date)}${r.method ? ` · ${esc(PAYMENT_METHODS[r.method] || "")}` : ""}${r.dateNote ? `<br><span style="color:#6B7280;font-size:13px">${esc(r.dateNote)}</span>` : ""}`, nis(r.before), nis(r.total)]),
@@ -87,7 +91,7 @@ export function dealAccountingMail(deal, snapshot, settings) {
   const ac = settings.accountingContact;
   return {
     to: [deal.client.accountingEmail || deal.client.email],
-    cc: [settings.officeEmail],
+    cc: [dealsCopy(settings)],
     replyTo: settings.officeEmail,
     subject: `פרטי תשלום · ${deal.data.project?.name || ""} · הזמנה ${deal.number}`,
     html: layout({
@@ -102,7 +106,7 @@ ${signedNote}${table(rows)}${how}
 export function dealSignedMail(deal, settings, pdf) {
   return {
     to: [deal.client.email],
-    cc: [settings.officeEmail, deal.client.accountingEmail].filter(Boolean),
+    cc: [dealsCopy(settings), deal.client.accountingEmail].filter(Boolean),
     replyTo: settings.officeEmail,
     subject: `ההסכם נחתם · ${deal.data.project?.name || ""} · הזמנה ${deal.number}`,
     html: layout({
@@ -126,7 +130,7 @@ export function dealOrderMail(deal, settings, { pdf = null, cardUrl = null } = {
     : "";
   return {
     to: [c.email],
-    cc: [settings.officeEmail, c.accountingEmail].filter(Boolean),
+    cc: [dealsCopy(settings), c.accountingEmail].filter(Boolean),
     replyTo: settings.officeEmail,
     subject: `אישור הזמנה ${deal.number} · ${project}`,
     html: layout({
@@ -152,7 +156,7 @@ ${cardUrl ? "<p>לשירות החודשי נשאר להגדיר כרטיס אש�
 export function cardSetMail(sub, settings, firstCharge) {
   return {
     to: [sub.customer.email],
-    cc: [settings.officeEmail],
+    cc: [dealsCopy(settings)],
     replyTo: settings.officeEmail,
     subject: "אמצעי התשלום לשירות החודשי הוגדר",
     html: layout({
@@ -168,7 +172,7 @@ export function firstChargeDateMail(sub, settings, fc, cardUrl) {
   const hasCard = sub.status !== "pending_card";
   return {
     to: [sub.customer.email],
-    cc: [settings.officeEmail],
+    cc: [dealsCopy(settings)],
     replyTo: settings.officeEmail,
     subject: "מועד החיוב הראשון לשירות החודשי נקבע",
     html: layout({
@@ -198,7 +202,7 @@ export function cardReminderMail(sub, settings, url, firstDate) {
 export function chargeFailedMail(sub, charge, settings, url, final) {
   return {
     to: [sub.customer.email],
-    cc: [settings.officeEmail],
+    cc: [dealsCopy(settings)],
     replyTo: settings.officeEmail,
     subject: "החיוב החודשי לא עבר",
     html: layout({

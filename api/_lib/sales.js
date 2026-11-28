@@ -18,7 +18,11 @@ export const DEFAULT_SETTINGS = {
     phone: "053-9462842",
     website: "pro-algo.com",
   },
+  // copies of the spec request emails (payment, meeting)
   officeEmail: "sales@pro-algorithm.co.il",
+  // copies of the deal emails (the payment schedule, the signed agreement, the order confirmation)
+  // and of the standing order emails
+  dealsEmail: "office@pro-algorithm.co.il",
   accountingContact: { name: "", phone: "053-9462842", email: "sales@pro-algorithm.co.il" },
   bank: { beneficiary: 'פרו אלגוריתם בע"מ', bank: "", branch: "", account: "" },
   checks: { payee: 'פרו אלגוריתם בע"מ', pickupDays: 7 },
