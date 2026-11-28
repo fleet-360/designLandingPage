@@ -9,7 +9,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { toast } from "@/components/ui/use-toast";
 import { t } from "@/i18n";
 import { api, dateTime, errorText, FIELD_ERRORS, isEmail, meetingTime, mobileIL, nis, taxIdIL } from "@/sales/lib";
-import { Card, FieldRow, History, Info, LinkBox, LoadError, PageHeader, Pill, Spinner, run, useApi } from "./AdminUi.jsx";
+import { Card, FieldRow, History, Info, LinkBox, LoadError, MoreFields, PageHeader, Pill, Spinner, run, useApi } from "./AdminUi.jsx";
 import { PreviewButton, PreviewDialog, SendDialog, SendFields, blankSend, sendBody, useMe } from "./SendUi.jsx";
 import { crmPrefill, inCrm, tellCrm } from "@/sales/embed";
 
@@ -250,6 +250,8 @@ export function DiscoveryNew() {
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // the form opens on what has to be filled; the price, the contacts and the rest keep their usual values
+  const [more, setMore] = useState(false);
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
   const def = data?.settings?.discovery;
   const vat = data?.settings?.vatRate ?? 18;
@@ -271,10 +273,11 @@ export function DiscoveryNew() {
     if (f.email && !isEmail(f.email)) return { error: t("כתובת האימייל לא תקינה") };
     // optional here (the client fills them when paying), but Grow refuses invalid ones
     if (f.phone.trim() && !mobileIL(f.phone)) return { error: FIELD_ERRORS.phone };
-    if (f.taxId.trim() && !taxIdIL(f.taxId)) return { error: FIELD_ERRORS.taxId };
-    if (listPrice.trim() && !(Number(listPrice) > price)) return { error: t("המחיר לפני הנחה צריך להיות גבוה מהמחיר") };
-    if (manualError(manual)) return { error: manualError(manual) };
-    if (roiError(roi)) return { error: roiError(roi) };
+    // these fields are under "show more": the error opens it
+    if (f.taxId.trim() && !taxIdIL(f.taxId)) return { error: FIELD_ERRORS.taxId, more: true };
+    if (listPrice.trim() && !(Number(listPrice) > price)) return { error: t("המחיר לפני הנחה צריך להיות גבוה מהמחיר"), more: true };
+    if (manualError(manual)) return { error: manualError(manual), more: true };
+    if (roiError(roi)) return { error: roiError(roi), more: true };
     const to = sending ? sendBody(send, { email: f.email, phone: f.phone, mail: f.sendEmail, smsReady, myEmail: me?.crm ? me.email : "" }) : {};
     if (to.error) return { error: to.error };
     return { body: { ...f, ...to, contacts: undefined, ...contacts, price: f.price || undefined, listPrice: listPrice.trim(), meetingMinutes: f.meetingMinutes || undefined, pitch: pitchBody(pitch), roi: roiBody(roi), crmClientId: pre.crmClientId || undefined, ...manualBody(manual) } };
@@ -284,7 +287,7 @@ export function DiscoveryNew() {
     e.preventDefault();
     setError("");
     const b = body(true);
-    if (b.error) return setError(b.error);
+    if (b.error) { if (b.more) setMore(true); return setError(b.error); }
     setBusy(true);
     try {
       const r = await api("sales/discovery", { method: "POST", body: b.body });
@@ -297,55 +300,81 @@ export function DiscoveryNew() {
   const look = async () => {
     setError("");
     const b = body(false);
-    if (b.error) return setError(b.error);
+    if (b.error) { if (b.more) setMore(true); return setError(b.error); }
     setLooking(true);
     try { setPreview((await api("sales/discovery?preview=1", { method: "POST", body: b.body })).view); } catch (err) { setError(errorText(err)); }
     setLooking(false);
   };
 
+  // what the closed "show more" line says: the values the request goes out with unless they are changed
+  const minutes = f.meetingMinutes || def?.meetingMinutes || 60;
+  const moreSummary = [
+    listPrice.trim() && Number(listPrice) > price ? t('מחיר {price} + מע"מ, במקום {list}', { price: nis(price), list: nis(Number(listPrice)) }) : t('מחיר {price} + מע"מ', { price: nis(price) }),
+    t("פגישה של {n} דקות", { n: minutes }),
+    manual.showBooking && manual.showPayment ? t("הלקוח קובע מועד ומשלם בקישור") : !manual.showBooking && !manual.showPayment ? t("מועד ותשלום הוזנו ידנית") : manual.showBooking ? t("התשלום הוזן ידנית") : t("המועד הוזן ידנית"),
+  ].join(" · ");
+  // the plan's link came with the client from the CRM: it is part of what goes out, so it stays in view
+  const roiGiven = Boolean(pre.roi?.url);
+
   return (
     <div className="max-w-2xl">
       {!inCrm && <Link to="/sales/discovery" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4 ltr:-scale-x-100" />{t("בקשות איפיון")}</Link>}
-      <PageHeader title={t("בקשת איפיון חדשה")} subtitle={t("הלקוח יקבל קישור לעמוד הספרינט. פגישה או תשלום שסוכמו מחוץ לקישור מזינים כאן")} />
+      <PageHeader title={t("בקשת איפיון חדשה")} subtitle={t("הלקוח יקבל קישור לעמוד הספרינט.")} />
       <form onSubmit={save} className="space-y-5 rounded-2xl border border-border bg-card p-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <FieldRow label={t("שם הלקוח *")}><Input value={f.clientName} onChange={set("clientName")} /></FieldRow>
           <FieldRow label={t("חברה")}><Input value={f.companyName} onChange={set("companyName")} /></FieldRow>
           <FieldRow label={t("אימייל")}><Input value={f.email} onChange={set("email")} type="email" dir="ltr" /></FieldRow>
           <FieldRow label={t("טלפון")}><Input value={f.phone} onChange={set("phone")} type="tel" dir="ltr" /></FieldRow>
-          <FieldRow label={t("ח.פ / ע.מ")} hint={t("לחשבונית; הלקוח יכול לשנות בתשלום")}><Input value={f.taxId} onChange={set("taxId")} dir="ltr" /></FieldRow>
-          <FieldRow label={t('מחיר לפני מע"מ')} hint={t('{amount} כולל מע"מ', { amount: nis(Math.round(price * (1 + vat / 100) * 100) / 100) })}>
-            <Input value={f.price} onChange={set("price")} inputMode="decimal" dir="ltr" placeholder={String(def?.defaultPrice ?? "")} />
-          </FieldRow>
-          <FieldRow label={t("מחיר לפני הנחה")} hint={t("יופיע מחוק ליד המחיר, במייל ובעמוד. ריק = בלי")}>
-            <Input value={listPrice} onChange={set("listPrice")} inputMode="decimal" dir="ltr" />
-          </FieldRow>
-          <FieldRow label={t("אורך הפגישה (דקות)")}><Input value={f.meetingMinutes} onChange={set("meetingMinutes")} inputMode="numeric" dir="ltr" placeholder={String(def?.meetingMinutes ?? 60)} /></FieldRow>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FieldRow label={t("ראש צוות אחראי")} hint={t("מופיע במייל הסיכום אחרי קביעת הפגישה")}>
-            <div className="flex gap-2"><Input value={contacts.leadName} onChange={setContact("leadName")} aria-label={t("שם ראש הצוות")} /><Input value={contacts.leadPhone} onChange={setContact("leadPhone")} type="tel" dir="ltr" aria-label={t("טלפון ראש הצוות")} className="w-36" /></div>
-          </FieldRow>
-          <FieldRow label={t("איש מכירות")}>
-            <div className="flex gap-2"><Input value={contacts.salesName} onChange={setContact("salesName")} aria-label={t("שם איש המכירות")} /><Input value={contacts.salesPhone} onChange={setContact("salesPhone")} type="tel" dir="ltr" aria-label={t("טלפון איש המכירות")} className="w-36" /></div>
-          </FieldRow>
-          <FieldRow label={t("מנהלת משרד")}>
-            <div className="flex gap-2"><Input value={contacts.officeName} onChange={setContact("officeName")} aria-label={t("שם מנהלת המשרד")} placeholder={t("שם (לא חובה)")} /><Input value={contacts.officePhone} onChange={setContact("officePhone")} type="tel" dir="ltr" aria-label={t("טלפון מנהלת המשרד")} className="w-36" /></div>
-          </FieldRow>
-        </div>
-        <div className="space-y-2">
-          <p className="text-sm font-medium">{t("איפיון ROI מהשיחה")}</p>
-          <RoiFields r={roi} onChange={setRoi} />
-        </div>
+        {roiGiven && (
+          <div className="space-y-2">
+            <p className="text-sm font-medium">{t("איפיון ROI מהשיחה")}</p>
+            <RoiFields r={roi} onChange={setRoi} />
+          </div>
+        )}
         <div className="space-y-2">
           <p className="text-sm font-medium">{t("משפטי מפתח בראש העמוד")}</p>
           <PitchFields p={pitch} onChange={setPitch} roiUrl={roiError(roi) ? "" : roi.url.trim()} auto />
         </div>
-        <FieldRow label={t("הערה אישית ללקוח")} hint={t("מופיעה בראש העמוד. למשל: מה סיכמנו בשיחה")}><Textarea value={f.note} onChange={set("note")} rows={3} /></FieldRow>
-        <div className="space-y-2">
-          <p className="text-sm font-medium">{t("מה הלקוח עושה בקישור")}</p>
-          <ManualFields m={manual} onChange={setManual} minutesHint={String(f.meetingMinutes || def?.meetingMinutes || 60)} />
-        </div>
+        <MoreFields open={more} onToggle={() => setMore((v) => !v)} summary={moreSummary}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FieldRow label={t('מחיר לפני מע"מ')} hint={t('{amount} כולל מע"מ', { amount: nis(Math.round(price * (1 + vat / 100) * 100) / 100) })}>
+              <Input value={f.price} onChange={set("price")} inputMode="decimal" dir="ltr" placeholder={String(def?.defaultPrice ?? "")} />
+            </FieldRow>
+            <FieldRow label={t("מחיר לפני הנחה")} hint={t("יופיע מחוק ליד המחיר, במייל ובעמוד. ריק = בלי")}>
+              <Input value={listPrice} onChange={set("listPrice")} inputMode="decimal" dir="ltr" />
+            </FieldRow>
+            <FieldRow label={t("אורך הפגישה (דקות)")}><Input value={f.meetingMinutes} onChange={set("meetingMinutes")} inputMode="numeric" dir="ltr" placeholder={String(def?.meetingMinutes ?? 60)} /></FieldRow>
+            <FieldRow label={t("ח.פ / ע.מ")} hint={t("לחשבונית; הלקוח יכול לשנות בתשלום")}><Input value={f.taxId} onChange={set("taxId")} dir="ltr" /></FieldRow>
+          </div>
+          <FieldRow label={t("הערה אישית ללקוח")} hint={t("מופיעה בראש העמוד. למשל: מה סיכמנו בשיחה")}><Textarea value={f.note} onChange={set("note")} rows={3} /></FieldRow>
+          {!roiGiven && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium">{t("איפיון ROI מהשיחה")}</p>
+              <RoiFields r={roi} onChange={setRoi} />
+            </div>
+          )}
+          <div className="space-y-2">
+            <p className="text-sm font-medium">{t("מה הלקוח עושה בקישור")}</p>
+            <p className="text-xs text-muted-foreground">{t("פגישה או תשלום שסוכמו מחוץ לקישור מזינים כאן.")}</p>
+            <ManualFields m={manual} onChange={setManual} minutesHint={String(minutes)} />
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">{t("אנשי הקשר שלנו")}</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FieldRow label={t("ראש צוות אחראי")} hint={t("מופיע במייל הסיכום אחרי קביעת הפגישה")}>
+                <div className="flex gap-2"><Input value={contacts.leadName} onChange={setContact("leadName")} aria-label={t("שם ראש הצוות")} /><Input value={contacts.leadPhone} onChange={setContact("leadPhone")} type="tel" dir="ltr" aria-label={t("טלפון ראש הצוות")} className="w-36" /></div>
+              </FieldRow>
+              <FieldRow label={t("איש מכירות")}>
+                <div className="flex gap-2"><Input value={contacts.salesName} onChange={setContact("salesName")} aria-label={t("שם איש המכירות")} /><Input value={contacts.salesPhone} onChange={setContact("salesPhone")} type="tel" dir="ltr" aria-label={t("טלפון איש המכירות")} className="w-36" /></div>
+              </FieldRow>
+              <FieldRow label={t("מנהלת משרד")}>
+                <div className="flex gap-2"><Input value={contacts.officeName} onChange={setContact("officeName")} aria-label={t("שם מנהלת המשרד")} placeholder={t("שם (לא חובה)")} /><Input value={contacts.officePhone} onChange={setContact("officePhone")} type="tel" dir="ltr" aria-label={t("טלפון מנהלת המשרד")} className="w-36" /></div>
+              </FieldRow>
+            </div>
+          </div>
+        </MoreFields>
         <div className="space-y-3 rounded-xl border border-border p-3">
           <p className="text-sm font-semibold">{t("שליחה ללקוח")}</p>
           <label className="flex items-center gap-3 text-sm"><Switch checked={f.sendEmail} onCheckedChange={(v) => setF((s) => ({ ...s, sendEmail: v }))} />{t("לשלוח ללקוח מייל עם הקישור")}</label>

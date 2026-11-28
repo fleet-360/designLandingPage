@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/use-toast";
 import { api, dateTime, dmy, errorText, FIELD_ERRORS, fileToDataUrl, isEmail, mobileIL, nis, taxIdIL } from "@/sales/lib";
-import { Card, FieldRow, History, Info, LinkBox, LoadError, PageHeader, Pill, Spinner, run, useApi } from "./AdminUi.jsx";
+import { Card, FieldRow, History, Info, LinkBox, LoadError, MoreFields, PageHeader, Pill, Spinner, run, useApi } from "./AdminUi.jsx";
 import { Confirm, PitchFields, pitchBody, pitchFrom, sentText } from "./Discovery.jsx";
 import { PreviewButton, PreviewDialog, SendDialog, SendFields, blankSend, sendBody, useMe } from "./SendUi.jsx";
 import { DealAgreementEdits } from "./AgreementText.jsx";
@@ -374,6 +374,9 @@ export function DealForm() {
   const [pre] = useState(crmPrefill);
   const [sendEmail, setSendEmail] = useState(true);
   const [send, setSend] = useState(() => blankSend(pre));
+  // A new deal opens on what has to be filled; the fields a deal can go out without are under "show more".
+  // An existing deal opens whole: what was filled in them is part of what is being edited.
+  const [more, setMore] = useState(Boolean(id));
   const [page, setPage] = useState(null);         // the client's page, as a preview
   const [looking, setLooking] = useState(false);
   const [manual, setManual] = useState(blankManual);
@@ -457,8 +460,8 @@ export function DealForm() {
     if ((!manual.on || manual.sendOrderMail || f.client.email.trim()) && !isEmail(f.client.email)) return setError(t("יש להזין אימייל תקין של הלקוח"));
     // the client can still correct them on the page, but Grow (invoices, card) refuses invalid ones
     if (f.client.phone.trim() && !mobileIL(f.client.phone)) return setError(t("טלפון הלקוח: {e}", { e: FIELD_ERRORS.phone }));
-    if (f.client.taxId.trim() && !taxIdIL(f.client.taxId)) return setError(t("ח.פ הלקוח: {e}", { e: FIELD_ERRORS.taxId }));
-    if (f.client.authorizedContact?.email && !isEmail(f.client.authorizedContact.email)) return setError(t("איש הקשר המוסמך: {e}", { e: FIELD_ERRORS.email }));
+    if (f.client.taxId.trim() && !taxIdIL(f.client.taxId)) { setMore(true); return setError(t("ח.פ הלקוח: {e}", { e: FIELD_ERRORS.taxId })); }
+    if (f.client.authorizedContact?.email && !isEmail(f.client.authorizedContact.email)) { setMore(true); return setError(t("איש הקשר המוסמך: {e}", { e: FIELD_ERRORS.email })); }
     const pays = f.data.price.payments;
     if (!pays.length) return setError(t("יש להזין את לוח התשלומים (אפשר בחלוקה המהירה)"));
     if (pays.some((p) => !p.date)) return setError(t("יש להזין תאריך לכל תשלום"));
@@ -495,6 +498,8 @@ export function DealForm() {
     add: () => setF((s) => setIn(s, path, [...v(path), item])),
     remove: (i) => setF((s) => setIn(s, path, v(path).filter((_, j) => j !== i))),
   });
+  // what the closed "show more" line names: the parts a deal can go out without
+  const moreSummary = [t("סרטון דמו"), t("יעד פיתוח"), t("רכיבי השירות"), t("שלבים ותעריפי שעה בהסכם"), ...(me?.manager ? [t("התאמת ההסכם")] : []), t("עסקה שנחתמה מחוץ לקישור")].join(" · ");
   const stages = list("data.appendix.stages", { name: "", deliverable: "", testFiles: "", criteria: "", target: "" });
   const rates = list("data.appendix.hourlyRates", { role: "", rate: "" });
   const periods = list("data.service.periods", { months: null, price: "" });
@@ -507,7 +512,8 @@ export function DealForm() {
       {approved && <p className="mb-5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">{t("הלקוח כבר אישר את ההזמנה הזו ועוד לא חתם. אם תשמרו שינויים, ההזמנה תחזור אליו לאישור מחדש.")}</p>}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-5">
-          {!id && (
+          {!id && <MoreFields open={more} onToggle={() => setMore((v) => !v)} summary={moreSummary} />}
+          {!id && (more || manual.on) && (
             <Card title={t("איך נסגרת העסקה")}>
               <label className="flex items-center gap-3 text-sm font-medium">
                 <Switch checked={!manual.on} onCheckedChange={(v) => setManual((m) => ({ ...m, on: !v }))} />{t("הלקוח מאשר את ההזמנה וחותם על ההסכם דרך הקישור")}
@@ -523,14 +529,15 @@ export function DealForm() {
           <Card title={t("הלקוח")}>
             <div className="grid gap-3 sm:grid-cols-2">
               <FieldRow label={t("שם החברה")}><Input {...bind("client.companyName")} /></FieldRow>
-              <FieldRow label={t("ח.פ / ע.מ")} hint={t("אפשר להשאיר ריק. הלקוח ימלא באישור")}><Input {...bind("client.taxId")} dir="ltr" /></FieldRow>
+              <FieldRow label={t("שם החותם")} hint={t("הלקוח יראה ויוכל לשנות לפני החתימה")}><Input {...bind("client.signerName")} /></FieldRow>
               <FieldRow label={t("אימייל (לשם יישלח הקישור) *")}><Input {...bind("client.email")} type="email" dir="ltr" /></FieldRow>
               <FieldRow label={t("טלפון נייד")} hint={t("אפשר להשאיר ריק. הלקוח ימלא באישור")}><Input {...bind("client.phone")} dir="ltr" /></FieldRow>
-              <FieldRow label={t("שם החותם")} hint={t("הלקוח יראה ויוכל לשנות לפני החתימה")}><Input {...bind("client.signerName")} /></FieldRow>
-              <FieldRow label={t("תפקיד החותם")}><Input {...bind("client.signerRole")} /></FieldRow>
-              <FieldRow label={t("אימייל הנהלת חשבונות")} hint={t("אפשר להשאיר ריק. הלקוח ימלא באישור")}><Input {...bind("client.accountingEmail")} type="email" dir="ltr" /></FieldRow>
+              {more && <FieldRow label={t("תפקיד החותם")}><Input {...bind("client.signerRole")} /></FieldRow>}
+              {more && <FieldRow label={t("ח.פ / ע.מ")} hint={t("אפשר להשאיר ריק. הלקוח ימלא באישור")}><Input {...bind("client.taxId")} dir="ltr" /></FieldRow>}
+              {more && <FieldRow label={t("אימייל הנהלת חשבונות")} hint={t("אפשר להשאיר ריק. הלקוח ימלא באישור")}><Input {...bind("client.accountingEmail")} type="email" dir="ltr" /></FieldRow>}
             </div>
-            <div className="mt-4 border-t border-border pt-4">
+            {!more && <p className="mt-3 text-xs text-muted-foreground">{t("ח.פ, כתובת, הנהלת חשבונות ואיש קשר מוסמך: הלקוח משלים אותם בעמוד שלו לפני האישור.")}</p>}
+            <div className={more ? "mt-4 border-t border-border pt-4" : "hidden"}>
               <p className="text-sm font-medium">{t("איש קשר מוסמך לשינויים ולבקשות פיתוח")}</p>
               <p className="mb-2 text-xs text-muted-foreground">{t("מי שמעביר אלינו שינויים ובקשות פיתוח ומאשר אותם בשם הלקוח. אפשר להשאיר ריק, הלקוח ימלא באישור.")}</p>
               <div className="grid gap-3 sm:grid-cols-4">
@@ -568,18 +575,18 @@ export function DealForm() {
                 <p className="mt-1 text-xs text-muted-foreground">{t("קובץ ה-PDF של האפיון מ-Canva. אחרי הבחירה בוחרים אילו עמודים ממנו מצורפים להסכם כנספח ב'. כדי לשנות את העמודים, מצרפים את הקובץ שוב.")}</p>
                 {specFile && <SpecPagePicker file={specFile} onClose={() => setSpecFile(null)} onSave={(r) => specPicked(specFile, r)} />}
               </div>
-              <FieldRow label={t("יעד פיתוח משוער (שבועות)")}><Input {...bind("data.project.targetWeeks")} inputMode="numeric" dir="ltr" /></FieldRow>
-              <FieldRow label={t("מה נצטרך מהלקוח לפתיחה")} className="sm:col-span-2"><Textarea {...bind("data.project.kickoffNeeds")} rows={2} /></FieldRow>
+              {more && <FieldRow label={t("יעד פיתוח משוער (שבועות)")}><Input {...bind("data.project.targetWeeks")} inputMode="numeric" dir="ltr" /></FieldRow>}
+              {more && <FieldRow label={t("מה נצטרך מהלקוח לפתיחה")} className="sm:col-span-2"><Textarea {...bind("data.project.kickoffNeeds")} rows={2} /></FieldRow>}
             </div>
           </Card>
 
-          {!manual.on && (id
+          {!manual.on && (more || filmDraft) && (id
             ? <DealFilm id={id} project={sp.name} />
             : <DealFilm draft={filmDraft} onDraft={setFilmDraft} project={sp.name} summary={sp.summary} />)}
           <Card title={t("מחיר ותשלומים")}>
             <div className="grid gap-3 sm:grid-cols-3">
               <PriceFields price={f.data.price} setPrice={(p) => setF((s) => setIn(s, "data.price", p))} />
-              <FieldRow label={t('מע"מ %')}><Input {...bind("data.price.vatRate")} inputMode="decimal" dir="ltr" /></FieldRow>
+              {more && <FieldRow label={t('מע"מ %')}><Input {...bind("data.price.vatRate")} inputMode="decimal" dir="ltr" /></FieldRow>}
               <div className="sm:col-span-3">
                 <p className="text-sm font-medium">{t("לוח התשלומים *")}</p>
                 <p className="mb-3 text-xs text-muted-foreground">{t("כל תשלום עם התאריך המדויק, הסכום ואמצעי התשלום. הראשון הוא המקדמה. הלקוח רואה את הטבלה כמו שהיא.")}</p>
@@ -587,7 +594,7 @@ export function DealForm() {
                   payments={f.data.price.payments} setPayments={(p) => setF((s) => setIn(s, "data.price.payments", p))}
                   pickupDate={f.data.price.checksPickupDate} setPickupDate={(d) => setF((s) => setIn(s, "data.price.checksPickupDate", d))} />
               </div>
-              {!id && (
+              {!id && (more || !f.data.standingOrder.enabled) && (
                 <FieldRow label={t("איך הלקוח משלם או שילם (פנימי)")} className="sm:col-span-3" hint={t("למשל: המקדמה הועברה ב-12/11, השירות החודשי בהעברה. אפשר לעדכן בהמשך במסך העסקה")}>
                   <Textarea value={paymentNote} onChange={(e) => setPaymentNote(e.target.value)} rows={2} />
                 </FieldRow>
@@ -614,7 +621,7 @@ export function DealForm() {
                 <FieldRow label={t("תאריך החיוב הראשון *")} hint={f.data.standingOrder.startDate ? t("עד אז השירות כלול במחיר הפרויקט. החיובים הבאים ב-{day} בכל חודש. התאריך נכתב בהסכם.", { day: Number(f.data.standingOrder.startDate.slice(8, 10)) }) : t("עד התאריך הזה השירות כלול במחיר הפרויקט. התאריך נכתב בהסכם.")}>
                   <Input {...bind("data.standingOrder.startDate")} type="date" className="max-w-48" />
                 </FieldRow>
-                <FieldRow label={t("מה השירות החודשי כולל")}>
+                {more && <FieldRow label={t("מה השירות החודשי כולל")}>
                   <div className="grid gap-1.5 sm:grid-cols-2">
                     {(settings.data?.settings?.service?.includes || []).map((x) => {
                       const on = ap.serviceComponents.includes(x);
@@ -625,14 +632,15 @@ export function DealForm() {
                       );
                     })}
                   </div>
-                </FieldRow>
-                <label className="flex items-center gap-2 text-sm"><Switch checked={f.data.standingOrder.enabled} onCheckedChange={(x) => setF((s) => setIn(s, "data.standingOrder.enabled", x))} />{t("גבייה בהוראת קבע בכרטיס אשראי (הלקוח מגדיר כרטיס דרך הקישור)")}</label>
+                </FieldRow>}
+                {(more || !f.data.standingOrder.enabled) && <label className="flex items-center gap-2 text-sm"><Switch checked={f.data.standingOrder.enabled} onCheckedChange={(x) => setF((s) => setIn(s, "data.standingOrder.enabled", x))} />{t("גבייה בהוראת קבע בכרטיס אשראי (הלקוח מגדיר כרטיס דרך הקישור)")}</label>}
+                {!more && f.data.standingOrder.enabled && <p className="text-xs text-muted-foreground">{t("הגבייה בהוראת קבע בכרטיס אשראי, והשירות כולל את הרכיבים הרגילים. לשינוי: \"הצג עוד\".")}</p>}
                 {!f.data.standingOrder.enabled && <p className="text-xs text-muted-foreground">{id ? t("בלי הוראת קבע בכרטיס. את אופן התשלום על השירות רושמים במסך העסקה.") : t("בלי הוראת קבע בכרטיס. כתבו למעלה, באופן התשלום, איך ישולם השירות החודשי.")}</p>}
               </div>
             ) : <p className="text-sm text-muted-foreground">{t("ללא שירות חודשי.")}</p>}
           </Card>
 
-          {!manual.on && <Card title={t("פרטי ההזמנה בהסכם")}>
+          {!manual.on && more && <Card title={t("פרטי ההזמנה בהסכם")}>
             <div className="space-y-5">
               <FieldRow label={t("לא כלול")} hint={t("מה לא כלול בפרויקט, מעבר למה שלא מופיע באפיון")}><Textarea {...bind("data.appendix.notIncluded")} rows={2} /></FieldRow>
               <div>
@@ -681,7 +689,7 @@ export function DealForm() {
             </div>
           </Card>}
 
-          {!manual.on && (me?.manager ? (
+          {!manual.on && (more || f.data.agreement) && (me?.manager ? (
             <Card title={t("התאמת ההסכם ללקוח הזה")} actions={<Button size="sm" variant="ghost" asChild><Link to="/sales/agreement">{t("הנוסח הכללי לכל ההסכמים")}</Link></Button>}>
               <p className="mb-4 text-sm text-muted-foreground">{t("רק מנהל רואה את החלק הזה. מה שמשנים כאן חל על ההסכם של הלקוח הזה בלבד.")}</p>
               <DealAgreementEdits value={f.data.agreement || null} onChange={(a) => setF((s) => setIn(s, "data.agreement", a))} />
@@ -689,6 +697,7 @@ export function DealForm() {
           ) : f.data.agreement ? (
             <Card title={t("התאמת ההסכם ללקוח הזה")}><p className="text-sm text-muted-foreground">{t("מנהל התאים את נוסח ההסכם לעסקה הזו. ההתאמות נשמרות גם אחרי העריכה שלכם.")}</p></Card>
           ) : null)}
+          {!id && <MoreFields open={more} onToggle={() => setMore((v) => !v)} summary={moreSummary} />}
         </div>
 
         <aside className="min-w-0 space-y-4 lg:sticky lg:top-20 lg:self-start">
