@@ -7,8 +7,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/use-toast";
 import { api, dateTime, dmy, errorText, FIELD_ERRORS, fileToDataUrl, isEmail, mobileIL, nis, taxIdIL } from "@/sales/lib";
-import { Card, FieldRow, History, Info, LinkBox, LoadError, MailCopies, PageHeader, Pill, Spinner, blankCopies, copiesOf, run, selfCc, useApi } from "./AdminUi.jsx";
-import { Confirm, PitchFields, pitchBody, pitchFrom } from "./Discovery.jsx";
+import { Card, FieldRow, History, Info, LinkBox, LoadError, PageHeader, Pill, Spinner, run, useApi } from "./AdminUi.jsx";
+import { Confirm, PitchFields, pitchBody, pitchFrom, sentText } from "./Discovery.jsx";
+import { PreviewButton, PreviewDialog, SendDialog, SendFields, blankSend, sendBody, useMe } from "./SendUi.jsx";
+import { DealAgreementEdits } from "./AgreementText.jsx";
+import { crmPrefill, inCrm, tellCrm, withTicket } from "@/sales/embed";
 import { t } from "@/i18n";
 import SpecPagePicker from "./SpecPagePicker.jsx";
 import DealFilm from "./DealFilm.jsx";
@@ -335,14 +338,14 @@ export function DealsList() {
 }
 
 const emptyContact = { name: "", role: "", phone: "", email: "" };
-const blankDeal = (s) => ({
+const blankDeal = (s, pre = {}) => ({
   client: {
-    companyName: "", taxId: "", address: "", signerName: "", signerRole: "", email: "", phone: "", accountingName: "", accountingEmail: "",
+    companyName: pre.companyName || "", taxId: pre.taxId || "", address: "", signerName: pre.clientName || "", signerRole: "", email: pre.email || "", phone: pre.phone || "", accountingName: "", accountingEmail: "",
     authorizedContact: { ...emptyContact },
   },
   data: {
     project: { name: "", summary: "", specName: "", specVersion: "", specDate: "", specFileId: null, specPages: null, specPageCount: null, targetWeeks: "", kickoffNeeds: "" },
-    price: { amount: "", vatRate: s?.vatRate ?? 18, depositPercent: s?.depositPercent ?? 30, installments: 3, installmentDay: 1, balanceMethod: "transfer", payments: [], checksPickupDate: "" },
+    price: { amount: pre.price ? String(pre.price) : "", vatRate: s?.vatRate ?? 18, depositPercent: s?.depositPercent ?? 30, installments: 3, installmentDay: 1, balanceMethod: "transfer", payments: [], checksPickupDate: "" },
     service: { enabled: true, periods: [{ months: 12, price: "" }, { months: null, price: "" }] },
     standingOrder: { enabled: true, startDate: "", dayOfMonth: 1 },
     appendix: {
@@ -366,8 +369,13 @@ export function DealForm() {
   const settings = useApi("sales/settings");
   const existing = useApi(id ? `sales/deals?id=${id}` : null);
   const [f, setF] = useState(null);
+  const me = useMe();
+  // opened from a client's card in the CRM: the client's details are already known
+  const [pre] = useState(crmPrefill);
   const [sendEmail, setSendEmail] = useState(true);
-  const [copies, setCopies] = useState(blankCopies);
+  const [send, setSend] = useState(() => blankSend(pre));
+  const [page, setPage] = useState(null);         // the client's page, as a preview
+  const [looking, setLooking] = useState(false);
   const [manual, setManual] = useState(blankManual);
   const [paymentNote, setPaymentNote] = useState("");
   const [preview, setPreview] = useState(null);
@@ -399,7 +407,7 @@ export function DealForm() {
         },
       });
     }
-    else if (!id && settings.data) setF(blankDeal(settings.data.settings));
+    else if (!id && settings.data) setF(blankDeal(settings.data.settings, pre));
   }, [id, existing.data, settings.data, f]);
 
   // live preview of the schedule
@@ -427,7 +435,20 @@ export function DealForm() {
   };
   const sp = f.data.project;
 
-  const save = async () => {
+  const smsReady = Boolean(settings.data?.sms);
+  const approved = Boolean(id && existing.data?.item.approvedAt);
+
+  // the client's page from what is in the form now
+  const look = async () => {
+    setError("");
+    if (!f.data.project.name.trim()) return setError(t("יש להזין שם לפרויקט"));
+    if (!(Number(f.data.price.amount) > 0)) return setError(t("יש להזין מחיר"));
+    setLooking(true);
+    try { setPage((await api("sales/deals?preview=page", { method: "POST", body: { ...f, ...(id ? { id } : { pitch: pitchBody(pitch) }) } })).view); } catch (e) { setError(errorText(e)); }
+    setLooking(false);
+  };
+
+  const save = async (reopen) => {
     setError("");
     if (!f.data.project.name.trim()) return setError(t("יש להזין שם לפרויקט"));
     if (!(Number(f.data.price.amount) > 0)) return setError(t("יש להזין מחיר"));
@@ -446,15 +467,25 @@ export function DealForm() {
     const gap = agorot(f.data.price.amount) - pays.reduce((a, p) => a + agorot(p.amount), 0);
     if (gap) return setError(t('סכום התשלומים לא שווה למחיר: {diff} {amount} לפני מע"מ', { diff: gap > 0 ? t("חסרים") : t("עודף של"), amount: nis(Math.abs(gap) / 100) }));
     if (f.data.service.enabled && !f.data.standingOrder.startDate) return setError(t("יש לבחור את תאריך החיוב הראשון של השירות החודשי"));
-    const cp = !id && !manual.on && sendEmail ? copiesOf(copies) : { cc: [] };
-    if (cp.error) return setError(cp.error);
+    const to = !id && !manual.on ? sendBody(send, { email: f.client.email, phone: f.client.phone, mail: sendEmail, smsReady, myEmail: me?.crm ? me.email : "" }) : {};
+    if (to.error) return setError(to.error);
+    // the client already approved this order: saving takes the approval back, so ask first
+    if (approved && reopen !== true) {
+      return setConfirm({
+        title: t("הלקוח כבר אישר את ההזמנה"),
+        description: t("שמירת השינויים מחזירה את ההזמנה לאישור: הלקוח יראה את ההזמנה המעודכנת ויצטרך לאשר אותה שוב לפני החתימה. כדאי לעדכן אותו."),
+        onConfirm: () => save(true),
+      });
+    }
     setBusy(true);
     try {
       if (id) {
-        await api(`sales/deals?id=${id}`, { method: "PATCH", body: { action: "update", ...f } });
+        await api(`sales/deals?id=${id}`, { method: "PATCH", body: { action: "update", ...f, ...(approved && { reopen: true }) } });
+        tellCrm("updated", "deal", id);
         navigate(`/sales/deals/${id}`);
       } else {
-        const r = await api("sales/deals", { method: "POST", body: { ...f, sendEmail, cc: cp.cc, paymentNote, pitch: pitchBody(pitch), ...(filmDraft && { filmDraft }), ...(manual.on && { signMode: "manual", ...manualPayload(manual) }) } });
+        const r = await api("sales/deals", { method: "POST", body: { ...f, sendEmail, ...to, crmClientId: pre.crmClientId || undefined, paymentNote, pitch: pitchBody(pitch), ...(filmDraft && { filmDraft }), ...(manual.on && { signMode: "manual", ...manualPayload(manual) }) } });
+        tellCrm("created", "deal", r.item.id);
         navigate(`/sales/deals/${r.item.id}`);
       }
     } catch (e) { setBusy(false); setError(errorText(e)); }
@@ -470,9 +501,10 @@ export function DealForm() {
 
   return (
     <div>
-      <Link to={id ? `/sales/deals/${id}` : "/sales/deals"} className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4 ltr:-scale-x-100" />{id ? t("חזרה לעסקה") : t("עסקאות")}</Link>
+      {(id || !inCrm) && <Link to={id ? `/sales/deals/${id}` : "/sales/deals"} className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4 ltr:-scale-x-100" />{id ? t("חזרה לעסקה") : t("עסקאות")}</Link>}
       <PageHeader title={id ? t("עריכת עסקה {n}", { n: existing.data?.item.number || "" }) : t("עסקה חדשה")}
         subtitle={manual.on ? t("הלקוח כבר חתם: מזינים את פרטי ההזמנה, מעלים את החוזה החתום ושולחים לו אישור הזמנה") : t("הלקוח יקבל קישור: סיכום ההזמנה, ההסכם לחתימה, ואז כרטיס להוראת קבע")} />
+      {approved && <p className="mb-5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">{t("הלקוח כבר אישר את ההזמנה הזו ועוד לא חתם. אם תשמרו שינויים, ההזמנה תחזור אליו לאישור מחדש.")}</p>}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-5">
           {!id && (
@@ -513,7 +545,7 @@ export function DealForm() {
           {!id && !manual.on && (
             <Card title={t("משפטי מפתח בראש העמוד של הלקוח")}>
               <p className="mb-3 text-sm text-muted-foreground">{t("מופיעים בראש הזמנת העבודה ובמייל ההזמנה, במקום תיאור הפרויקט. אפשר להשאיר ריק.")}</p>
-              <PitchFields p={pitch} onChange={setPitch} stage="deal" />
+              <PitchFields p={pitch} onChange={setPitch} stage="deal" roiUrl={pre.roi?.url || ""} auto />
             </Card>
           )}
           <Card title={t("הפרויקט")}>
@@ -530,7 +562,7 @@ export function DealForm() {
                     {sp.specPages?.length
                       ? t("נספח ב' בהסכם: {pages} {list}{of}.", { pages: sp.specPages.length === 1 ? t("עמוד") : t("עמודים"), list: sp.specPages.join(", "), of: sp.specPageCount ? t(" מתוך {n}", { n: sp.specPageCount }) : "" })
                       : t("נספח ב' בהסכם: כל הקובץ שצורף.")}
-                    {id && <> <a href={`/api/sales/deal-file?id=${id}&kind=spec`} target="_blank" rel="noreferrer" className="text-primary underline">{t("תצוגה כפי שהלקוח יראה")}</a></>}
+                    {id && <> <a href={withTicket(`/api/sales/deal-file?id=${id}&kind=spec`)} target="_blank" rel="noreferrer" className="text-primary underline">{t("תצוגה כפי שהלקוח יראה")}</a></>}
                   </p>
                 )}
                 <p className="mt-1 text-xs text-muted-foreground">{t("קובץ ה-PDF של האפיון מ-Canva. אחרי הבחירה בוחרים אילו עמודים ממנו מצורפים להסכם כנספח ב'. כדי לשנות את העמודים, מצרפים את הקובץ שוב.")}</p>
@@ -648,10 +680,19 @@ export function DealForm() {
               </div>
             </div>
           </Card>}
+
+          {!manual.on && (me?.manager ? (
+            <Card title={t("התאמת ההסכם ללקוח הזה")} actions={<Button size="sm" variant="ghost" asChild><Link to="/sales/agreement">{t("הנוסח הכללי לכל ההסכמים")}</Link></Button>}>
+              <p className="mb-4 text-sm text-muted-foreground">{t("רק מנהל רואה את החלק הזה. מה שמשנים כאן חל על ההסכם של הלקוח הזה בלבד.")}</p>
+              <DealAgreementEdits value={f.data.agreement || null} onChange={(a) => setF((s) => setIn(s, "data.agreement", a))} />
+            </Card>
+          ) : f.data.agreement ? (
+            <Card title={t("התאמת ההסכם ללקוח הזה")}><p className="text-sm text-muted-foreground">{t("מנהל התאים את נוסח ההסכם לעסקה הזו. ההתאמות נשמרות גם אחרי העריכה שלכם.")}</p></Card>
+          ) : null)}
         </div>
 
         <aside className="min-w-0 space-y-4 lg:sticky lg:top-20 lg:self-start">
-          <Card title={t("תצוגה מקדימה")}>
+          <Card title={t("לוח התשלומים")}>
             {!preview || preview.error ? <p className="text-sm text-muted-foreground">{preview?.error || t("הזינו שם פרויקט ומחיר כדי לראות את לוח התשלומים.")}</p> : (
               <div className="space-y-3 text-sm">
                 {preview.price.listAmount && <p className="text-xs text-muted-foreground"><s className="tabular-nums">{nis(preview.price.listAmount)}</s> · {t("הנחה של")} <span className="tabular-nums">{nis(preview.price.discount)}</span> ({preview.price.discountPercent}%)</p>}
@@ -677,14 +718,17 @@ export function DealForm() {
             )}
           </Card>
           <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
+            {!id && !manual.on && <p className="text-sm font-semibold">{t("שליחה ללקוח")}</p>}
             {!id && !manual.on && <label className="flex items-center gap-2 text-sm"><Switch checked={sendEmail} onCheckedChange={setSendEmail} />{t("לשלוח ללקוח מייל עם הקישור")}</label>}
-            {!id && !manual.on && sendEmail && <MailCopies c={copies} onChange={setCopies} />}
+            {!id && !manual.on && <SendFields s={send} onChange={setSend} email={f.client.email} phone={f.client.phone} mail={sendEmail} smsReady={smsReady} me={me} />}
             {!id && manual.on && <OrderMailOptions m={manual} setM={setManual} hasFile={Boolean(manual.file)} />}
-            {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
-            <Button className="w-full" disabled={busy} onClick={save}>{busy ? t("שומר...") : id ? t("שמירת השינויים") : manual.on ? t("שמירת העסקה החתומה") : t("יצירת העסקה")}</Button>
+            {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+            {!manual.on && <PreviewButton className="w-full" onClick={look} busy={looking} />}
+            <Button className="w-full" disabled={busy} onClick={() => save()}>{busy ? t("שומר...") : id ? t("שמירת השינויים") : manual.on ? t("שמירת העסקה החתומה") : t("יצירת העסקה ושליחה")}</Button>
           </div>
         </aside>
       </div>
+      {page && <PreviewDialog kind="deal" view={page} onClose={() => setPage(null)} />}
       {confirm && <Confirm {...confirm} onClose={() => setConfirm(null)} />}
     </div>
   );
@@ -698,27 +742,44 @@ export function DealDetail() {
   const [closing, setClosing] = useState(null);     // the manual close form
   const [attach, setAttach] = useState(true);       // the order confirmation: with the signed contract
   const [note, setNote] = useState(null);           // editing the payment note
+  const [sending, setSending] = useState(false);
+  const [preview, setPreview] = useState(false);
   if (error) return <LoadError error={error} reload={reload} />;
   if (!data) return <Spinner />;
   const x = data.item;
   const o = data.order;
   const sub = data.subscription;
   const [tone, label] = dealStatus(x);
-  const act = (body, ok) => run(() => api(`sales/deals?id=${id}`, { method: "PATCH", body }), ok).then(reload);
-  const file = (kind) => `/api/sales/deal-file?id=${id}&kind=${kind}`;
+  const act = (body, ok) => run(() => api(`sales/deals?id=${id}`, { method: "PATCH", body }), ok).then((r) => { if (r) tellCrm("updated", "deal", id); return reload(); });
+  const file = (kind) => withTicket(`/api/sales/deal-file?id=${id}&kind=${kind}`);
 
   return (
     <div className="max-w-5xl space-y-5">
-      <Link to="/sales/deals" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4 ltr:-scale-x-100" />{t("עסקאות")}</Link>
+      {!inCrm && <Link to="/sales/deals" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4 ltr:-scale-x-100" />{t("עסקאות")}</Link>}
       <PageHeader title={`${x.client.companyName || x.client.signerName} · ${x.data.project.name}`} subtitle={t("עסקה מס' {n}", { n: x.number })}>
         <Pill tone={tone}>{label}</Pill>
         {x.signMode === "manual" && <Pill>{t("נחתם מחוץ לקישור")}</Pill>}
-        {!x.approvedAt && !x.status.canceled && <Button size="sm" variant="outline" asChild><Link to={`/sales/deals/${id}/edit`}>{t("עריכה")}</Link></Button>}
+        {x.data.agreement && <Pill tone="amber">{t("הסכם מותאם")}</Pill>}
+        {/* until the client signs; an order they already approved goes back to them for approval */}
+        {!x.signedAt && !x.status.canceled && <Button size="sm" variant="outline" asChild><Link to={`/sales/deals/${id}/edit`}>{x.approvedAt ? t("עריכת ההסכם") : t("עריכה")}</Link></Button>}
       </PageHeader>
 
-      <Card title={t("הקישור ללקוח")} actions={!x.status.canceled && <Button size="sm" variant="outline" onClick={() => act({ action: "send_email", cc: selfCc() }, t("המייל נשלח לתור"))}>{t("שליחה במייל")}</Button>}>
+      <Card title={t("הקישור ללקוח")} actions={!x.status.canceled && <>
+        <PreviewButton size="sm" onClick={() => setPreview(true)} />
+        {!x.signedAt && <Button size="sm" onClick={() => setSending(true)}>{t("שליחה ללקוח")}</Button>}
+      </>}>
         <LinkBox url={x.url} phone={x.client.phone} message={t("היי {name}, מצורף הקישור להזמנת העבודה ולהסכם של {project}:", { name: x.client.signerName || "", project: x.data.project.name })} />
       </Card>
+      {sending && (
+        <SendDialog title={t("שליחת ההסכם ללקוח")} email={x.client.email} phone={x.client.phone} smsReady={data.smsConfigured} onClose={() => setSending(false)}
+          send={async (b) => {
+            const r = await api(`sales/deals?id=${id}`, { method: "PATCH", body: { action: "send_email", ...b } });
+            toast({ title: sentText(r) });
+            tellCrm("sent", "deal", id);
+            reload();
+          }} />
+      )}
+      {preview && <PreviewDialog kind="deal" url={x.url} onClose={() => setPreview(false)} />}
 
       {!x.status.canceled && <DealFilm id={id} project={x.data.project.name} />}
       {!x.status.canceled && x.signMode !== "manual" && <DealPitch id={id} item={x} onSaved={reload} />}

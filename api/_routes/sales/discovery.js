@@ -10,16 +10,23 @@
 //          sales/pitch, which writes them with Claude); null = the standard opening
 //          showBooking, showPayment (default true): what the client's page offers. When one is false, sales
 //          types it in, with the same fields as the "manual" action below
+//          to: more of the client's addresses for the invite; cc: copies (the sender, the office)
+//          sms: mobile numbers that get the link in a text message (api/_lib/sms.js)
+//          crmClientId: the client's card in the CRM this request was made from (api/_lib/crm.js)
+//          roi { url, name, show }: the ROI plan from the sales call; show puts a link to it on the client's page
+//   POST   ?preview=1   the same body -> { view }: the client's page as it would look, nothing saved
 //   PATCH  ?id= { action: "cancel" | "mark_paid" | "send_email" | "update" | "manual", ...fields }
 //     manual { showBooking, showPayment, meetingStart ("YYYY-MM-DDTHH:MM" Israel time, or ISO), meetingMinutes,
 //              paymentMethod, paymentStatus ("paid" | "pending"), paidOn (YYYY-MM-DD), paymentNote }
 //            a meeting or a payment arranged outside the client's page; editable later
 import { HttpError, json, origin, readJson, route } from "../../_lib/http.js";
 import { query } from "../../_lib/db.js";
-import { requireAdmin } from "../../_lib/auth.js";
+import { requireSales } from "../../_lib/auth.js";
 import { uuidParam } from "../../_lib/sign.js";
-import { ccOf, events, getSettings, isEmail, logEvent, mailsFor, markDiscoveryPaid, money, newToken, sendMail, str } from "../../_lib/sales.js";
-import { discoveryInviteMail } from "../../_lib/sales-mail.js";
+import { ccOf, events, getSettings, isEmail, logEvent, mailsFor, markDiscoveryPaid, money, newToken, sendMail, str, toOf } from "../../_lib/sales.js";
+import { discoveryInviteMail, discoveryInviteSms } from "../../_lib/sales-mail.js";
+import { phonesOf, sendSms, smsConfigured, smsFor } from "../../_lib/sms.js";
+import { discoveryView } from "./discovery-public.js";
 import { israelDate, withVat } from "../../_lib/sales-calc.js";
 import { israelTime } from "../../_lib/slots.js";
 import { confirmHeld } from "../../_lib/discovery-book.js";
@@ -63,7 +70,35 @@ export function discoveryRow(r, base) {
     manualMeeting: r.booking_status === "manual",
     paymentMethod: r.payment_method || null,
     paymentNote: r.payment_note || null,
+    crmClientId: r.crm_client_id || null,
+    roi: r.roi || null,
   };
+}
+
+// { url, name, show } as sales left it -> the stored JSON, or null. Only an https link is kept.
+export function roiOf(v) {
+  if (!v || typeof v !== "object") return null;
+  const url = str(v.url, 500);
+  if (!/^https:\/\/[^\s"'<>]+$/.test(url)) return null;
+  return JSON.stringify({ url, name: str(v.name, 120) || "איפיון ROI", show: v.show !== false });
+}
+
+// the invite by email (the client's main address, more of their addresses, copies) and by text message
+async function sendInvite(d, b, settings, url) {
+  const out = { mail: null, sms: null };
+  // skipMain: sales unticked the main address, the invite goes only to the others
+  const to = [...(b.skipMain ? [] : [d.email]), ...toOf(b)].filter(Boolean);
+  if (to.length) {
+    const m = discoveryInviteMail(d, settings, url);
+    out.mail = await sendMail({ ...m, to, cc: ccOf(b), entity: "discovery", entityId: d.id, kind: "discovery_invite" });
+    await logEvent("discovery", d.id, "email_sent", { kind: "invite", to: toOf(b), cc: ccOf(b), sent: out.mail.sent });
+  }
+  const phones = phonesOf(b.sms);
+  if (phones.length) {
+    out.sms = await sendSms({ entity: "discovery", entityId: d.id, kind: "discovery_invite", to: phones, message: discoveryInviteSms(d, settings, url) });
+    await logEvent("discovery", d.id, "sms_sent", { kind: "invite", to: phones, sent: out.sms.sent.length > 0, ...(out.sms.error && { error: out.sms.error }) });
+  }
+  return out;
 }
 
 export const PAY_METHODS = ["transfer", "bit", "card", "check", "cash", "other"];
@@ -188,6 +223,7 @@ function fields(b, settings, partial = false, current = null) {
   }
   set("note", b.note === undefined ? undefined : str(b.note, 1500) || null);
   if (b.pitch !== undefined) out.pitch = pitchOf(b.pitch);
+  if (b.roi !== undefined) out.roi = roiOf(b.roi);
   if (!partial || b.meetingMinutes !== undefined) {
     out.meeting_minutes = Math.min(180, Math.max(15, Math.trunc(Number(b.meetingMinutes) || settings.discovery.meetingMinutes)));
   }
@@ -209,7 +245,7 @@ function checkListPrice(price, listPrice) {
 }
 
 export default route(["GET", "POST", "PATCH"], async (req, res) => {
-  const user = requireAdmin(req);
+  const user = requireSales(req).user;
   const base = origin(req);
   const q = new URL(req.url, "http://x").searchParams;
   const settings = await getSettings();
@@ -218,7 +254,7 @@ export default route(["GET", "POST", "PATCH"], async (req, res) => {
     const id = uuidParam(q.get("id"));
     const { rows } = await query("SELECT * FROM sales.discovery WHERE id = $1", [id]);
     if (!rows[0]) throw new HttpError(404, "not_found");
-    return json(res, 200, { item: discoveryRow(rows[0], base), events: await events("discovery", id), mails: await mailsFor("discovery", id) });
+    return json(res, 200, { item: discoveryRow(rows[0], base), events: await events("discovery", id), mails: await mailsFor("discovery", id), sms: await smsFor("discovery", id), smsConfigured: smsConfigured() });
   }
   if (req.method === "GET") {
     const { rows } = await query("SELECT * FROM sales.discovery ORDER BY created_at DESC LIMIT 500");
@@ -230,19 +266,26 @@ export default route(["GET", "POST", "PATCH"], async (req, res) => {
     const f = fields(b, settings);
     checkListPrice(f.price, f.list_price);
     checkManual(b);
+    if (q.get("preview")) {
+      // the client's page from what is in the form: the same view the saved request would give
+      const row = {
+        ...f, id: "00000000-0000-0000-0000-000000000000", vat_rate: settings.vatRate, status: "sent", attendees: [],
+        contacts: JSON.parse(f.contacts), pitch: f.pitch ? JSON.parse(f.pitch) : null, roi: f.roi ? JSON.parse(f.roi) : null,
+        show_booking: b.showBooking !== false, show_payment: b.showPayment !== false,
+      };
+      return json(res, 200, { view: { ...discoveryView(row, settings), preview: true } });
+    }
     const { rows } = await query(
-      `INSERT INTO sales.discovery (token, created_by, client_name, company_name, email, phone, tax_id, price, list_price, vat_rate, note, meeting_minutes, contacts, pitch)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
-      [newToken(), user, f.client_name, f.company_name, f.email, f.phone, f.tax_id, f.price, f.list_price, settings.vatRate, f.note, f.meeting_minutes, f.contacts, f.pitch ?? null]);
+      `INSERT INTO sales.discovery (token, created_by, client_name, company_name, email, phone, tax_id, price, list_price, vat_rate, note, meeting_minutes, contacts, pitch, crm_client_id, roi)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
+      [newToken(), user, f.client_name, f.company_name, f.email, f.phone, f.tax_id, f.price, f.list_price, settings.vatRate, f.note, f.meeting_minutes, f.contacts, f.pitch ?? null,
+        str(b.crmClientId, 80) || null, f.roi ?? null]);
     let d = rows[0];
     await logEvent("discovery", d.id, "created", { by: user, price: Number(d.price), ...(d.list_price !== null && { listPrice: Number(d.list_price) }) });
     if (b.showBooking === false || b.showPayment === false) d = await applyManual(d.id, b, user);
-    let mail = null;
-    if (b.sendEmail && d.email) {
-      mail = await sendMail({ ...discoveryInviteMail(d, settings, `${base}/discovery/${d.token}`), cc: ccOf(b), entity: "discovery", entityId: d.id, kind: "discovery_invite" });
-      await logEvent("discovery", d.id, "email_sent", { kind: "invite", cc: ccOf(b), sent: mail.sent });
-    }
-    return json(res, 201, { item: discoveryRow(d, base), mail });
+    // the link goes out by email, by text message, or both; each only when sales asked for it
+    const out = await sendInvite(b.sendEmail ? d : { ...d, email: null }, b.sendEmail ? b : { sms: b.sms }, settings, `${base}/discovery/${d.token}`);
+    return json(res, 201, { item: discoveryRow(d, base), mail: out.mail, sms: out.sms });
   }
 
   // PATCH
@@ -258,9 +301,12 @@ export default route(["GET", "POST", "PATCH"], async (req, res) => {
   } else if (b.action === "mark_paid") {
     await markDiscoveryPaid(id, { via: "manual", ref: str(b.ref, 80) || `by ${user}` });
   } else if (b.action === "send_email") {
-    if (!d.email) throw new HttpError(400, "no_email");
-    const mail = await sendMail({ ...discoveryInviteMail(d, settings, `${base}/discovery/${d.token}`), cc: ccOf(b), entity: "discovery", entityId: id, kind: "discovery_invite" });
-    await logEvent("discovery", id, "email_sent", { kind: "invite", cc: ccOf(b), sent: mail.sent });
+    // again, to whoever sales picks now: by email (unless emailOff), by text message, or both
+    const mailTo = b.emailOff ? [] : [d.email, ...toOf(b)].filter(Boolean);
+    if (!mailTo.length && !phonesOf(b.sms).length) throw new HttpError(400, "no_email");
+    const sent = await sendInvite(b.emailOff ? { ...d, email: null } : d, b.emailOff ? { sms: b.sms } : b, settings, `${base}/discovery/${d.token}`);
+    const fresh = await query("SELECT * FROM sales.discovery WHERE id = $1", [id]);
+    return json(res, 200, { item: discoveryRow(fresh.rows[0], base), mail: sent.mail, sms: sent.sms });
   } else if (b.action === "manual") {
     await applyManual(id, b, user);
   } else if (b.action === "update") {

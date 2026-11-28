@@ -2,12 +2,12 @@
 // film (PNG, JPEG, WebP), or the company's signature image (PNG) for the settings -> { fileId }. Stored private in sign.files.
 import { json, readJson, route } from "../../_lib/http.js";
 import { query } from "../../_lib/db.js";
-import { requireAdmin } from "../../_lib/auth.js";
+import { requireSales } from "../../_lib/auth.js";
 import { parseDataUrl } from "../../_lib/sign.js";
 import { str } from "../../_lib/sales.js";
 
 export default route(["POST"], async (req, res) => {
-  requireAdmin(req);
+  requireSales(req);
   const b = await readJson(req, 4 * 1024 * 1024);
   const { contentType, bytes } = parseDataUrl(b.data_url, { allowed: ["application/pdf", "image/png", "image/jpeg", "image/webp"], maxBytes: 3 * 1024 * 1024 });
   const { rows } = await query(

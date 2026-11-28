@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PenLine, LogOut } from "lucide-react";
 import { isEn, t } from "@/i18n";
 import LangSwitch from "@/components/LangSwitch";
+import { inCrm } from "@/sales/embed";
 
 const NAV = [
   { to: "/", label: t("חוזים וטפסים"), end: true },
@@ -16,6 +17,8 @@ const NAV = [
 ];
 
 export default function Layout() {
+  // inside a client's card in the CRM: the screen alone, the CRM's window is the frame around it
+  if (inCrm) return <div className="min-h-screen bg-background"><main className="mx-auto max-w-5xl px-4 py-5 sm:px-6"><Outlet /></main></div>;
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur-md">

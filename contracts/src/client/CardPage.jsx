@@ -39,7 +39,7 @@ export default function CardPage({ token }) {
         {s.card && !replace ? (
           <Section>
             <div className="flex items-start gap-3">
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#1F7A55]" />
               <div>
                 <p className="font-semibold">{t("כרטיס שמור")}{s.card.suffix && <> {t("המסתיים ב-")}<span className="pa-num">{s.card.suffix}</span></>}{s.card.exp && <> · {t("תוקף")} <span className="pa-num">{s.card.exp}</span></>}</p>
                 {s.firstCharge && <p className="text-sm text-muted-foreground">{t("החיוב הבא:")} <span className="pa-num">{nis(s.firstCharge.amount)}</span> {t("ב-{date}", { date: dmy(s.firstCharge.date) })}</p>}

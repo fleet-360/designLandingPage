@@ -13,6 +13,77 @@ import { str } from "./sales.js";
 export const AGREEMENTS = { v1: AGREEMENT_V1, v2: AGREEMENT_V2, v3: AGREEMENT_V3 };
 export const CURRENT_AGREEMENT = "v3";
 
+// ---- The agreement's text, as a manager may change it ----
+// For every deal from now on: the whole text of the current version, kept in sales.settings under
+// "agreement" ({ text, updatedAt, updatedBy }, see sales.js getSettings) and edited on the settings screen.
+// For one deal: deal.data.agreement = { overrides: { "6.2": text, "5.4.א": text }, extra: [text], prevail },
+// clause texts replaced and special clauses added in a section of their own.
+// A deal already signed keeps the text it was signed with (deal.snapshot.agreement).
+
+const long = (v, max) => str(v, max);
+
+/** The whole text as the editor sent it -> a clean { title, subtitle, recitals, sections }. Throws 400. */
+export function cleanAgreementText(t) {
+  if (!t || typeof t !== "object" || !Array.isArray(t.sections)) throw new HttpError(400, "bad_agreement");
+  const text = {
+    version: CURRENT_AGREEMENT,
+    title: str(t.title, 200),
+    subtitle: str(t.subtitle, 300),
+    recitals: (Array.isArray(t.recitals) ? t.recitals : []).map((r) => long(r, 3000)).filter(Boolean).slice(0, 12),
+    sections: t.sections.slice(0, 40).map((s, i) => ({
+      n: String(i + 1),
+      title: str(s?.title, 200),
+      clauses: (Array.isArray(s?.clauses) ? s.clauses : []).slice(0, 40).map((c, j) => ({
+        n: `${i + 1}.${j + 1}`,
+        text: long(c?.text, 8000),
+        sub: (Array.isArray(c?.sub) ? c.sub : []).slice(0, 12).map((x, k) => ({ n: SUB_LETTERS[k] || String(k + 1), text: long(x?.text, 4000) })).filter((x) => x.text),
+      })).filter((c) => c.text),
+    })).filter((s) => s.title && s.clauses.length),
+  };
+  if (!text.title || !text.sections.length) throw new HttpError(400, "bad_agreement");
+  // numbers follow the order, also after empty clauses were dropped
+  text.sections.forEach((s, i) => { s.n = String(i + 1); s.clauses.forEach((c, j) => { c.n = `${i + 1}.${j + 1}`; c.sub.forEach((x, k) => { x.n = SUB_LETTERS[k] || String(k + 1); }); }); });
+  return text;
+}
+const SUB_LETTERS = ["א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט", "י", "יא", "יב"];
+
+/** One deal's changes as the form sent them -> { overrides, extra, prevail } or null when there are none */
+export function cleanAgreementEdits(a) {
+  if (!a || typeof a !== "object") return null;
+  const overrides = {};
+  for (const [k, v] of Object.entries(a.overrides && typeof a.overrides === "object" ? a.overrides : {}).slice(0, 300)) {
+    const text = long(v, 8000);
+    if (k.length <= 20 && text) overrides[k] = text;
+  }
+  const extra = (Array.isArray(a.extra) ? a.extra : []).map((x) => long(x, 4000)).filter(Boolean).slice(0, 20);
+  if (!Object.keys(overrides).length && !extra.length) return null;
+  return { overrides, extra, prevail: a.prevail !== false };
+}
+
+export const SPECIAL_TITLE = "תנאים מיוחדים להזמנה זו";
+const PREVAIL = "במקרה של סתירה בין האמור בסעיף זה לבין יתר הוראות ההסכם, יגבר האמור בסעיף זה.";
+
+// the text with one deal's changes in it (text is changed in place)
+function applyEdits(text, edits) {
+  if (!edits) return text;
+  for (const s of text.sections) {
+    for (const c of s.clauses) {
+      if (edits.overrides?.[c.n]) c.text = edits.overrides[c.n];
+      for (const x of c.sub || []) if (edits.overrides?.[`${c.n}.${x.n}`]) x.text = edits.overrides[`${c.n}.${x.n}`];
+    }
+  }
+  if (edits.extra?.length) {
+    const n = text.sections.length + 1;
+    const clauses = [...edits.extra, ...(edits.prevail !== false ? [PREVAIL] : [])];
+    text.sections.push({ n: String(n), title: SPECIAL_TITLE, clauses: clauses.map((t, i) => ({ n: `${n}.${i + 1}`, text: t, sub: [] })) });
+  }
+  return text;
+}
+
+/** The text every new deal gets: the manager's edit of the current version, or the version as written. */
+export const agreementBase = (settings, version = CURRENT_AGREEMENT) =>
+  (version === CURRENT_AGREEMENT && settings?.agreement?.text?.sections?.length ? settings.agreement.text : AGREEMENTS[version]);
+
 // v3 describes payments set one by one (date, amount, method each). Deals made before that keep the
 // deposit % and equal monthly installments, which v2 describes.
 export const agreementVersionFor = (deal) => (deal.data?.price?.payments?.length ? CURRENT_AGREEMENT : "v2");
@@ -211,12 +282,15 @@ export function buildAgreement(deal, settings, version = agreementVersionFor(dea
   // per-deal values in the text (v2 clause 6.2)
   const fill = (s) => String(s).replace(/\{\{firstChargeDate\}\}/g,
     start ? start.split("-").reverse().join("/") : "במועד שהחברה תודיע עליו בכתב");
-  const text = JSON.parse(fill(JSON.stringify(AGREEMENTS[version])));
+  const custom = version === CURRENT_AGREEMENT && settings?.agreement?.text?.sections?.length ? settings.agreement : null;
+  const text = applyEdits(JSON.parse(fill(JSON.stringify(agreementBase(settings, version)))), deal.data.agreement);
   const authorized = c.authorizedContact?.name || c.authorizedContact?.email ? c.authorizedContact : a.authorizedContact || {};
   const ours = a.companyContact?.name || a.companyContact?.email ? a.companyContact : settings.companyContact || {};
   const rates = a.hourlyRates?.length ? a.hourlyRates : a.hourlyRate ? [{ role: "", rate: a.hourlyRate }] : [];
   return {
     version,
+    // the day a manager last changed the general text, or this deal's own text: printed next to the version
+    ...((custom?.updatedAt || deal.data.agreement) && { revision: [custom?.updatedAt ? String(custom.updatedAt).slice(0, 10) : null, deal.data.agreement ? "מותאם להזמנה" : null].filter(Boolean).join(" · ") }),
     title: text.title,
     subtitle: text.subtitle,
     parties: {

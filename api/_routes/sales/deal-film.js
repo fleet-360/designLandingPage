@@ -17,7 +17,7 @@
 import { gunzipSync } from "node:zlib";
 import { HttpError, json, readJson, route } from "../../_lib/http.js";
 import { query } from "../../_lib/db.js";
-import { requireAdmin } from "../../_lib/auth.js";
+import { requireSales } from "../../_lib/auth.js";
 import { uuidParam } from "../../_lib/sign.js";
 import { logEvent, str } from "../../_lib/sales.js";
 import { cleanScript, demoHtml, demoSource, filmConfigured, VIDEO_MAX, VIDEO_PART, VIDEO_TYPES, writeFilm } from "../../_lib/demo-film.js";
@@ -64,7 +64,7 @@ async function save(id, film, draft) {
 }
 
 export default route(["GET", "POST"], async (req, res) => {
-  const user = requireAdmin(req);
+  const user = requireSales(req).user;
   const q = new URL(req.url, "http://x").searchParams;
   const isDraft = q.has("draft");
   let d;

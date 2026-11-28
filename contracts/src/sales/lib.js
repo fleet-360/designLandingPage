@@ -1,5 +1,6 @@
 // Shared by the sales screens (admin, under /contracts) and the client pages (/discovery, /deal, /card).
 import { t } from "@/i18n";
+import { authHeaders, inCrm } from "./embed.js";
 
 export class ApiError extends Error {
   constructor(status, code, data) {
@@ -16,7 +17,7 @@ export async function api(path, { method = "GET", body } = {}) {
     r = await fetch(`/api/${path}`, {
       method,
       credentials: "same-origin",
-      headers: body !== undefined ? { "Content-Type": "application/json" } : {},
+      headers: { ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...authHeaders() },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -105,7 +106,12 @@ const ERRORS = {
   network: t("אין חיבור לשרת. בדקו את החיבור ונסו שוב."),
   server_error: t("משהו השתבש. נסו שוב בעוד רגע."),
   not_found: t("הקישור אינו פעיל."),
-  signed_out: t("פג תוקף ההתחברות. היכנסו שוב."),
+  signed_out: inCrm ? t("החיבור מה-CRM פג. סגרו את החלון ופתחו אותו שוב מכרטיס הלקוח.") : t("פג תוקף ההתחברות. היכנסו שוב."),
+  managers_only: t("את זה משנה רק מנהל"),
+  preview: t("זו תצוגה מקדימה. הלקוח יאשר ויחתום בעמוד שלו."),
+  roi_unavailable: t("לא הצלחנו לקרוא את האיפיון ROI. כתבו בכמה מילים מה הלקוח רוצה לפתור"),
+  no_email: t("אין למי לשלוח. בחרו כתובת מייל או מספר טלפון"),
+  bad_agreement: t("נוסח ההסכם לא תקין. צריך כותרת ולפחות סעיף אחד"),
   not_configured: t("המערכת לא מוגדרת בשרת הזה."),
   bad_client_name: t("יש להזין את שם הלקוח"),
   bad_tax_id: t("מספר ח.פ / ע.מ / ת.ז לא תקין. בדקו שהוזנו כל הספרות"),

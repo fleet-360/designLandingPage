@@ -19,6 +19,17 @@ import { BillingDetail, BillingList, BillingNew } from './pages/sales/Billing';
 import SalesSettings from './pages/sales/Settings';
 import CollectionsBoard from './pages/collections/Board';
 import CollectionsHistory from './pages/collections/History';
+import AgreementText from './pages/sales/AgreementText';
+import { inCrm } from '@/sales/embed';
+import { t } from '@/i18n';
+
+// the ticket from the CRM ran out (or was not accepted): there is no sign-in page to send them to
+const CrmExpired = () => (
+  <div className="flex min-h-screen flex-col items-center justify-center gap-2 px-4 text-center">
+    <h1 className="text-xl font-semibold">{t("החיבור מה-CRM פג")}</h1>
+    <p className="text-sm text-muted-foreground">{t("סגרו את החלון ופתחו אותו שוב מכרטיס הלקוח.")}</p>
+  </div>
+);
 
 // Served at /contracts/ (vite base). /sign is the public page the customer opens; everything
 // under Layout needs the site admin sign-in (api/auth/*).
@@ -26,7 +37,7 @@ const AppRoutes = () => (
   <Routes>
     <Route path="/login" element={<Login />} />
     <Route path="/sign" element={<Sign />} />
-    <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
+    <Route element={<ProtectedRoute unauthenticatedElement={inCrm ? <CrmExpired /> : <Navigate to="/login" replace />} />}>
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
         <Route path="/editor" element={<FormEditor />} />
@@ -43,6 +54,7 @@ const AppRoutes = () => (
         <Route path="/sales/billing/new" element={<BillingNew />} />
         <Route path="/sales/billing/:id" element={<BillingDetail />} />
         <Route path="/sales/settings" element={<SalesSettings />} />
+        <Route path="/sales/agreement" element={<AgreementText />} />
         <Route path="/collections" element={<CollectionsBoard />} />
         <Route path="/collections/history" element={<CollectionsHistory />} />
       </Route>

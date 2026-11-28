@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/use-toast";
 import { api, copyText, dateTime, errorText, isEmail, whatsappLink } from "@/sales/lib";
+import { inCrm } from "@/sales/embed";
 import { t } from "@/i18n";
 
 // Loads an admin API path; reload() after an action
@@ -14,7 +15,8 @@ export function useApi(path) {
   const reload = useCallback(() => {
     if (!path) return Promise.resolve();
     return api(path).then((v) => { setData(v); setError(null); return v; }).catch((e) => {
-      if (e.code === "signed_out" || e.status === 401) window.location.href = `${import.meta.env.BASE_URL}login`;
+      // from the CRM there is no sign-in page: the screen says the connection ran out
+      if ((e.code === "signed_out" || e.status === 401) && !inCrm) window.location.href = `${import.meta.env.BASE_URL}login`;
       setError(e);
     });
   }, [path]);
@@ -108,6 +110,7 @@ const EVENT_LABELS = {
   reminder_sent: t("נשלחה תזכורת"), underpaid: t("התקבל תשלום נמוך מהמחיר"), charge_settled: t("חיוב סומן ידנית"),
   held: t("הלקוח בחר מועד"), hold_lost: t("המועד שנבחר נתפס"), manual: t("פגישה או תשלום עודכנו ידנית"),
   signed_manual: t("סומן כנחתם מחוץ לקישור"), signed_file: t("קובץ החוזה החתום עודכן"), payment_note: t("אופן התשלום עודכן"),
+  sms_sent: t("נשלח SMS עם הקישור"), crm_failed: t("הסטטוס ב-CRM לא התעדכן"), pitch: t("משפטי המפתח עודכנו"),
 };
 // the device a visit came from, by its user agent
 const device = (ua) => (!ua ? "" : /iPad|Tablet/i.test(ua) ? t("מטאבלט") : /Mobi|Android|iPhone/i.test(ua) ? t("מהטלפון") : t("מהמחשב"));
@@ -115,7 +118,11 @@ const MAIL_STATUS = { sent: ["green", t("נשלח")], queued: ["amber", t("בת�
 
 export function History({ events = [], mails = [] }) {
   const items = [
-    ...events.filter((e) => e.type !== "email_sent").map((e) => ({ at: e.at, text: [EVENT_LABELS[e.type] || e.type, e.type === "visit" && device(e.detail?.userAgent)].filter(Boolean).join(" "), detail: e.detail })),   // emails are listed from the outbox below
+    ...events.filter((e) => e.type !== "email_sent").map((e) => ({
+      at: e.at, detail: e.detail,
+      text: [EVENT_LABELS[e.type] || e.type, e.type === "visit" && device(e.detail?.userAgent), e.type === "updated" && e.detail?.reopened && t("(חזר לאישור הלקוח)")].filter(Boolean).join(" "),
+      sub: e.type === "sms_sent" ? [].concat(e.detail?.to || []).join(", ") : "",
+    })),   // emails are listed from the outbox below
     ...mails.map((m) => ({ at: m.at, text: t("מייל: {subject}", { subject: m.subject }), sub: (m.to || []).join(", "), mail: m })),
   ].sort((a, b) => (a.at < b.at ? 1 : -1));
   if (!items.length) return <p className="text-sm text-muted-foreground">{t("אין עדיין פעילות.")}</p>;

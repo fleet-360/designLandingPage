@@ -1,14 +1,20 @@
 // /api/sales/deals   deals, admin
 //   GET                    list, newest first
 //   GET    ?id=            one, with its order (live or frozen), events, emails, standing order
-//   POST   { data, client, sendEmail, paymentNote, filmDraft }    create (?preview=1: compute only, nothing saved)
+//   POST   { data, client, sendEmail, paymentNote, filmDraft }    create (?preview=1: compute only, nothing saved;
+//          ?preview=page: the client's page as it would look, nothing saved)
+//          to: more of the client's addresses for the invite; cc: copies; sms: mobile numbers that get the
+//          link in a text message; crmClientId: the client's card in the CRM (api/_lib/crm.js)
+//          data.agreement { overrides, extra, prevail }: this deal's own changes to the agreement's text
+//          (api/_lib/deal.js), kept only when a manager sends them
 //          filmDraft: the demo film made in the form (sales/deal-film?draft=), moved into the deal before the
 //          invite goes out, so the client sees it from the first visit
 //          signMode "manual": the client already signed outside the link. With signedOn, fileId (the signed
 //          contract, uploaded through /api/sales/upload), sendOrderMail, attachContract: see close_manual
 //   PATCH  ?id= { action, ... }
-//     update { data, client }        before the client approved
-//     send_email                     the invite with the link
+//     update { data, client, reopen } until the client signs. After the client approved the order, reopen: true
+//                                    takes the approval back: they see the changed order and approve again
+//     send_email { to, cc, sms, emailOff }   the invite with the link, by email, by text message, or both
 //     mark_deposit_paid { ref }
 //     mark_project_started { date }  sets the standing order's first charge when it had none
 //     mark_delivered
@@ -25,11 +31,13 @@
 import { HttpError, json, origin, readJson, route } from "../../_lib/http.js";
 import { pitchOf } from "./discovery.js";
 import { query } from "../../_lib/db.js";
-import { requireAdmin } from "../../_lib/auth.js";
+import { requireSales } from "../../_lib/auth.js";
 import { uuidParam } from "../../_lib/sign.js";
-import { ccOf, events, getSettings, isEmail, logEvent, mailsFor, newToken, sendMail, str } from "../../_lib/sales.js";
-import { buildOrder, cleanClient, cleanDealData } from "../../_lib/deal.js";
-import { dealInviteMail, dealOrderMail, firstChargeDateMail } from "../../_lib/sales-mail.js";
+import { ccOf, events, getSettings, isEmail, logEvent, mailsFor, newToken, sendMail, str, toOf } from "../../_lib/sales.js";
+import { buildOrder, cleanAgreementEdits, cleanClient, cleanDealData } from "../../_lib/deal.js";
+import { dealInviteMail, dealInviteSms, dealOrderMail, firstChargeDateMail } from "../../_lib/sales-mail.js";
+import { phonesOf, sendSms, smsConfigured, smsFor } from "../../_lib/sms.js";
+import { dealView } from "./deal-public.js";
 import { addMonths, billingDayOnOrAfter, israelDate } from "../../_lib/sales-calc.js";
 import { createDealSubscription, firstCharge, subscriptionRow } from "../../_lib/billing.js";
 import { dealDepositPaid, syncSignedDeal } from "../../_lib/collections.js";
@@ -65,7 +73,33 @@ export function dealRow(r, base) {
     signerIdNumber: r.signature?.idNumber || null,
     paymentNote: r.payment_note || null,
     pitch: r.pitch || null,
+    crmClientId: r.crm_client_id || null,
   };
+}
+
+// the invite by email (the client's address, more of their addresses, copies) and by text message
+async function sendInvite(d, b, settings, url) {
+  const out = { mail: null, sms: null };
+  const m = dealInviteMail(d, settings, url);
+  // skipMain: sales unticked the main address, the invite goes only to the others
+  const to = b.emailOff ? [] : [...(b.skipMain ? [] : m.to), ...toOf(b)].filter(Boolean);
+  if (to.length) {
+    out.mail = await sendMail({ ...m, to, cc: ccOf(b), entity: "deal", entityId: d.id, kind: "deal_invite" });
+    await logEvent("deal", d.id, "email_sent", { kind: "invite", to: to.join(", "), cc: ccOf(b), sent: out.mail.sent });
+  }
+  const phones = phonesOf(b.sms);
+  if (phones.length) {
+    out.sms = await sendSms({ entity: "deal", entityId: d.id, kind: "deal_invite", to: phones, message: dealInviteSms(d, settings, url) });
+    await logEvent("deal", d.id, "sms_sent", { kind: "invite", to: phones, sent: out.sms.sent.length > 0, ...(out.sms.error && { error: out.sms.error }) });
+  }
+  return out;
+}
+
+// this deal's own changes to the agreement's text: a manager's to make, kept as they are for everyone else
+function withAgreement(data, sent, who, current = null) {
+  const edits = who.manager && sent !== undefined ? cleanAgreementEdits(sent) : current || null;
+  if (edits) data.agreement = edits;
+  return data;
 }
 
 // an uploaded file (sign.files) given as the signed contract
@@ -123,7 +157,8 @@ async function sendOrder(d, settings, base, attach) {
 }
 
 export default route(["GET", "POST", "PATCH"], async (req, res) => {
-  const user = requireAdmin(req);
+  const who = requireSales(req);
+  const user = who.user;
   const base = origin(req);
   const q = new URL(req.url, "http://x").searchParams;
   const settings = await getSettings();
@@ -139,7 +174,7 @@ export default route(["GET", "POST", "PATCH"], async (req, res) => {
       const s = await query("SELECT * FROM billing.subscriptions WHERE id = $1", [d.subscription_id]);
       if (s.rows[0]) subscription = subscriptionRow(s.rows[0], base);
     }
-    return json(res, 200, { item: dealRow(d, base), order, events: await events("deal", id), mails: await mailsFor("deal", id), subscription });
+    return json(res, 200, { item: dealRow(d, base), order, events: await events("deal", id), mails: await mailsFor("deal", id), sms: await smsFor("deal", id), smsConfigured: smsConfigured(), subscription });
   }
   if (req.method === "GET") {
     const { rows } = await query("SELECT * FROM sales.deals ORDER BY created_at DESC LIMIT 500");
@@ -148,8 +183,19 @@ export default route(["GET", "POST", "PATCH"], async (req, res) => {
 
   if (req.method === "POST") {
     const b = await readJson(req, 1024 * 1024);
-    const data = cleanDealData(b.data || {}, settings);
+    const data = withAgreement(cleanDealData(b.data || {}, settings), b.data?.agreement, who);
     const client = cleanClient(b.client || {});
+    if (q.get("preview") === "page") {
+      // the client's page from what is in the form (an existing deal's number, spec and film when editing one)
+      const cur = b.id ? (await query("SELECT * FROM sales.deals WHERE id = $1", [uuidParam(b.id)])).rows[0] : null;
+      const pitch = pitchOf(b.pitch);
+      const draft = {
+        id: cur?.id || null, token: cur?.token || null, number: cur?.number || 0, data, client, film: cur?.film || null,
+        pitch: b.pitch === undefined ? cur?.pitch || null : pitch ? JSON.parse(pitch) : null,
+        order_status: "sent", agreement_status: "pending", deposit_status: "pending", card_status: data.standingOrder.enabled ? "pending" : "not_required",
+      };
+      return json(res, 200, { view: { ...(await dealView(draft, settings, base)), preview: true } });
+    }
     if (q.get("preview")) return json(res, 200, { order: buildOrder({ number: 0, data, client }, settings) });
     const manual = b.signMode === "manual";
     // a deal closed by hand needs the email only to send the order confirmation
@@ -158,22 +204,24 @@ export default route(["GET", "POST", "PATCH"], async (req, res) => {
     const draft = b.filmDraft ? (await query("SELECT id, film FROM sales.film_drafts WHERE id = $1", [uuidParam(b.filmDraft)])).rows[0] : null;
     if (b.filmDraft && !draft) throw new HttpError(400, "bad_film_draft");
     const { rows } = await query(
-      `INSERT INTO sales.deals (token, created_by, data, client, card_status, payment_note, pitch, film)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+      `INSERT INTO sales.deals (token, created_by, data, client, card_status, payment_note, pitch, film, crm_client_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
       [newToken(), user, JSON.stringify(data), JSON.stringify(client), data.standingOrder.enabled ? "pending" : "not_required",
-        str(b.paymentNote, 1000) || null, pitchOf(b.pitch), draft?.film && Object.keys(draft.film).length ? JSON.stringify(draft.film) : null]);
+        str(b.paymentNote, 1000) || null, pitchOf(b.pitch), draft?.film && Object.keys(draft.film).length ? JSON.stringify(draft.film) : null,
+        str(b.crmClientId, 80) || null]);
     let d = rows[0];
     if (draft) await query("DELETE FROM sales.film_drafts WHERE id = $1", [draft.id]);
     await logEvent("deal", d.id, "created", { by: user, ...(manual && { manual: true }), ...(d.film && { film: { script: Boolean(d.film.script), video: Boolean(d.film.video), published: Boolean(d.film.published) } }) });
     let mail = null;
+    let sms = null;
     if (manual) {
       d = await closeManually(d, b, user, settings);
       if (b.sendOrderMail) mail = await sendOrder(d, settings, base, b.attachContract !== false);
-    } else if (b.sendEmail) {
-      mail = await sendMail({ ...dealInviteMail(d, settings, `${base}/deal/${d.token}`), cc: ccOf(b), entity: "deal", entityId: d.id, kind: "deal_invite" });
-      await logEvent("deal", d.id, "email_sent", { kind: "invite", to: client.email, cc: ccOf(b), sent: mail.sent });
+    } else {
+      // the link goes out by email, by text message, or both; each only when sales asked for it
+      ({ mail, sms } = await sendInvite(d, { ...b, emailOff: !b.sendEmail }, settings, `${base}/deal/${d.token}`));
     }
-    return json(res, 201, { item: dealRow(d, base), mail });
+    return json(res, 201, { item: dealRow(d, base), mail, sms });
   }
 
   // PATCH
@@ -185,21 +233,27 @@ export default route(["GET", "POST", "PATCH"], async (req, res) => {
 
   switch (b.action) {
     case "update": {
-      if (d.approved_at) throw new HttpError(409, "already_approved");
-      const data = cleanDealData(b.data || d.data, settings);
+      // what the client signed is never changed; an order they only approved goes back to them for approval
+      if (d.signed_at) throw new HttpError(409, "already_signed");
+      if (d.canceled_at) throw new HttpError(409, "canceled");
+      if (d.approved_at && b.reopen !== true) throw new HttpError(409, "already_approved");
+      const data = withAgreement(cleanDealData(b.data || d.data, settings), b.data?.agreement, who, d.data.agreement);
       const client = cleanClient(b.client || d.client);
       await query(
         `UPDATE sales.deals SET data = $2, client = $3, card_status = CASE WHEN card_status IN ('not_required','pending') THEN $4 ELSE card_status END,
-                updated_at = now() WHERE id = $1`,
+                approved_at = NULL, approval = NULL, snapshot = NULL,
+                order_status = CASE WHEN order_status = 'approved' THEN 'viewed' ELSE order_status END,
+                updated_at = now() WHERE id = $1 AND signed_at IS NULL`,
         [id, JSON.stringify(data), JSON.stringify(client), data.standingOrder.enabled ? "pending" : "not_required"]);
-      await logEvent("deal", id, "updated", { by: user });
+      await logEvent("deal", id, "updated", { by: user, ...(d.approved_at && { reopened: true }) });
       break;
     }
     case "send_email": {
       if (d.canceled_at) throw new HttpError(409, "canceled");
-      const mail = await sendMail({ ...dealInviteMail(d, settings, `${base}/deal/${d.token}`), cc: ccOf(b), entity: "deal", entityId: id, kind: "deal_invite" });
-      await logEvent("deal", id, "email_sent", { kind: "invite", to: d.client.email, cc: ccOf(b), sent: mail.sent });
-      break;
+      if (!phonesOf(b.sms).length && (b.emailOff || ![d.client.email, ...toOf(b)].some(isEmail))) throw new HttpError(400, "bad_client_email");
+      const sent = await sendInvite(d, b, settings, `${base}/deal/${d.token}`);
+      const fresh = await query("SELECT * FROM sales.deals WHERE id = $1", [id]);
+      return json(res, 200, { item: dealRow(fresh.rows[0], base), mail: sent.mail, sms: sent.sms });
     }
     case "mark_deposit_paid":
       await query("UPDATE sales.deals SET deposit_status = 'paid', updated_at = now() WHERE id = $1", [id]);

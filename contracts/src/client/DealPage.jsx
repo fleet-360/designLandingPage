@@ -6,20 +6,26 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import SignaturePad from "@/components/sign/SignaturePad";
 import { api, dmy, dateTime, errorText, FIELD_ERRORS, fileToDataUrl, fullNameOk, getWithRetry, isEmail, mobileIL, nis, taxIdIL, cleanText } from "@/sales/lib";
-import { Container, ErrorLine, Field, Loading, LoadFailed, METHOD_NAMES, Notice, PriceCard, ScheduleTable, Section, ServiceTimeline, Shell, Stepper } from "./ui.jsx";
+import { Container, ErrorLine, Field, Loading, LoadFailed, METHOD_NAMES, Notice, PreviewStrip, PriceCard, ScheduleTable, Section, ServiceTimeline, Shell, Stepper } from "./ui.jsx";
 import { DealHero, JourneyRoad, PayHow } from "./deal-ui.jsx";
 import CardSetup from "./CardSetup.jsx";
 import DemoFilm, { ClientsStrip, VideoFilm } from "./DemoFilm.jsx";
 import { isEn, t } from "@/i18n";
 
-export default function DealPage({ token }) {
-  const [d, setD] = useState(undefined);
+// sales looking at a saved deal's page: not the client's visit (the server checks who is asking)
+const PEEK = new URLSearchParams(window.location.search).get("peek") === "1";
+
+// initial: the page of a deal not saved yet, handed in by the sales screens (ClientApp Preview)
+export default function DealPage({ token, initial }) {
+  const [d, setD] = useState(initial);
   const [skipCard, setSkipCard] = useState(false);
+  const [look, setLook] = useState(null);   // a preview: which step sales is looking at
   const url = `sales/deal-public?token=${encodeURIComponent(token)}`;
   // visit=1: opening the page, which goes in the deal's history (not the card check's reloads)
-  const load = useCallback((visit) => getWithRetry(visit ? `${url}&visit=1` : url).then((v) => { setD(v); return v; }), [url]);
-  useEffect(() => { load(true).catch((err) => setD(err.status === 404 ? null : "failed")); }, [load]);
-  useEffect(() => { window.scrollTo(0, 0); }, [d?.status?.order, d?.status?.agreement, skipCard]);
+  const load = useCallback((visit) => getWithRetry(PEEK ? `${url}&peek=1` : visit ? `${url}&visit=1` : url).then((v) => { setD(v); return v; }), [url]);
+  useEffect(() => { if (initial) setD(initial); }, [initial]);
+  useEffect(() => { if (!initial) load(true).catch((err) => setD(err.status === 404 ? null : "failed")); }, [load, initial]);
+  useEffect(() => { window.scrollTo(0, 0); }, [d?.status?.order, d?.status?.agreement, skipCard, look]);
 
   if (d === undefined) return <Shell><Loading /></Shell>;
   if (d === null) return <Shell><Notice title={t("הקישור אינו פעיל")} text={t("ייתכן שההזמנה בוטלה או שהקישור הועתק חלקית. נשמח לשלוח קישור חדש.")} /></Shell>;
@@ -32,11 +38,28 @@ export default function DealPage({ token }) {
     { label: t("חתימה"), done: Boolean(d.signedAt) },
     ...(needsCard ? [{ label: t("יצאנו לדרך"), done: Boolean(d.subscription?.card) }] : []),
   ];
-  const current = !d.approvedAt ? 0 : !d.signedAt ? 1 : needsCard && d.subscription && !d.subscription.card && d.subscription.status !== "canceled" && !skipCard ? 2 : 3;
-  const post = async (body) => { const v = await api(url, { method: "POST", body }); setD(v); return v; };
+  const real = !d.approvedAt ? 0 : !d.signedAt ? 1 : needsCard && d.subscription && !d.subscription.card && d.subscription.status !== "canceled" && !skipCard ? 2 : 3;
+  // in a preview sales moves between the order and the agreement, and nothing is sent
+  const current = d.preview ? look ?? Math.min(real, 1) : real;
+  const post = async (body) => {
+    if (d.preview) throw Object.assign(new Error("preview"), { code: "preview" });
+    const v = await api(url, { method: "POST", body });
+    setD(v);
+    return v;
+  };
 
   return (
     <Shell company={d.company} wide={current === 1}>
+      {d.preview && (
+        <PreviewStrip>
+          <span className="flex gap-1" role="group" aria-label={t("שלב בעמוד")}>
+            {[t("הזמנת העבודה"), t("ההסכם והחתימה")].map((label, i) => (
+              <button key={label} type="button" onClick={() => setLook(i)} aria-pressed={current === i}
+                className={`rounded-full px-3 py-1 text-xs font-bold ${current === i ? "bg-[#F4ECD6] text-[#3A2418]" : "border border-[#F4ECD6]/50 text-[#F4ECD6]"}`}>{label}</button>
+            ))}
+          </span>
+        </PreviewStrip>
+      )}
       <div className="border-b border-border/70 bg-white/70 pa-noprint">
         <Container wide={current === 1} className="py-3"><Stepper steps={steps} current={current} /></Container>
       </div>
@@ -240,7 +263,7 @@ function AgreementStep({ d, post }) {
           </div>
         </nav>
         <div className="min-w-0 space-y-5">
-          <div className="rounded-2xl bg-emerald-50 p-4 text-emerald-900">
+          <div className="pa-ok rounded-2xl p-4">
             <p className="font-semibold">{d.approval?.name ? t("הזמנת העבודה אושרה על ידי {name}.", { name: d.approval.name }) : t("הזמנת העבודה אושרה.")}</p>
             <p className="text-sm">{t("נשאר לקרוא ולחתום על הסכם ההתקשרות.")} {appendixA(a) ? t("ההסכם כולל את הזמנת העבודה כנספח א'.") : t("פרטי ההזמנה שלמטה הם חלק מההסכם.")}</p>
           </div>
@@ -372,6 +395,10 @@ const Rows = ({ rows }) => (
 function Appendix({ d }) {
   const ap = d.agreement.appendix;
   const o = d.order;
+  // the monthly service: the periods with a price, and the one included in the project's price
+  const service = o.service?.enabled ? o.service.rows || [] : [];
+  const monthly = service.filter((r) => r.price);
+  const included = service.find((r) => !r.price);
   return (
     <section id="appendix" className="pa-card scroll-mt-4 space-y-5 p-5 sm:p-7">
       <div>
@@ -398,6 +425,28 @@ function Appendix({ d }) {
       )}
       <div>
         <h3 className="mb-2 font-bold">{t("ד. מחיר ותשלום")}</h3>
+        {/* the two prices side by side: the project, and what the service costs each month after it */}
+        <div className={`mb-4 grid gap-3 ${monthly.length ? "sm:grid-cols-2" : ""}`}>
+          <div className="rounded-xl bg-[#3A2418] p-4 text-[#F4ECD6]">
+            <p className="text-sm font-bold text-[#E8DCC0]">{t("מחיר הפרויקט")}</p>
+            <p className="mt-1 text-2xl font-black"><span className="pa-num">{nis(o.price.amount)}</span> <span className="text-sm font-medium text-[#E8DCC0]">{t('+ מע"מ')}</span></p>
+            <p className="mt-0.5 text-sm text-[#E8DCC0]"><span className="pa-num">{nis(o.price.total)}</span> {t('כולל מע"מ')}</p>
+          </div>
+          {monthly.length > 0 && (
+            <div className="rounded-xl border border-border bg-white/60 p-4">
+              <p className="text-sm font-bold text-muted-foreground">{t("השירות החודשי")}</p>
+              <ul className="mt-1 space-y-1.5">
+                {monthly.map((r, i) => (
+                  <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <span className="text-2xl font-black"><span className="pa-num">{nis(r.price)}</span> <span className="text-sm font-medium text-muted-foreground">{t('לחודש + מע"מ')}</span></span>
+                    <span className="text-sm text-muted-foreground">{r.when}</span>
+                  </li>
+                ))}
+              </ul>
+              {included && <p className="mt-1.5 text-sm text-muted-foreground">{t("כלול במחיר הפרויקט {when}.", { when: included.when })}</p>}
+            </div>
+          )}
+        </div>
         <p className="mb-3 text-[15px]">{t("מחיר הפרויקט:")} <span className="pa-num font-semibold">{nis(o.price.amount)}</span> {t('לפני מע"מ')}{o.price.listAmount > o.price.amount && <> {t("אחרי הנחה של")} <span className="pa-num">{nis(o.price.discount)}</span> {t("ממחיר של")} <span className="pa-num">{nis(o.price.listAmount)}</span></>} (<span className="pa-num">{nis(o.price.total)}</span> {t('כולל מע"מ')}).
           {ap.hourlyRates?.length > 0 && <> {t('תעריפי שעה לשינויים ולחישוב בביטול, לפני מע"מ:')} {ap.hourlyRates.map((r, i) => <span key={i}>{i > 0 && " · "}{r.role} <span className="pa-num">{nis(r.rate)}</span></span>)}.</>}
           {!ap.hourlyRates && ap.hourlyRate ? <> {t("תעריף שעה לשינויים ולחישוב בביטול:")} <span className="pa-num">{nis(ap.hourlyRate)}</span> {t('לפני מע"מ')}.</> : null}
@@ -420,7 +469,7 @@ function Appendix({ d }) {
 
 function SignedBanner({ d }) {
   return (
-    <div className="flex items-start gap-3 rounded-2xl bg-emerald-50 p-4 text-emerald-900">
+    <div className="pa-ok flex items-start gap-3 rounded-2xl p-4">
       <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
       <div>
         <p className="font-semibold">{d.signature?.manual ? t("ההסכם נחתם.") : d.signature?.at ? t("ההסכם נחתם ב-{at}. עותק חתום נשלח אליכם במייל.", { at: dateTime(d.signature.at) }) : t("ההסכם נחתם. עותק חתום נשלח אליכם במייל.")}</p>
@@ -436,7 +485,7 @@ function Done({ d }) {
   return (
     <Container className="space-y-5 py-10">
       <section className="pa-card p-6 text-center sm:p-10">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-100 text-emerald-700"><CheckCircle2 className="h-7 w-7" /></span>
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#9ED9C3] text-[#1F7A55]"><CheckCircle2 className="h-7 w-7" /></span>
         <h1 className="mt-4 text-2xl font-bold">{t("ההסכם נחתם. מתחילים.")}</h1>
         {!d.signature?.manual && <p className="mt-2 text-muted-foreground">{d.signature?.at ? t("עותק חתום של ההסכם נשלח אליכם במייל, {at}.", { at: dateTime(d.signature.at) }) : t("עותק חתום של ההסכם נשלח אליכם במייל.")}</p>}
         {d.links.signedPdf && <Button asChild variant="outline" className="mt-5"><a href={d.links.signedPdf}><Download className="ms-2 h-4 w-4" />{t("הורדת ההסכם החתום (PDF)")}</a></Button>}
@@ -492,8 +541,8 @@ function FilmBand({ film, order }) {
       </Container>
       <ClientsStrip />
       <Container className="pb-6 text-center">
-        <p className="text-2xl font-black leading-tight text-[#1c1a4f] sm:text-4xl">{t("הצטרפו ללקוחות שלנו")}</p>
-        <p className="mt-2 text-lg font-bold text-[#2d2a8f] sm:text-2xl">{t("ובואו נהפוך את החלום למציאות")}</p>
+        <p className="text-2xl font-black leading-tight text-[#3A2418] sm:text-4xl">{t("הצטרפו ללקוחות שלנו")}</p>
+        <p className="mt-2 text-lg font-bold text-[#E0432F] sm:text-2xl">{t("ובואו נהפוך את החלום למציאות")}</p>
       </Container>
     </section>
   );

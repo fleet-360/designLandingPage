@@ -37,6 +37,7 @@ export const ROUTES = {
   "contracts/submissions": () => import("./_routes/contracts/submissions.js"),
   "contracts/submit": () => import("./_routes/contracts/submit.js"),
 
+  "crm/docs": () => import("./_routes/crm/docs.js"),
 
   "outbox/item": () => import("./_routes/outbox/item.js"),
   "outbox/result": () => import("./_routes/outbox/result.js"),
@@ -47,6 +48,7 @@ export const ROUTES = {
   "pay/paid": () => import("./_routes/pay/paid.js"),
   "pay/session": () => import("./_routes/pay/session.js"),
 
+  "sales/agreement": () => import("./_routes/sales/agreement.js"),
   "sales/booking": () => import("./_routes/sales/booking.js"),
   "sales/booking-result": () => import("./_routes/sales/booking-result.js"),
   "sales/deal-file": () => import("./_routes/sales/deal-file.js"),

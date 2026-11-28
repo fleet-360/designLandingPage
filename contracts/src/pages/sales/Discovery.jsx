@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowRight, Plus, RefreshCw, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -6,9 +6,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { toast } from "@/components/ui/use-toast";
 import { t } from "@/i18n";
 import { api, dateTime, errorText, FIELD_ERRORS, isEmail, meetingTime, mobileIL, nis, taxIdIL } from "@/sales/lib";
-import { Card, FieldRow, History, Info, LinkBox, LoadError, MailCopies, PageHeader, Pill, Spinner, blankCopies, copiesOf, run, selfCc, useApi } from "./AdminUi.jsx";
+import { Card, FieldRow, History, Info, LinkBox, LoadError, PageHeader, Pill, Spinner, run, useApi } from "./AdminUi.jsx";
+import { PreviewButton, PreviewDialog, SendDialog, SendFields, blankSend, sendBody, useMe } from "./SendUi.jsx";
+import { crmPrefill, inCrm, tellCrm } from "@/sales/embed";
 
 export const discoveryStatus = (x) => {
   if (x.status === "canceled") return ["gray", t("בוטל")];
@@ -101,33 +104,46 @@ export const pitchBody = (p) => {
   return p.headline.trim() || lines.length ? { problem: p.problem.trim(), headline: p.headline.trim(), lines } : null;
 };
 
-export function PitchFields({ p, onChange, stage = "discovery" }) {
+// roiUrl: the client's ROI plan from the sales call. With it the lines are written from the plan and from what
+// was said in the call, by themselves the first time the form opens (auto), and the few words are optional.
+export function PitchFields({ p, onChange, stage = "discovery", roiUrl = "", auto = false }) {
   const { data: status } = useApi("sales/pitch");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const off = status && !status.configured;
-  const write = async () => {
-    if (p.problem.trim().length < 3) return setError(t("כתבו בכמה מילים מה הלקוח רוצה לפתור"));
+  const fromCall = Boolean(roiUrl) && Boolean(status?.live);
+  const latest = useRef(p);
+  latest.current = p;
+  // quiet: the try made by itself when the form opens; if it fails, sales just sees the empty fields
+  const write = async (quiet = false) => {
+    if (!fromCall && p.problem.trim().length < 3) return setError(t("כתבו בכמה מילים מה הלקוח רוצה לפתור"));
     setError("");
     setBusy(true);
     try {
-      const r = await api("sales/pitch", { method: "POST", body: { problem: p.problem, stage } });
-      onChange({ ...p, options: r.headlines, headline: r.headlines[0] || "", lines: r.lines });
-    } catch (err) { setError(errorText(err)); }
+      const r = await api("sales/pitch", { method: "POST", body: { problem: p.problem, stage, ...(fromCall && { roiUrl }) } });
+      onChange({ ...latest.current, problem: latest.current.problem.trim() ? latest.current.problem : r.problem || "", options: r.headlines, headline: r.headlines[0] || "", lines: r.lines });
+    } catch (err) { if (!quiet) setError(errorText(err)); }
     setBusy(false);
   };
+  // once, when the form opens with a plan and nothing was written yet
+  const tried = useRef(false);
+  useEffect(() => {
+    if (!auto || tried.current || !fromCall || off || !status) return;
+    tried.current = true;
+    if (!p.headline && !p.lines.length) write(true);
+  }, [auto, fromCall, off, status]); // eslint-disable-line react-hooks/exhaustive-deps
   const setLine = (i, v) => onChange({ ...p, lines: p.lines.map((l, j) => (j === i ? v : l)) });
   const shown = Boolean(p.headline) || p.lines.length > 0;
   return (
     <div className="space-y-3 rounded-xl bg-secondary/60 p-3">
-      <FieldRow label={t("מה הלקוח רוצה לפתור")} hint={off ? t("כתיבה אוטומטית לא מוגדרת בשרת (ANTHROPIC_API_KEY). אפשר לכתוב את המשפטים ידנית.") : t("בכמה מילים. ממנו נכתבים משפטי הפתיחה בראש העמוד של הלקוח")}>
+      <FieldRow label={t("מה הלקוח רוצה לפתור")} hint={off ? t("כתיבה אוטומטית לא מוגדרת בשרת (ANTHROPIC_API_KEY). אפשר לכתוב את המשפטים ידנית.") : fromCall ? t("המשפטים נכתבים מהאיפיון ROI וממה שנאמר בשיחה. כאן אפשר להוסיף מה להדגיש") : t("בכמה מילים. ממנו נכתבים משפטי הפתיחה בראש העמוד של הלקוח")}>
         <div className="flex gap-2">
           <Input value={p.problem} onChange={(e) => onChange({ ...p, problem: e.target.value })} maxLength={500}
             placeholder={t("למשל: להוציא כתבי כמויות של ברזל")}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (!off && !busy) write(); } }} />
-          <Button type="button" variant={shown ? "outline" : "default"} onClick={write} disabled={busy || off} className="shrink-0">
+          <Button type="button" variant={shown ? "outline" : "default"} onClick={() => write()} disabled={busy || off} className="shrink-0">
             {shown ? <RefreshCw className={`ms-1 h-4 w-4 ${busy ? "animate-spin" : ""}`} /> : <Sparkles className={`ms-1 h-4 w-4 ${busy ? "animate-pulse" : ""}`} />}
-            {busy ? t("כותב...") : shown ? t("כתיבה מחדש") : t("כתיבת משפטים")}
+            {busy ? t("כותב...") : shown ? t("כתיבה מחדש") : fromCall ? t("כתיבה מהשיחה") : t("כתיבת משפטים")}
           </Button>
         </div>
       </FieldRow>
@@ -204,13 +220,34 @@ export function DiscoveryList() {
   );
 }
 
+// the ROI plan from the sales call, as the form holds it. show: the client's page links to it
+export const roiFrom = (x) => ({ url: x?.url || "", name: x?.name || "איפיון ROI", show: x ? x.show !== false : true });
+export const roiBody = (r) => (r.url.trim() ? { url: r.url.trim(), name: r.name, show: r.show } : null);
+const roiError = (r) => (r.url.trim() && !/^https:\/\/\S+$/.test(r.url.trim()) ? t("הקישור לאיפיון ROI צריך להתחיל ב-https://") : "");
+
+export function RoiFields({ r, onChange }) {
+  return (
+    <div className="space-y-2 rounded-xl bg-secondary/60 p-3">
+      <FieldRow label={t("קישור לאיפיון ROI")} hint={t("התוכנית שנכתבה בזמן שיחת המכירה. ריק = בלי")}>
+        <Input value={r.url} onChange={(e) => onChange({ ...r, url: e.target.value })} dir="ltr" placeholder="https://" />
+      </FieldRow>
+      {r.url.trim() && <label className="flex items-center gap-3 text-sm"><Switch checked={r.show} onCheckedChange={(v) => onChange({ ...r, show: v })} />{t("לצרף ללקוח: כפתור לאיפיון ROI בעמוד שלו")}</label>}
+    </div>
+  );
+}
+
 export function DiscoveryNew() {
   const navigate = useNavigate();
   const { data } = useApi("sales/settings");
-  const [f, setF] = useState({ clientName: "", companyName: "", email: "", phone: "", taxId: "", price: "", listPrice: null, note: "", meetingMinutes: "", sendEmail: true, contacts: null });
+  const me = useMe();
+  // opened from a client's card in the CRM: the client's details are already known
+  const [pre] = useState(crmPrefill);
+  const [f, setF] = useState({ clientName: pre.clientName || "", companyName: pre.companyName || "", email: pre.email || "", phone: pre.phone || "", taxId: pre.taxId || "", price: "", listPrice: null, note: "", meetingMinutes: "", sendEmail: true, contacts: null });
   const [manual, setManual] = useState(() => manualFrom(null));
   const [pitch, setPitch] = useState(() => pitchFrom(null));
-  const [copies, setCopies] = useState(blankCopies);
+  const [roi, setRoi] = useState(() => roiFrom(pre.roi));
+  const [send, setSend] = useState(() => blankSend(pre));
+  const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
@@ -227,29 +264,48 @@ export function DiscoveryNew() {
   };
   const setContact = (k) => (e) => setF((s) => ({ ...s, contacts: { ...contacts, [k]: e.target.value } }));
 
+  const smsReady = Boolean(data?.sms);
+  // what the form holds, checked: the body for the API, or the first thing to fix
+  const body = (sending) => {
+    if (!f.clientName.trim()) return { error: t("יש להזין את שם הלקוח") };
+    if (f.email && !isEmail(f.email)) return { error: t("כתובת האימייל לא תקינה") };
+    // optional here (the client fills them when paying), but Grow refuses invalid ones
+    if (f.phone.trim() && !mobileIL(f.phone)) return { error: FIELD_ERRORS.phone };
+    if (f.taxId.trim() && !taxIdIL(f.taxId)) return { error: FIELD_ERRORS.taxId };
+    if (listPrice.trim() && !(Number(listPrice) > price)) return { error: t("המחיר לפני הנחה צריך להיות גבוה מהמחיר") };
+    if (manualError(manual)) return { error: manualError(manual) };
+    if (roiError(roi)) return { error: roiError(roi) };
+    const to = sending ? sendBody(send, { email: f.email, phone: f.phone, mail: f.sendEmail, smsReady, myEmail: me?.crm ? me.email : "" }) : {};
+    if (to.error) return { error: to.error };
+    return { body: { ...f, ...to, contacts: undefined, ...contacts, price: f.price || undefined, listPrice: listPrice.trim(), meetingMinutes: f.meetingMinutes || undefined, pitch: pitchBody(pitch), roi: roiBody(roi), crmClientId: pre.crmClientId || undefined, ...manualBody(manual) } };
+  };
+
   const save = async (e) => {
     e.preventDefault();
     setError("");
-    if (!f.clientName.trim()) return setError(t("יש להזין את שם הלקוח"));
-    if (f.email && !isEmail(f.email)) return setError(t("כתובת האימייל לא תקינה"));
-    // optional here (the client fills them when paying), but Grow refuses invalid ones
-    if (f.phone.trim() && !mobileIL(f.phone)) return setError(FIELD_ERRORS.phone);
-    if (f.taxId.trim() && !taxIdIL(f.taxId)) return setError(FIELD_ERRORS.taxId);
-    if (f.sendEmail && !f.email) return setError(t("כדי לשלוח מייל צריך אימייל של הלקוח"));
-    if (listPrice.trim() && !(Number(listPrice) > price)) return setError(t("המחיר לפני הנחה צריך להיות גבוה מהמחיר"));
-    if (manualError(manual)) return setError(manualError(manual));
-    const cp = f.sendEmail ? copiesOf(copies) : { cc: [] };
-    if (cp.error) return setError(cp.error);
+    const b = body(true);
+    if (b.error) return setError(b.error);
     setBusy(true);
     try {
-      const r = await api("sales/discovery", { method: "POST", body: { ...f, cc: cp.cc, contacts: undefined, ...contacts, price: f.price || undefined, listPrice: listPrice.trim(), meetingMinutes: f.meetingMinutes || undefined, pitch: pitchBody(pitch), ...manualBody(manual) } });
+      const r = await api("sales/discovery", { method: "POST", body: b.body });
+      tellCrm("created", "discovery", r.item.id);
       navigate(`/sales/discovery/${r.item.id}`);
     } catch (err) { setBusy(false); setError(errorText(err)); }
   };
 
+  const [looking, setLooking] = useState(false);
+  const look = async () => {
+    setError("");
+    const b = body(false);
+    if (b.error) return setError(b.error);
+    setLooking(true);
+    try { setPreview((await api("sales/discovery?preview=1", { method: "POST", body: b.body })).view); } catch (err) { setError(errorText(err)); }
+    setLooking(false);
+  };
+
   return (
     <div className="max-w-2xl">
-      <Link to="/sales/discovery" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4 ltr:-scale-x-100" />{t("בקשות איפיון")}</Link>
+      {!inCrm && <Link to="/sales/discovery" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4 ltr:-scale-x-100" />{t("בקשות איפיון")}</Link>}
       <PageHeader title={t("בקשת איפיון חדשה")} subtitle={t("הלקוח יקבל קישור לעמוד הספרינט. פגישה או תשלום שסוכמו מחוץ לקישור מזינים כאן")} />
       <form onSubmit={save} className="space-y-5 rounded-2xl border border-border bg-card p-5">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -278,19 +334,30 @@ export function DiscoveryNew() {
           </FieldRow>
         </div>
         <div className="space-y-2">
+          <p className="text-sm font-medium">{t("איפיון ROI מהשיחה")}</p>
+          <RoiFields r={roi} onChange={setRoi} />
+        </div>
+        <div className="space-y-2">
           <p className="text-sm font-medium">{t("משפטי מפתח בראש העמוד")}</p>
-          <PitchFields p={pitch} onChange={setPitch} />
+          <PitchFields p={pitch} onChange={setPitch} roiUrl={roiError(roi) ? "" : roi.url.trim()} auto />
         </div>
         <FieldRow label={t("הערה אישית ללקוח")} hint={t("מופיעה בראש העמוד. למשל: מה סיכמנו בשיחה")}><Textarea value={f.note} onChange={set("note")} rows={3} /></FieldRow>
         <div className="space-y-2">
           <p className="text-sm font-medium">{t("מה הלקוח עושה בקישור")}</p>
           <ManualFields m={manual} onChange={setManual} minutesHint={String(f.meetingMinutes || def?.meetingMinutes || 60)} />
         </div>
-        <label className="flex items-center gap-3 text-sm"><Switch checked={f.sendEmail} onCheckedChange={(v) => setF((s) => ({ ...s, sendEmail: v }))} />{t("לשלוח ללקוח מייל עם הקישור")}</label>
-        {f.sendEmail && <MailCopies c={copies} onChange={setCopies} />}
-        {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
-        <Button type="submit" disabled={busy}>{busy ? t("יוצר...") : t("יצירת קישור")}</Button>
+        <div className="space-y-3 rounded-xl border border-border p-3">
+          <p className="text-sm font-semibold">{t("שליחה ללקוח")}</p>
+          <label className="flex items-center gap-3 text-sm"><Switch checked={f.sendEmail} onCheckedChange={(v) => setF((s) => ({ ...s, sendEmail: v }))} />{t("לשלוח ללקוח מייל עם הקישור")}</label>
+          <SendFields s={send} onChange={setSend} email={f.email} phone={f.phone} mail={f.sendEmail} smsReady={smsReady} me={me} />
+        </div>
+        {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={busy}>{busy ? t("יוצר...") : t("יצירת קישור ושליחה")}</Button>
+          <PreviewButton onClick={look} busy={looking} />
+        </div>
       </form>
+      {preview && <PreviewDialog kind="discovery" view={preview} onClose={() => setPreview(null)} />}
     </div>
   );
 }
@@ -302,31 +369,47 @@ export function DiscoveryDetail() {
   const [edit, setEdit] = useState(null);
   const [manual, setManual] = useState(null);
   const [manualErr, setManualErr] = useState("");
+  const [sending, setSending] = useState(false);
+  const [preview, setPreview] = useState(false);
   if (error) return <LoadError error={error} reload={reload} />;
   if (!data) return <Spinner />;
   const x = data.item;
   const [tone, label] = discoveryStatus(x);
-  const act = (body, ok) => run(() => api(`sales/discovery?id=${id}`, { method: "PATCH", body }), ok).then(reload);
+  const act = (body, ok) => run(() => api(`sales/discovery?id=${id}`, { method: "PATCH", body }), ok).then((r) => { if (r) tellCrm("updated", "discovery", id); return reload(); });
 
   return (
     <div className="max-w-4xl space-y-5">
-      <Link to="/sales/discovery" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4 ltr:-scale-x-100" />{t("בקשות איפיון")}</Link>
+      {!inCrm && <Link to="/sales/discovery" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4 ltr:-scale-x-100" />{t("בקשות איפיון")}</Link>}
       <PageHeader title={x.clientName} subtitle={x.companyName}>
         <Pill tone={tone}>{label}</Pill>
       </PageHeader>
 
-      <Card title={t("הקישור ללקוח")} actions={x.status !== "canceled" && x.email && <Button size="sm" variant="outline" onClick={() => act({ action: "send_email", cc: selfCc() }, t("המייל נשלח לתור"))}>{t("שליחה במייל")}</Button>}>
+      <Card title={t("הקישור ללקוח")} actions={x.status !== "canceled" && <>
+        <PreviewButton size="sm" onClick={() => setPreview(true)} />
+        <Button size="sm" onClick={() => setSending(true)}>{t("שליחה ללקוח")}</Button>
+      </>}>
         <LinkBox url={x.url} phone={x.phone} message={t("היי {name}, זה הקישור לספרינט התכנון והמיפוי. אפשר לשלם ולקבוע מועד ישירות מהעמוד:", { name: x.clientName })} />
       </Card>
+      {sending && (
+        <SendDialog title={t("שליחת האיפיון ללקוח")} email={x.email} phone={x.phone} smsReady={data.smsConfigured} onClose={() => setSending(false)}
+          send={async (b) => {
+            const r = await api(`sales/discovery?id=${id}`, { method: "PATCH", body: { action: "send_email", ...b } });
+            toast({ title: sentText(r) });
+            tellCrm("sent", "discovery", id);
+            reload();
+          }} />
+      )}
+      {preview && <PreviewDialog kind="discovery" url={x.url} onClose={() => setPreview(false)} />}
 
       <div className="grid gap-5 md:grid-cols-2">
-        <Card title={t("פרטים")} actions={!x.paidAt && x.status !== "canceled" && <Button size="sm" variant="ghost" onClick={() => setEdit({ clientName: x.clientName, companyName: x.companyName || "", email: x.email || "", phone: x.phone || "", taxId: x.taxId || "", price: String(x.price), listPrice: x.listPrice ? String(x.listPrice) : "", leadName: x.contacts?.lead?.name || "", leadPhone: x.contacts?.lead?.phone || "", salesName: x.contacts?.sales?.name || "", salesPhone: x.contacts?.sales?.phone || "", officeName: x.contacts?.office?.name || "", officePhone: x.contacts?.office?.phone || "", note: x.note || "", pitch: pitchFrom(x) })}>{t("עריכה")}</Button>}>
+        <Card title={t("פרטים")} actions={!x.paidAt && x.status !== "canceled" && <Button size="sm" variant="ghost" onClick={() => setEdit({ roi: roiFrom(x.roi), clientName: x.clientName, companyName: x.companyName || "", email: x.email || "", phone: x.phone || "", taxId: x.taxId || "", price: String(x.price), listPrice: x.listPrice ? String(x.listPrice) : "", leadName: x.contacts?.lead?.name || "", leadPhone: x.contacts?.lead?.phone || "", salesName: x.contacts?.sales?.name || "", salesPhone: x.contacts?.sales?.phone || "", officeName: x.contacts?.office?.name || "", officePhone: x.contacts?.office?.phone || "", note: x.note || "", pitch: pitchFrom(x) })}>{t("עריכה")}</Button>}>
           {edit ? (
-            <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); await act({ action: "update", ...edit, pitch: pitchBody(edit.pitch) }, t("נשמר")); setEdit(null); }}>
+            <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); await act({ action: "update", ...edit, pitch: pitchBody(edit.pitch), roi: roiBody(edit.roi) }, t("נשמר")); setEdit(null); }}>
               {[["clientName", t("שם")], ["companyName", t("חברה")], ["email", t("אימייל")], ["phone", t("טלפון")], ["taxId", t("ח.פ")], ["price", t('מחיר לפני מע"מ')], ["listPrice", t("מחיר לפני הנחה (ריק = בלי)")], ["leadName", t("ראש צוות אחראי")], ["leadPhone", t("טלפון ראש הצוות")], ["salesName", t("איש מכירות")], ["salesPhone", t("טלפון איש המכירות")], ["officeName", t("מנהלת משרד")], ["officePhone", t("טלפון מנהלת המשרד")]].map(([k, l]) => (
                 <FieldRow key={k} label={l}><Input value={edit[k]} onChange={(e) => setEdit((s) => ({ ...s, [k]: e.target.value }))} dir={["email", "phone", "taxId", "price", "listPrice", "leadPhone", "salesPhone", "officePhone"].includes(k) ? "ltr" : undefined} /></FieldRow>
               ))}
-              <div className="space-y-2"><p className="text-sm font-medium">{t("משפטי מפתח בראש העמוד")}</p><PitchFields p={edit.pitch} onChange={(v) => setEdit((s) => ({ ...s, pitch: v }))} /></div>
+              <div className="space-y-2"><p className="text-sm font-medium">{t("איפיון ROI מהשיחה")}</p><RoiFields r={edit.roi} onChange={(v) => setEdit((s) => ({ ...s, roi: v }))} /></div>
+              <div className="space-y-2"><p className="text-sm font-medium">{t("משפטי מפתח בראש העמוד")}</p><PitchFields p={edit.pitch} onChange={(v) => setEdit((s) => ({ ...s, pitch: v }))} roiUrl={edit.roi.url.trim()} /></div>
               <FieldRow label={t("הערה")}><Textarea value={edit.note} onChange={(e) => setEdit((s) => ({ ...s, note: e.target.value }))} rows={3} /></FieldRow>
               <div className="flex gap-2"><Button type="submit" size="sm">{t("שמירה")}</Button><Button type="button" size="sm" variant="ghost" onClick={() => setEdit(null)}>{t("ביטול")}</Button></div>
             </form>
@@ -343,6 +426,7 @@ export function DiscoveryDetail() {
               [t("מנהלת משרד"), (x.contacts?.office?.name || x.contacts?.office?.phone) && [x.contacts.office.name, x.contacts.office.phone].filter(Boolean).join(" · ")],
               x.pitch && [t("כותרת בעמוד"), x.pitch.headline],
               x.pitch?.lines?.length > 0 && [t("משפטים"), <ul className="list-disc space-y-0.5 ps-4">{x.pitch.lines.map((l) => <li key={l}>{l}</li>)}</ul>],
+              x.roi && [t("איפיון ROI"), <><a href={x.roi.url} target="_blank" rel="noreferrer" className="text-primary underline">{t("פתיחה")}</a> · {x.roi.show ? t("מצורף לעמוד של הלקוח") : t("לא מוצג ללקוח")}</>],
               [t("הערה"), x.note],
               [t("נוצר"), `${dateTime(x.createdAt)} · ${x.createdBy || ""}`],
               [t("נצפה"), x.viewedAt && dateTime(x.viewedAt)],
@@ -389,6 +473,14 @@ export function DiscoveryDetail() {
       {confirm && <Confirm {...confirm} onClose={() => setConfirm(null)} />}
     </div>
   );
+}
+
+// what went out, for the toast after "send to the client"
+export function sentText(r) {
+  const parts = [];
+  if (r.mail) parts.push(r.mail.sent ? t("המייל נשלח") : t("המייל לא נשלח"));
+  if (r.sms) parts.push(r.sms.sent?.length ? t("ה-SMS נשלח") : t("ה-SMS לא נשלח"));
+  return parts.join(" · ") || t("לא נשלח דבר");
 }
 
 // ConfirmDialog from the contracts app

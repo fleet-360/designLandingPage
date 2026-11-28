@@ -36,6 +36,16 @@ export function Shell({ children, wide = false, header = true, company }) {
   );
 }
 
+// Shown to sales only (a preview from the sales screens): nothing on the page is sent from here
+export function PreviewStrip({ children }) {
+  return (
+    <div className="pa-noprint sticky top-0 z-50 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-[#3A2418] px-4 py-2 text-center text-sm font-medium text-[#F4ECD6]" style={{ fontFamily: "'Rubik', 'Heebo', sans-serif" }} dir={isEn ? "ltr" : "rtl"}>
+      <span>{t("תצוגה מקדימה: כך הלקוח רואה את העמוד. מכאן לא נשלח דבר.")}</span>
+      {children}
+    </div>
+  );
+}
+
 export const Container = ({ children, className = "", wide = false }) => (
   <div className={`mx-auto px-4 ${wide ? "max-w-5xl" : "max-w-3xl"} ${className}`}>{children}</div>
 );
@@ -86,7 +96,7 @@ export function Stepper({ steps, current }) {
         const active = i === current;
         return (
           <li key={s.label} className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
-            <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${done ? "bg-emerald-600 text-white" : active ? "bg-primary text-white" : "bg-secondary text-muted-foreground"}`}>
+            <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${done ? "bg-[#1F7A55] text-white" : active ? "bg-primary text-white" : "bg-secondary text-muted-foreground"}`}>
               {done ? <Check className="h-4 w-4" /> : i + 1}
             </span>
             <span className={`truncate text-xs sm:text-sm ${active ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{s.label}</span>
@@ -180,7 +190,7 @@ export function ServiceTimeline({ rows }) {
   return (
     <ol className="grid gap-2 sm:grid-cols-3">
       {rows.map((r, i) => (
-        <li key={i} className={`rounded-xl border p-3 ${r.price ? "border-border" : "border-emerald-200 bg-emerald-50"}`}>
+        <li key={i} className={`rounded-xl border p-3 ${r.price ? "border-border" : "border-[#7FBFA8] bg-[#9ED9C3]/35"}`}>
           <p className="text-xs text-muted-foreground">{r.when}</p>
           <p className="mt-1 font-semibold">{r.price ? <span className="pa-num">{nis(r.price)}</span> : t("ללא עלות")}</p>
           <p className="text-xs text-muted-foreground">{r.price ? t('לחודש + מע"מ ({price})', { price: nis(r.priceWithVat) }) : r.label}</p>
