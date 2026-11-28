@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, Copy, Loader2, MessageCircle } from "lucide-react";
+import { Check, ChevronDown, Copy, Loader2, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -141,6 +141,24 @@ export function History({ events = [], mails = [] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+// The fields a form can be sent without. Closed, the line says what they are set to, so nobody has to
+// open it to know what the client will get.
+export function MoreFields({ open, onToggle, summary, children }) {
+  return (
+    <div className="rounded-xl border border-dashed border-border">
+      <button type="button" aria-expanded={open} onClick={onToggle}
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-start text-sm hover:bg-secondary/60">
+        <span className="min-w-0">
+          <span className="font-semibold text-primary">{open ? t("הצג פחות") : t("הצג עוד")}</span>
+          {!open && summary && <span className="ms-2 text-muted-foreground">{summary}</span>}
+        </span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && children && <div className="space-y-5 border-t border-dashed border-border p-3">{children}</div>}
+    </div>
   );
 }
 

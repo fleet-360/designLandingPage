@@ -108,6 +108,27 @@ export default {
   "ה-SMS לא נשלח": "Text message not sent",
   "לא נשלח דבר": "Nothing was sent",
 
+  // "show more" in the two forms
+  "הצג פחות": "Show less",
+  "הצג עוד": "Show more",
+  "יעד פיתוח": "Development target",
+  "רכיבי השירות": "Service components",
+  "שלבים ותעריפי שעה בהסכם": "Stages and hourly rates in the agreement",
+  "התאמת ההסכם": "Agreement adjustment",
+  "עסקה שנחתמה מחוץ לקישור": "A deal signed outside the link",
+  "ח.פ, כתובת, הנהלת חשבונות ואיש קשר מוסמך: הלקוח משלים אותם בעמוד שלו לפני האישור.": "Tax ID, address, accounting and the authorized contact: the client fills them on their page before approving.",
+  "הגבייה בהוראת קבע בכרטיס אשראי, והשירות כולל את הרכיבים הרגילים. לשינוי: \"הצג עוד\".": "Billed by a standing order on a credit card, with the usual service components. To change: \"Show more\".",
+  "מחיר {price} + מע\"מ, במקום {list}": "Price {price} + VAT, instead of {list}",
+  "מחיר {price} + מע\"מ": "Price {price} + VAT",
+  "פגישה של {n} דקות": "A {n}-minute meeting",
+  "הלקוח קובע מועד ומשלם בקישור": "The client books and pays through the link",
+  "מועד ותשלום הוזנו ידנית": "Meeting and payment entered by hand",
+  "התשלום הוזן ידנית": "Payment entered by hand",
+  "המועד הוזן ידנית": "Meeting entered by hand",
+  "הלקוח יקבל קישור לעמוד הספרינט.": "The client gets a link to the sprint page.",
+  "פגישה או תשלום שסוכמו מחוץ לקישור מזינים כאן.": "A meeting or a payment agreed outside the link is entered here.",
+  "אנשי הקשר שלנו": "Our contacts",
+
   // recipients
   "בחרו לפחות כתובת מייל אחת של הלקוח": "Pick at least one of the client's email addresses",
   "לאילו כתובות לשלוח": "Which addresses to send to",
