@@ -8,10 +8,11 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/use-toast";
 import { api, dateTime, dmy, errorText, FIELD_ERRORS, fileToDataUrl, isEmail, mobileIL, nis, taxIdIL } from "@/sales/lib";
 import { Card, FieldRow, History, Info, LinkBox, LoadError, MoreFields, PageHeader, Pill, Spinner, run, useApi } from "./AdminUi.jsx";
-import { Confirm, PitchFields, pitchBody, pitchFrom, sentText } from "./Discovery.jsx";
+import { Confirm, PitchFields, pitchBody, pitchFrom, sentText, sentToast } from "./Discovery.jsx";
 import { PreviewButton, PreviewDialog, SendDialog, SendFields, blankSend, sendBody, useMe } from "./SendUi.jsx";
 import { DealAgreementEdits } from "./AgreementText.jsx";
 import { crmPrefill, inCrm, tellCrm, withTicket } from "@/sales/embed";
+import { accountingContact, fillEmpty, knownClient } from "@/sales/known";
 import { t } from "@/i18n";
 import SpecPagePicker from "./SpecPagePicker.jsx";
 import DealFilm from "./DealFilm.jsx";
@@ -338,15 +339,18 @@ export function DealsList() {
 }
 
 const emptyContact = { name: "", role: "", phone: "", email: "" };
-const blankDeal = (s, pre = {}) => ({
+const blankDeal = (s, pre = {}) => {
+  const acc = accountingContact(pre.contacts);
+  return {
   client: {
-    companyName: pre.companyName || "", taxId: pre.taxId || "", address: "", signerName: pre.clientName || "", signerRole: "", email: pre.email || "", phone: pre.phone || "", accountingName: "", accountingEmail: "",
+    companyName: pre.companyName || "", taxId: pre.taxId || "", address: "", signerName: pre.clientName || "", signerRole: pre.role || "", email: pre.email || "", phone: pre.phone || "",
+    accountingName: acc?.name || "", accountingEmail: acc?.email || "",
     authorizedContact: { ...emptyContact },
   },
   data: {
     project: { name: "", summary: "", specName: "", specVersion: "", specDate: "", specFileId: null, specPages: null, specPageCount: null, targetWeeks: "", kickoffNeeds: "" },
     price: { amount: pre.price ? String(pre.price) : "", vatRate: s?.vatRate ?? 18, depositPercent: s?.depositPercent ?? 30, installments: 3, installmentDay: 1, balanceMethod: "transfer", payments: [], checksPickupDate: "" },
-    service: { enabled: true, periods: [{ months: 12, price: "" }, { months: null, price: "" }] },
+    service: { enabled: true, periods: [{ months: 12, price: pre.monthly ? String(pre.monthly) : "" }, { months: null, price: "" }] },
     standingOrder: { enabled: true, startDate: "", dayOfMonth: 1 },
     appendix: {
       notIncluded: "", exclusivity: "", stages: [], testPeriodDays: 14,
@@ -354,7 +358,8 @@ const blankDeal = (s, pre = {}) => ({
       serviceComponents: [...(s?.service?.includes || [])], liabilityCapIncluded: "", usersCount: "",
     },
   },
-});
+  };
+};
 
 // deep set by path "data.price.amount"
 const setIn = (obj, path, v) => {
@@ -412,6 +417,20 @@ export function DealForm() {
     }
     else if (!id && settings.data) setF(blankDeal(settings.data.settings, pre));
   }, [id, existing.data, settings.data, f]);
+
+  // a new deal: the client's details from their earlier spec request or deal fill what the card did not
+  const [known, setKnown] = useState(null);
+  useEffect(() => {
+    if (id || !f) return;
+    let on = true;
+    knownClient(pre).then((k) => {
+      if (!on || !k?.from) return;
+      setKnown(k);
+      setF((s) => (s ? { ...s, client: fillEmpty(s.client, k.client) } : s));
+      if (k.pitch?.problem) setPitch((p) => (p.problem.trim() ? p : { ...p, problem: k.pitch.problem }));
+    });
+    return () => { on = false; };
+  }, [id, Boolean(f)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // live preview of the schedule
   const key = useMemo(() => (f ? JSON.stringify(f) : ""), [f]);
@@ -488,6 +507,7 @@ export function DealForm() {
         navigate(`/sales/deals/${id}`);
       } else {
         const r = await api("sales/deals", { method: "POST", body: { ...f, sendEmail, ...to, crmClientId: pre.crmClientId || undefined, paymentNote, pitch: pitchBody(pitch), ...(filmDraft && { filmDraft }), ...(manual.on && { signMode: "manual", ...manualPayload(manual) }) } });
+        if (!manual.on) sentToast(r);
         tellCrm("created", "deal", r.item.id);
         navigate(`/sales/deals/${r.item.id}`);
       }
@@ -536,6 +556,7 @@ export function DealForm() {
               {more && <FieldRow label={t("ח.פ / ע.מ")} hint={t("אפשר להשאיר ריק. הלקוח ימלא באישור")}><Input {...bind("client.taxId")} dir="ltr" /></FieldRow>}
               {more && <FieldRow label={t("אימייל הנהלת חשבונות")} hint={t("אפשר להשאיר ריק. הלקוח ימלא באישור")}><Input {...bind("client.accountingEmail")} type="email" dir="ltr" /></FieldRow>}
             </div>
+            {known?.from && <p className="mt-3 text-xs text-muted-foreground">{known.from.deal ? t("שדות שהיו ריקים מולאו מהזמנה מס' {n} של הלקוח. אפשר לשנות.", { n: known.from.deal }) : t("שדות שהיו ריקים מולאו מבקשת האיפיון של הלקוח. אפשר לשנות.")}</p>}
             {!more && <p className="mt-3 text-xs text-muted-foreground">{t("ח.פ, כתובת, הנהלת חשבונות ואיש קשר מוסמך: הלקוח משלים אותם בעמוד שלו לפני האישור.")}</p>}
             <div className={more ? "mt-4 border-t border-border pt-4" : "hidden"}>
               <p className="text-sm font-medium">{t("איש קשר מוסמך לשינויים ולבקשות פיתוח")}</p>

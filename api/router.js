@@ -57,6 +57,7 @@ export const ROUTES = {
   "sales/deals": () => import("./_routes/sales/deals.js"),
   "sales/discovery": () => import("./_routes/sales/discovery.js"),
   "sales/discovery-public": () => import("./_routes/sales/discovery-public.js"),
+  "sales/known": () => import("./_routes/sales/known.js"),
   "sales/pitch": () => import("./_routes/sales/pitch.js"),
   "sales/settings": () => import("./_routes/sales/settings.js"),
   "sales/spec-pages": () => import("./_routes/sales/spec-pages.js"),

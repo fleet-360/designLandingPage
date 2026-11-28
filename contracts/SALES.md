@@ -137,6 +137,16 @@ The site trusts Toro's calls by its IP (`api/_lib/toro.js`), the same as `/api/p
   carries their email for "send to myself". Changing the settings or the agreement's text needs the admin
   sign-in or a ticket the CRM marked as a manager's. `vercel.json` lets `/contracts`, `/discovery/` and
   `/deal/` be framed by `*.base44.app` and `*.base44.com` only; add the CRM's own domain there if it has one.
+- **A new form starts filled:** `p` carries the card's contact, company, email, phone, tax id, the contact's
+  role, the other contact people and (for a deal) the price and the monthly price. The deal form takes the
+  signer's role from the role, the accounts contact from the contact whose role says accounts (הנהלת חשבונות,
+  כספים, CFO...), and the first service period's price from the monthly price. Then both forms ask
+  `/api/sales/known` (by the card's id and the client's addresses) for what the client's newest deal (signed
+  first) and spec request (paid first) already hold, and fill only the fields still empty, address and
+  authorized contact included; the form says which document it filled from. The spec request's "what the
+  client wants to solve" also carries over to the deal's key lines.
+- **After "create", the toast says whether the email and the text message went out.** A failed email shows in
+  red with Toro's reason; the document's history lists every email with its status.
 - **The client's stage in the CRM moves by itself:** creating a spec request or a deal, the client's first
   visit, a payment, a booked meeting, an approval, a signature and a cancellation are each reported to
   `CRM_EVENTS_URL` (the CRM's `salesEvent` function) with the document's `crm_client_id`. A report that did
