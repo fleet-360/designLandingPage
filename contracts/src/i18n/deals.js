@@ -345,4 +345,6 @@ export default {
   "חיוב נכשל": "Charge failed",
   "בוטל": "Canceled",
   "הסתיים": "Ended",
+  "שדות שהיו ריקים מולאו מהזמנה מס' {n} של הלקוח. אפשר לשנות.": "Empty fields were filled from the client's order no. {n}. You can change them.",
+  "שדות שהיו ריקים מולאו מבקשת האיפיון של הלקוח. אפשר לשנות.": "Empty fields were filled from the client's spec request. You can change them.",
 };

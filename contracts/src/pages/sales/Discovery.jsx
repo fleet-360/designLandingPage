@@ -12,6 +12,7 @@ import { api, dateTime, errorText, FIELD_ERRORS, isEmail, meetingTime, mobileIL,
 import { Card, FieldRow, History, Info, LinkBox, LoadError, MoreFields, PageHeader, Pill, Spinner, run, useApi } from "./AdminUi.jsx";
 import { PreviewButton, PreviewDialog, SendDialog, SendFields, blankSend, sendBody, useMe } from "./SendUi.jsx";
 import { crmPrefill, inCrm, tellCrm } from "@/sales/embed";
+import { fillEmpty, knownClient } from "@/sales/known";
 
 export const discoveryStatus = (x) => {
   if (x.status === "canceled") return ["gray", t("בוטל")];
@@ -253,6 +254,19 @@ export function DiscoveryNew() {
   // the form opens on what has to be filled; the price, the contacts and the rest keep their usual values
   const [more, setMore] = useState(false);
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
+  // the client's details from their earlier spec request or deal fill what the card did not
+  const [known, setKnown] = useState(null);
+  useEffect(() => {
+    let on = true;
+    knownClient(pre).then((k) => {
+      if (!on || !k?.from) return;
+      setKnown(k);
+      const c = k.client;
+      setF((s) => fillEmpty(s, { clientName: c.signerName, companyName: c.companyName, email: c.email, phone: c.phone, taxId: c.taxId }));
+      if (k.pitch?.problem) setPitch((p) => (p.problem.trim() ? p : { ...p, problem: k.pitch.problem }));
+    });
+    return () => { on = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const def = data?.settings?.discovery;
   const vat = data?.settings?.vatRate ?? 18;
   const price = Number(f.price || def?.defaultPrice || 0);
@@ -291,6 +305,7 @@ export function DiscoveryNew() {
     setBusy(true);
     try {
       const r = await api("sales/discovery", { method: "POST", body: b.body });
+      sentToast(r);
       tellCrm("created", "discovery", r.item.id);
       navigate(`/sales/discovery/${r.item.id}`);
     } catch (err) { setBusy(false); setError(errorText(err)); }
@@ -327,6 +342,7 @@ export function DiscoveryNew() {
           <FieldRow label={t("אימייל")}><Input value={f.email} onChange={set("email")} type="email" dir="ltr" /></FieldRow>
           <FieldRow label={t("טלפון")}><Input value={f.phone} onChange={set("phone")} type="tel" dir="ltr" /></FieldRow>
         </div>
+        {known?.from && <p className="text-xs text-muted-foreground">{known.from.deal ? t("שדות שהיו ריקים מולאו מהזמנה מס' {n} של הלקוח. אפשר לשנות.", { n: known.from.deal }) : t("שדות שהיו ריקים מולאו מבקשת האיפיון של הלקוח. אפשר לשנות.")}</p>}
         {roiGiven && (
           <div className="space-y-2">
             <p className="text-sm font-medium">{t("איפיון ROI מהשיחה")}</p>
@@ -378,6 +394,7 @@ export function DiscoveryNew() {
         <div className="space-y-3 rounded-xl border border-border p-3">
           <p className="text-sm font-semibold">{t("שליחה ללקוח")}</p>
           <label className="flex items-center gap-3 text-sm"><Switch checked={f.sendEmail} onCheckedChange={(v) => setF((s) => ({ ...s, sendEmail: v }))} />{t("לשלוח ללקוח מייל עם הקישור")}</label>
+          <EmailOffNote on={f.sendEmail} email={f.email} />
           <SendFields s={send} onChange={setSend} email={f.email} phone={f.phone} mail={f.sendEmail} smsReady={smsReady} me={me} />
         </div>
         {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
@@ -502,6 +519,21 @@ export function DiscoveryDetail() {
       {confirm && <Confirm {...confirm} onClose={() => setConfirm(null)} />}
     </div>
   );
+}
+
+// the email switch is easy to turn off by mistake: say plainly that no email goes out
+export function EmailOffNote({ on, email }) {
+  if (on || !isEmail(email)) return null;
+  return <p role="status" className="rounded-lg bg-amber-100 px-3 py-2 text-sm text-amber-900">{t("המייל ללקוח כבוי: הקישור לא יישלח במייל ל-{email}. להפעלה, הדליקו את המתג למעלה.", { email })}</p>;
+}
+
+// right after a new spec request or deal is created: what went out, and loudly when the email did not
+export function sentToast(r) {
+  const failed = r.mail && !r.mail.sent;
+  toast({
+    title: sentText(r),
+    ...(failed && { variant: "destructive", description: t("אפשר לבדוק את הכתובת ולשלוח שוב מהעמוד (שליחה ללקוח). סיבה: {e}", { e: r.mail.error || "-" }) }),
+  });
 }
 
 // what went out, for the toast after "send to the client"
