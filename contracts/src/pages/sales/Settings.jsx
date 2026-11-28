@@ -62,7 +62,8 @@ export default function SalesSettings() {
           <FieldRow label={t("ח.פ")}><Input {...bind("company.taxId")} dir="ltr" /></FieldRow>
           <FieldRow label={t("כתובת")}><Input {...bind("company.address")} /></FieldRow>
           <FieldRow label={t("טלפון")}><Input {...bind("company.phone")} dir="ltr" /></FieldRow>
-          <FieldRow label={t("אימייל המשרד")} hint={t("מקבל עותק של כל אירוע: תשלום, חתימה, פגישה")}><Input {...bind("officeEmail")} dir="ltr" /></FieldRow>
+          <FieldRow label={t("אימייל המשרד")} hint={t("מקבל עותק של מיילי האיפיון: תשלום, פגישה")}><Input {...bind("officeEmail")} dir="ltr" /></FieldRow>
+          <FieldRow label={t("אימייל להסכמים ותשלומים")} hint={t("מקבל עותק של ההסכם החתום, אישור ההזמנה, לוח התשלומים והוראות הקבע")}><Input {...bind("dealsEmail")} dir="ltr" /></FieldRow>
           <FieldRow label={t("אתר")}><Input {...bind("company.website")} dir="ltr" /></FieldRow>
         </div>
       </Card>
