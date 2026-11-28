@@ -8,7 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/use-toast";
 import { api, dateTime, dmy, errorText, FIELD_ERRORS, fileToDataUrl, isEmail, mobileIL, nis, taxIdIL } from "@/sales/lib";
 import { Card, FieldRow, History, Info, LinkBox, LoadError, MoreFields, PageHeader, Pill, Spinner, run, useApi } from "./AdminUi.jsx";
-import { Confirm, PitchFields, pitchBody, pitchFrom, sentText, sentToast } from "./Discovery.jsx";
+import { Confirm, EmailOffNote, PitchFields, pitchBody, pitchFrom, sentText, sentToast } from "./Discovery.jsx";
 import { PreviewButton, PreviewDialog, SendDialog, SendFields, blankSend, sendBody, useMe } from "./SendUi.jsx";
 import { DealAgreementEdits } from "./AgreementText.jsx";
 import { crmPrefill, inCrm, tellCrm, withTicket } from "@/sales/embed";
@@ -750,6 +750,7 @@ export function DealForm() {
           <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
             {!id && !manual.on && <p className="text-sm font-semibold">{t("שליחה ללקוח")}</p>}
             {!id && !manual.on && <label className="flex items-center gap-2 text-sm"><Switch checked={sendEmail} onCheckedChange={setSendEmail} />{t("לשלוח ללקוח מייל עם הקישור")}</label>}
+            {!id && !manual.on && <EmailOffNote on={sendEmail} email={f.client.email} />}
             {!id && !manual.on && <SendFields s={send} onChange={setSend} email={f.client.email} phone={f.client.phone} mail={sendEmail} smsReady={smsReady} me={me} />}
             {!id && manual.on && <OrderMailOptions m={manual} setM={setManual} hasFile={Boolean(manual.file)} />}
             {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}

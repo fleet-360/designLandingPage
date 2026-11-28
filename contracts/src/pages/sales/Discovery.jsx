@@ -394,6 +394,7 @@ export function DiscoveryNew() {
         <div className="space-y-3 rounded-xl border border-border p-3">
           <p className="text-sm font-semibold">{t("שליחה ללקוח")}</p>
           <label className="flex items-center gap-3 text-sm"><Switch checked={f.sendEmail} onCheckedChange={(v) => setF((s) => ({ ...s, sendEmail: v }))} />{t("לשלוח ללקוח מייל עם הקישור")}</label>
+          <EmailOffNote on={f.sendEmail} email={f.email} />
           <SendFields s={send} onChange={setSend} email={f.email} phone={f.phone} mail={f.sendEmail} smsReady={smsReady} me={me} />
         </div>
         {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
@@ -518,6 +519,12 @@ export function DiscoveryDetail() {
       {confirm && <Confirm {...confirm} onClose={() => setConfirm(null)} />}
     </div>
   );
+}
+
+// the email switch is easy to turn off by mistake: say plainly that no email goes out
+export function EmailOffNote({ on, email }) {
+  if (on || !isEmail(email)) return null;
+  return <p role="status" className="rounded-lg bg-amber-100 px-3 py-2 text-sm text-amber-900">{t("המייל ללקוח כבוי: הקישור לא יישלח במייל ל-{email}. להפעלה, הדליקו את המתג למעלה.", { email })}</p>;
 }
 
 // right after a new spec request or deal is created: what went out, and loudly when the email did not

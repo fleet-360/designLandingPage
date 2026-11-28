@@ -271,4 +271,5 @@ export default {
   "אפשר לבדוק את הכתובת ולשלוח שוב מהעמוד (שליחה ללקוח). סיבה: {e}": "Check the address and send again from the page (send to the client). Reason: {e}",
   "שדות שהיו ריקים מולאו מבקשת האיפיון של הלקוח. אפשר לשנות.": "Empty fields were filled from the client's spec request. You can change them.",
   "שדות שהיו ריקים מולאו מהזמנה מס' {n} של הלקוח. אפשר לשנות.": "Empty fields were filled from the client's order no. {n}. You can change them.",
+  "המייל ללקוח כבוי: הקישור לא יישלח במייל ל-{email}. להפעלה, הדליקו את המתג למעלה.": "Email to the client is off: the link will not be emailed to {email}. Turn the switch above on to send it.",
 };
