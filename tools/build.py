@@ -1653,6 +1653,8 @@ def build_conferences():
         if c["is_past"]:
             cta = (f'<a class="btn btn--ghost" href="{esc(c["url"])}" target="_blank" rel="noopener"><span data-i18n="conf.site">לעמוד הכנס</span><i class="ph ph-arrow-up-left" aria-hidden="true"></i></a>'
                    if c.get("url") else "")
+        elif c.get("register_url"):  # registration handled on the conference's own page (and its CRM flow)
+            cta = f'<a class="btn btn--primary" href="{esc(c["register_url"])}" target="_blank" rel="noopener"><span data-i18n="conf.save">שריינו מקום</span><i class="ph ph-arrow-up-left" aria-hidden="true"></i></a>'
         else:
             cta = '<a class="btn btn--primary" href="#register"><span data-i18n="conf.save">שריינו מקום</span><i class="ph ph-arrow-left" aria-hidden="true"></i></a>'
         return f"""

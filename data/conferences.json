@@ -180,6 +180,34 @@
   ]
  },
  {
+  "key": "industry-ai",
+  "date": "2026-12-15",
+  "time": "10:00",
+  "place": "אונליין ב-Google Meet",
+  "place_en": "Online on Google Meet",
+  "audience": "AI לתעשייה: מנהלים בכירים במפעלים",
+  "audience_en": "AI for industry: senior managers in manufacturing",
+  "icon": "factory",
+  "title": "המפעל בעידן ה-AI",
+  "title_en": "The factory in the AI era",
+  "lead": "חלק גדול מהיום של העובדים הולך על הקלדות, אקסלים, מיילים והצעות מחיר. בשלוש שעות תלמדו איך AI מוריד מהם את העבודה הידנית, עם אותם אנשים, בלי לפטר ובלי לשבש את הייצור.",
+  "lead_en": "A large part of your employees' day goes on typing, spreadsheets, emails and quotes. In three hours you will learn how AI takes the manual work off them, with the same people, without layoffs and without disrupting production.",
+  "topics": [
+   "מה להפוך לאוטומטי: אילו תהליכים שווה לקצר, ובאילו לא לגעת",
+   "מה באמת קורה בשטח: איך ממפים את הארגון, לא את מה שכתוב בנוהל",
+   "העובדים איתכם: איך הופכים עובדים ותיקים לשותפים לשינוי",
+   "תוכנית ל-90 יום: מה עושים ב-30, 60 ו-90 הימים הראשונים"
+  ],
+  "topics_en": [
+   "What to automate: which processes are worth shortening, and which to leave alone",
+   "What really happens on the floor: mapping the organization, not what the procedure says",
+   "Your employees on board: turning long-serving staff into partners in the change",
+   "A 90-day plan: what to do in the first 30, 60 and 90 days"
+  ],
+  "demos": [],
+  "register_url": "https://industry-ai.pro-algo.com"
+ },
+ {
   "key": "manufacturers",
   "date": "2027-01-12",
   "time": "10:00",
