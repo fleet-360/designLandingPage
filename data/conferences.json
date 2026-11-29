@@ -242,6 +242,62 @@
   "register_url": "https://industry-ai.pro-algo.com"
  },
  {
+  "key": "solidworks-ai",
+  "date": "2026-12-29",
+  "time": "10:00",
+  "place": "אונליין ב-Google Meet",
+  "place_en": "Online on Google Meet",
+  "audience": "AI לתעשייה: מנהלי הנדסה, מהנדסי תכן ובעלי מפעלים",
+  "audience_en": "AI for industry: engineering managers, design engineers and factory owners",
+  "icon": "cube",
+  "title": "SOLIDWORKS ומהפכת ה-AI בעולם התעשייה",
+  "title_en": "SOLIDWORKS and the AI revolution in industry",
+  "lead": "חלק גדול מהיום במחלקת ההנדסה הולך על שרטוטי ייצור, רשימות חלקים, עדכוני גרסאות והעברת נתונים ל-ERP. בשלוש שעות תראו איך AI עובד בתוך SOLIDWORKS ומוריד את העבודה הזאת, עם אותם קבצים, אותם אנשים ובלי להחליף מערכות.",
+  "lead_en": "A large part of the engineering department's day goes on production drawings, parts lists, revision updates and moving data into the ERP. In three hours you will see how AI works inside SOLIDWORKS and takes that work off them, with the same files, the same people and no new systems.",
+  "topics": [
+   "AI בתוך SOLIDWORKS: מה כבר אפשר היום במודלים, בשרטוטים ובהרכבות",
+   "מהמודל לייצור: שרטוטי ייצור, BOM ורשימות חיתוך שנוצרים מהקובץ",
+   "בדיקה לפני הרצפה: איך AI מסמן טעויות תכן ואי-התאמות לפני שהן עולות כסף",
+   "הנדסה מחוברת: חיבור SOLIDWORKS ל-ERP, לרכש ולייצור, בלי להחליף תשתית"
+  ],
+  "topics_en": [
+   "AI inside SOLIDWORKS: what is already possible today in parts, drawings and assemblies",
+   "From model to production: drawings, BOMs and cut lists generated from the file",
+   "Checking before the shop floor: how AI flags design errors and mismatches before they cost money",
+   "Connected engineering: linking SOLIDWORKS to the ERP, purchasing and production without replacing infrastructure"
+  ],
+  "speakers": [
+   {
+    "name": "נועד ג׳ורנו",
+    "name_en": "Noad Giorno",
+    "role": "מנכ״ל Pro Algorithm",
+    "role_en": "CEO, Pro Algorithm"
+   },
+   {
+    "name": "צח דבוש",
+    "name_en": "Tzach Dabush",
+    "role": "CTO ומייסד, Pro Algorithm",
+    "role_en": "CTO and co-founder, Pro Algorithm"
+   },
+   {
+    "name": "יריב",
+    "name_en": "Yariv",
+    "role": "ראש צוות ומומחה לאפיון ארגוני",
+    "role_en": "Team lead and organizational analysis expert"
+   },
+   {
+    "name": "שרון",
+    "name_en": "Sharon",
+    "role": "מומחה AI והחזר השקעה",
+    "role_en": "AI and ROI expert"
+   }
+  ],
+  "format": "3 שעות אונליין: הרצאות, הדגמה חיה ב-SOLIDWORKS, פאנל ושאלות פתוחות",
+  "format_en": "3 hours online: talks, a live SOLIDWORKS demo, a panel and open Q&A",
+  "demos": [],
+  "register_url": "https://industry-ai.pro-algo.com/solidworks"
+ },
+ {
   "key": "manufacturers",
   "date": "2027-01-12",
   "time": "10:00",
