@@ -19,6 +19,7 @@ import { BillingDetail, BillingList, BillingNew } from './pages/sales/Billing';
 import SalesSettings from './pages/sales/Settings';
 import CollectionsBoard from './pages/collections/Board';
 import CollectionsHistory from './pages/collections/History';
+import ConferenceRegistrations from "@/pages/conferences/Registrations";
 import AgreementText from './pages/sales/AgreementText';
 import { inCrm } from '@/sales/embed';
 import { t } from '@/i18n';
@@ -57,6 +58,7 @@ const AppRoutes = () => (
         <Route path="/sales/agreement" element={<AgreementText />} />
         <Route path="/collections" element={<CollectionsBoard />} />
         <Route path="/collections/history" element={<CollectionsHistory />} />
+        <Route path="/conferences" element={<ConferenceRegistrations />} />
       </Route>
     </Route>
     <Route path="*" element={<PageNotFound />} />

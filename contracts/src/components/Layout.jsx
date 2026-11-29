@@ -13,6 +13,7 @@ const NAV = [
   { to: "/sales/deals", label: t("עסקאות") },
   { to: "/sales/billing", label: t("הוראות קבע") },
   { to: "/collections", label: t("גבייה") },
+  { to: "/conferences", label: t("כנסים") },
   { to: "/sales/settings", label: t("הגדרות") },
 ];
 
