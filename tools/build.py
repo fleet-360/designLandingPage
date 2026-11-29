@@ -1653,6 +1653,8 @@ def build_conferences():
         if c["is_past"]:
             cta = (f'<a class="btn btn--ghost" href="{esc(c["url"])}" target="_blank" rel="noopener"><span data-i18n="conf.site">לעמוד הכנס</span><i class="ph ph-arrow-up-left" aria-hidden="true"></i></a>'
                    if c.get("url") else "")
+        elif c.get("register_url"):  # registration handled on the conference's own page (and its CRM flow)
+            cta = f'<a class="btn btn--primary" href="{esc(c["register_url"])}" target="_blank" rel="noopener"><span data-i18n="conf.save">שריינו מקום</span><i class="ph ph-arrow-up-left" aria-hidden="true"></i></a>'
         else:
             cta = '<a class="btn btn--primary" href="#register"><span data-i18n="conf.save">שריינו מקום</span><i class="ph ph-arrow-left" aria-hidden="true"></i></a>'
         return f"""
@@ -1669,7 +1671,7 @@ def build_conferences():
             {f'<ul class="event__speakers">{speakers}</ul>' if speakers else ''}
             <dl class="event__facts">
               <div><dt data-i18n="conf.where">מיקום</dt><dd>{place}</dd></div>
-              <div><dt data-i18n="conf.format">מתכונת</dt><dd data-i18n="conf.format.v">בוקר עיון, הרצאות ושולחן עגול</dd></div>
+              <div><dt data-i18n="conf.format">מתכונת</dt>{f'<dd{en(c.get("format_en"))}>{esc(c["format"])}</dd>' if c.get("format") else '<dd data-i18n="conf.format.v">בוקר עיון, הרצאות ושולחן עגול</dd>'}</div>
             </dl>
             {f'<div class="event__demos"><span data-i18n="conf.demos">דמואים קשורים:</span>{links}</div>' if links else ''}
             <div class="event__cta">{cta}</div>
