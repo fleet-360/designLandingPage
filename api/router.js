@@ -30,7 +30,6 @@ export const ROUTES = {
   "collections/pickups": () => import("./_routes/collections/pickups.js"),
 
   "conferences/intake": () => import("./_routes/conferences/intake.js"),
-  "conferences/list": () => import("./_routes/conferences/list.js"),
 
   "contracts/files": () => import("./_routes/contracts/files.js"),
   "contracts/forms": () => import("./_routes/contracts/forms.js"),

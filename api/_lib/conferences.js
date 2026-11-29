@@ -1,7 +1,7 @@
 // Conference registrations (db/migrations/017_conferences.sql).
 // The conference landing page's server (fleet-360/Pro-Conferences-Landing-Page) is the only writer:
-// it calls api/_routes/conferences/intake.js with CONF_INTAKE_SECRET as a Bearer token. The admin
-// reads them at /contracts/conferences (api/_routes/conferences/list.js).
+// it calls api/_routes/conferences/intake.js with CONF_INTAKE_SECRET as a Bearer token (it also reads
+// them back there for the reminders). The team sees registrants in the CRM ("נרשמים לכנסים").
 // Each new registration is also reported to the CRM (api/_lib/crm.js), so the person appears there
 // in the "נרשם לכנס" stage. A report that failed is kept on the row (crm_error); it never fails the RSVP.
 import { HttpError, sameSecret } from "./http.js";
