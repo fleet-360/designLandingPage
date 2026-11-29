@@ -1382,7 +1382,6 @@ def build_blogpostpage_fallback(d):
 # addresses of the previous buildalgo.co.il site (its vercel.json short links and blog posts) -> where that content lives now
 # "post:<slug_en>" resolves to that post's page
 LEGACY = {
-    "ai": "post:graph-neural-networks-architectural-ai",
     "gnn": "post:graph-neural-networks-architectural-ai",
     "בינה-מלאכותית": "post:graph-neural-networks-architectural-ai",
     "אדריכלות": "post:graph-neural-networks-architectural-ai",
