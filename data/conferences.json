@@ -204,6 +204,40 @@
    "Your employees on board: turning long-serving staff into partners in the change",
    "A 90-day plan: what to do in the first 30, 60 and 90 days"
   ],
+  "speakers": [
+   {
+    "name": "נועד ג׳ורנו",
+    "name_en": "Noad Giorno",
+    "role": "מנכ״ל Pro Algorithm",
+    "role_en": "CEO, Pro Algorithm"
+   },
+   {
+    "name": "שרון",
+    "name_en": "Sharon",
+    "role": "מומחה AI והחזר השקעה",
+    "role_en": "AI and ROI expert"
+   },
+   {
+    "name": "יריב",
+    "name_en": "Yariv",
+    "role": "ראש צוות ומומחה לאפיון ארגוני",
+    "role_en": "Team lead and organizational analysis expert"
+   },
+   {
+    "name": "לוטם אלוש",
+    "name_en": "Lotem Alush",
+    "role": "דוקטורנטית, אוניברסיטת בר-אילן",
+    "role_en": "PhD candidate, Bar-Ilan University"
+   },
+   {
+    "name": "צח דבוש",
+    "name_en": "Tzach Dabush",
+    "role": "CTO ומייסד, Pro Algorithm",
+    "role_en": "CTO and co-founder, Pro Algorithm"
+   }
+  ],
+  "format": "3 שעות אונליין: הרצאות, פאנל ושאלות פתוחות עם כל המרצים",
+  "format_en": "3 hours online: talks, a panel and open Q&A with all speakers",
   "demos": [],
   "register_url": "https://industry-ai.pro-algo.com"
  },

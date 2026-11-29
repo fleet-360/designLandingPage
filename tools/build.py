@@ -1671,7 +1671,7 @@ def build_conferences():
             {f'<ul class="event__speakers">{speakers}</ul>' if speakers else ''}
             <dl class="event__facts">
               <div><dt data-i18n="conf.where">מיקום</dt><dd>{place}</dd></div>
-              <div><dt data-i18n="conf.format">מתכונת</dt><dd data-i18n="conf.format.v">בוקר עיון, הרצאות ושולחן עגול</dd></div>
+              <div><dt data-i18n="conf.format">מתכונת</dt>{f'<dd{en(c.get("format_en"))}>{esc(c["format"])}</dd>' if c.get("format") else '<dd data-i18n="conf.format.v">בוקר עיון, הרצאות ושולחן עגול</dd>'}</div>
             </dl>
             {f'<div class="event__demos"><span data-i18n="conf.demos">דמואים קשורים:</span>{links}</div>' if links else ''}
             <div class="event__cta">{cta}</div>
