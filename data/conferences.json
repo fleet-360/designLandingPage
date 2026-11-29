@@ -154,32 +154,6 @@
   ]
  },
  {
-  "key": "structure",
-  "date": "2026-12-22",
-  "time": "10:00",
-  "audience": "מהנדסי קונסטרוקציה, מנהלי עבודה ופיקוח",
-  "audience_en": "Structural engineers, site managers and supervisors",
-  "icon": "wall",
-  "title": "AI לקונסטרוקציה ובקרת ביצוע",
-  "title_en": "AI for structures and site QA",
-  "lead": "בדיקה של מה ששורטט מול מה שהמהנדס הגדיר, במגדלי תמיכה, בפריסת ברזל ובקירות נושאים, לפני העבודה בשטח.",
-  "lead_en": "Checking what was drawn against what the engineer specified, in shoring towers, rebar layout and load-bearing walls, before work starts on site.",
-  "topics": [
-   "הצבת מגדלי אקרו לפי טבלת המהנדס ובקרת מרווחים מקורות התקרה ומהקצוות",
-   "פריסת ברזל מול סקיצת הקונסטרוקטור, עם סימון כל חריגה במידה",
-   "קיר שנראה כמחיצה אבל יצוק בבטון: הצלבה אוטומטית בין אדריכלות לקונסטרוקציה"
-  ],
-  "topics_en": [
-   "Placing shoring towers from the engineer's table and checking spacing from beams and edges",
-   "Rebar layout against the structural engineer's sketch, with every deviation dimensioned",
-   "A wall that looks like a partition but is cast concrete: cross-checking architecture and structure"
-  ],
-  "demos": [
-   "akro",
-   "tenant-changes"
-  ]
- },
- {
   "key": "industry-ai",
   "date": "2026-12-15",
   "time": "10:00",
@@ -296,31 +270,5 @@
   "format_en": "3 hours online: talks, a live SOLIDWORKS demo, a panel and open Q&A",
   "demos": [],
   "register_url": "https://industry-ai.pro-algo.com/solidworks"
- },
- {
-  "key": "manufacturers",
-  "date": "2027-01-12",
-  "time": "10:00",
-  "audience": "יצרנים וספקים: אלומיניום, חיפויים ומטבחים",
-  "audience_en": "Manufacturers and suppliers: aluminium, cladding and kitchens",
-  "icon": "factory",
-  "title": "AI ליצרנים בענף הבנייה: מהשרטוט לייצור",
-  "title_en": "AI for building-product manufacturers: from drawing to production",
-  "lead": "פחות שעות שרטוט במחלקה הטכנית: פריסה לייצור וחישוב ניצולת ישירות מהשרטוט, ומצגת ללקוח מאותו קובץ.",
-  "lead_en": "Fewer drafting hours in the technical department: production unfolding and material yield straight from the drawing, and a client presentation from the same file.",
-  "topics": [
-   "חיפויי חזית מקטלוג להורדה לייצור: פריסה עם ניכויי כיפוף ושיבוץ על פלטות",
-   "עורך מטבחים מהתוכנית ועד תלת-ממד ומצגת ללקוח, על קטלוג של אלפי יחידות",
-   "רשימות אלומיניום, מסגרות ונגרות שנשלפות ישירות מהשרטוט"
-  ],
-  "topics_en": [
-   "Façade cladding from catalog to production: unfolding with bend deductions and nesting on sheets",
-   "A kitchen editor from plan to 3D and a client presentation, on a catalog of thousands of units",
-   "Aluminium, metalwork and joinery schedules pulled straight from the drawing"
-  ],
-  "demos": [
-   "facades",
-   "kitchens"
-  ]
  }
 ]
