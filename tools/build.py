@@ -54,7 +54,7 @@ TRACKING = {
     "hotjar": 6744736,
 }
 
-KEYWORDS = "בית תוכנה, פיתוח אפליקציות, פיתוח תוכנה, בית תוכנה ישראלי, פיתוח אפליקציות לעסקים, חברת פיתוח תוכנה, AI, אוטומציה, פיתוח מערכת SaaS, BIM, Revit, AutoCAD, בינה מלאכותית לבנייה"
+KEYWORDS = "חברת AI, חברת בינה מלאכותית, פתרונות AI לעסקים, סוכני AI, AI Agents, אוטומציה חכמה, הטמעת AI בארגונים, Generative AI, פיתוח מערכות AI, בינה מלאכותית לבנייה, BIM, Revit, AutoCAD, פיתוח אפליקציות, פיתוח מערכת SaaS"
 
 CATS = {
     "ai": ("בינה מלאכותית ולמידת מכונה", "AI & Machine Learning"),
@@ -80,6 +80,22 @@ HE_MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "י
 EN_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 FAQ = [
+    ("אילו פתרונות AI אתם מפתחים?",
+     "סוכני AI (כמו Pro Agent, שעובד בתוך AutoCAD), מודלי למידת מכונה ו-GNN ייעודיים, מנועי בקרת איכות מבוססי AI, אוטומציה חכמה של תהליכים עסקיים, והטמעת AI בארגון עם מהנדס AI שמוצב אצל הלקוח.",
+     "What AI solutions do you build?",
+     "AI agents (such as Pro Agent, which works inside AutoCAD), purpose-built machine learning and GNN models, AI-driven quality control engines, intelligent business process automation, and AI implementation with an AI engineer embedded with the client."),
+    ("איך מתחילים פרויקט AI בארגון?",
+     "בדרך כלל בספרינט אבחון: ממפים את התהליכים והנתונים, מזהים איפה AI ואוטומציה יחזירו את ההשקעה ובונים מפת דרכים ברורה. אנו מציעים פגישת ייעוץ חינם להתאמת הפתרון הנכון עבורכם.",
+     "How do you start an AI project in an organization?",
+     "Usually with a discovery sprint: we map the processes and data, identify where AI and automation will pay back, and build a clear roadmap. We offer a free consultation to find the right solution for you."),
+    ("מה כולל פרויקט AI אצלכם?",
+     "אפיון ומיפוי תהליכים, פיתוח המודלים או הסוכנים, פיתוח המערכת שסביבם (UX/UI, Frontend ו-Backend), בדיקות QA, הטמעה בארגון, ותמיכה ותחזוקה שוטפת. הכל תחת קורת גג אחת.",
+     "What does an AI project with you include?",
+     "Specification and process mapping, building the models or agents, developing the system around them (UX/UI, frontend and backend), QA, rollout in the organization, and ongoing support and maintenance. All under one roof."),
+    ("במה אתם שונים מחברות AI אחרות?",
+     "אנחנו לא עוצרים במודל. יש לנו מומחיות עומק בעולמות התכנון, השרטוט וה-BIM: מודלי GNN לתכנון פנים, סוכן AI שעובד בתוך AutoCAD ומוצרים ייעודיים לענף הבנייה, וגם את היכולת לבנות ולהטמיע את המערכת המלאה בארגון.",
+     "What makes you different from other AI companies?",
+     "We don't stop at the model. We have deep expertise in planning, drafting and BIM: GNN models for interior planning, an AI agent that works inside AutoCAD and dedicated products for the construction industry, plus the ability to build and deploy the complete system in the organization."),
     ("כמה עולה לפתח אפליקציה?",
      "מחיר פיתוח אפליקציה נע בין 50,000 ל-500,000 ש״ח, תלוי במורכבות, פלטפורמות (iOS/Android), עיצוב ותכונות נדרשות. אנו מציעים הצעת מחיר מותאמת אישית לכל פרויקט.",
      "How much does it cost to develop an app?",
@@ -88,26 +104,14 @@ FAQ = [
      "פיתוח אפליקציה בסיסית לוקח 2-3 חודשים, אפליקציה בינונית 3-6 חודשים, ואפליקציה מורכבת 6-12 חודשים. אנו עובדים בשיטת Agile עם עדכונים שוטפים.",
      "How long does it take to develop an app?",
      "A basic app takes 2-3 months, a medium app 3-6 months, and a complex app 6-12 months. We work in Agile with regular updates."),
-    ("איך בוחרים בית תוכנה לפיתוח?",
-     "חשוב לבדוק ניסיון קודם, פורטפוליו, תקשורת, מומחיות בתחום שלכם, ותמיכה לאחר השקה. אנו מציעים פגישת ייעוץ חינם להתאמת הפתרון המושלם עבורכם.",
-     "How do you choose a software house?",
-     "Check previous experience, portfolio, communication, expertise in your field and post-launch support. We offer a free consultation to find the right solution for you."),
     ("האם אתם מפתחים גם מערכות SaaS?",
      "כן. אנו מתמחים בפיתוח מערכות SaaS בהתאמה אישית לעסקים: מערכות ענן עם מודל מנויים, סקלביליות גבוהה ותמיכה מלאה.",
      "Do you also develop SaaS systems?",
      "Yes. We specialize in custom SaaS development: cloud systems with subscription models, high scalability and full support."),
-    ("מה כולל שירות פיתוח התוכנה שלכם?",
-     "השירות כולל איפיון מלא, עיצוב UX/UI, פיתוח Frontend ו-Backend, בדיקות QA, השקה, ותמיכה ותחזוקה שוטפת. הכל תחת קורת גג אחת.",
-     "What does your software development service include?",
-     "Full specification, UX/UI design, frontend and backend development, QA, launch, and ongoing support and maintenance. All under one roof."),
     ("האם אתם עובדים עם עסקים קטנים?",
      "בהחלט. אנו עובדים עם עסקים בכל גודל, מסטארטאפים ועד ארגונים גדולים, עם פתרונות מותאמים לכל תקציב.",
      "Do you work with small businesses?",
      "Absolutely. We work with businesses of every size, from startups to large enterprises, with solutions for every budget."),
-    ("במה אתם שונים מבתי תוכנה אחרים?",
-     "מעבר לפיתוח מערכות לארגונים, יש לנו מומחיות עומק בעולמות התכנון, השרטוט וה-BIM: מודלי GNN לתכנון פנים, אוטומציה ל-Revit ו-AutoCAD ומוצרים ייעודיים לענף הבנייה.",
-     "What makes you different from other software houses?",
-     "Beyond enterprise systems, we have deep expertise in planning, drafting and BIM: GNN models for interior planning, Revit and AutoCAD automation, and dedicated products for the construction industry."),
 ]
 
 
@@ -249,12 +253,16 @@ def org_schema():
             {
                 "@type": "Organization",
                 "@id": f"{SITE}/#organization",
-                "name": "Pro Algorithm - בית תוכנה",
+                "name": "Pro Algorithm - חברת בינה מלאכותית",
                 "alternateName": ["פרו אלגוריתם", "Pro Algorithm"],
                 "url": SITE,
                 "logo": f"{SITE}/assets/img/brand/icon-512.png",
                 "image": f"{SITE}/assets/img/brand/og.jpg",
-                "description": "בית תוכנה ישראלי לפיתוח תוכנה, אפליקציות ומערכות AI לארגונים, עם מומחיות עומק בתכנון, בנייה ואדריכלות.",
+                "description": "חברת AI ישראלית שמפתחת ומטמיעה פתרונות בינה מלאכותית לארגונים: סוכני AI, מודלים ייעודיים ואוטומציה חכמה של תהליכים, עם מומחיות עומק בתכנון, בנייה ואדריכלות.",
+                "slogan": "חברת AI לארגונים. דיוק ברמת השרטוט.",
+                "knowsAbout": ["Artificial Intelligence", "AI Agents", "Generative AI", "Large Language Models", "Machine Learning",
+                               "Graph Neural Networks", "Natural Language Processing", "Intelligent Process Automation",
+                               "AI Implementation", "BIM", "AutoCAD", "Revit"],
                 "email": ORG["email"],
                 "telephone": ORG["office_phone_intl"],
                 "address": {"@type": "PostalAddress", "addressCountry": "IL"},
@@ -270,6 +278,7 @@ def org_schema():
                 "@type": "ProfessionalService",
                 "@id": f"{SITE}/#business",
                 "name": "Pro Algorithm",
+                "description": "פיתוח והטמעה של פתרונות AI לארגונים: סוכני AI, אוטומציה חכמה, מערכות מבוססות בינה מלאכותית ו-AI לבנייה ואדריכלות.",
                 "image": f"{SITE}/assets/img/brand/og.jpg",
                 "url": SITE,
                 "telephone": ORG["office_phone_intl"],
@@ -330,7 +339,8 @@ def header(current):
 
 
 QUICK_LINKS = [
-    ("פיתוח תוכנה", "Software Development", "/Contact"),
+    ("פתרונות AI לעסקים", "AI Solutions for Business", "/Expertise"),
+    ("סוכני AI", "AI Agents", "/Products#agent"),
     ("פיתוח אפליקציות", "App Development", "/Contact"),
     ("בינה מלאכותית", "Artificial Intelligence", "/BlogPostPage?slug=" + urllib.parse.quote("בינה-מלאכותית-לעסקים-2024")),
     ("אוטומציה לעסקים", "Business Automation", "/BlogPostPage?slug=" + urllib.parse.quote("אוטומציה-לעסקים-2025")),
@@ -344,7 +354,7 @@ QUICK_LINKS = [
     ("pro-algo", "pro-algo", SITES["proalgo"]),
     ("CNN ורשתות נוירונים", "CNN & Neural Networks", SITES["tzach"]),
     ("NLP", "NLP", SITES["tzach"]),
-    ("בית תוכנה", "Software House", "/About"),
+    ("חברת בינה מלאכותית", "AI Company", "/About"),
     ("פודקאסט טכנולוגיה", "Tech Podcast", "/Podcast"),
 ]
 
@@ -370,7 +380,7 @@ def footer():
       <div class="footer__grid">
         <div class="footer__brand">
           <img src="/assets/img/brand/logo-white-480.png" alt="Pro Algorithm" width="160" height="20" loading="lazy" style="height:20px;width:auto">
-          <p data-i18n="foot.about">קבוצת טכנולוגיה ישראלית לפיתוח תוכנה, AI ומוצרים לעולמות התכנון, הבנייה והארגונים.</p>
+          <p data-i18n="foot.about">חברת AI ישראלית שמפתחת ומטמיעה בינה מלאכותית, סוכני AI ומוצרים לעולמות התכנון, הבנייה והארגונים.</p>
           <div class="footer__social">{social}</div>
         </div>
         <div>
@@ -449,7 +459,7 @@ def page(path, *, title, desc, body, title_en, desc_en="", nav=None, og_image=No
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Pro Algorithm">
   <meta property="og:type" content="{og_type}">
-  <meta property="og:site_name" content="Pro Algorithm - בית תוכנה">
+  <meta property="og:site_name" content="Pro Algorithm - חברת בינה מלאכותית">
   <meta property="og:title" content="{esc(title)}">
   <meta property="og:description" content="{esc(desc)}">
   <meta property="og:url" content="{esc(canonical)}">
@@ -744,14 +754,14 @@ def conferences_teaser():
 
 
 UNITS = [
-    ("code", "unit.rnd", "מחקר ופיתוח", "Research & Development",
-     "צוותי Full-Stack ו-Backend שבונים מערכות ענן, SaaS ואפליקציות Web בסטנדרט ארגוני.",
-     "Full-stack and backend teams building cloud, SaaS and web systems to enterprise standards.",
-     ["React", "Node.js", "ענן", "DevOps"]),
     ("cpu", "unit.ai", "AI ומדעי הנתונים", "AI & Data Science",
      "חוקרים ומפתחים בתחומי רשתות נוירונים, GNN, NLP ולמידת מכונה, מהמחקר ועד מודל בייצור.",
      "Researchers and engineers in neural networks, GNN, NLP and machine learning, from research to production.",
      ["GNN", "NLP", "ML", "אוטומציה"]),
+    ("code", "unit.rnd", "מחקר ופיתוח", "Research & Development",
+     "צוותי Full-Stack ו-Backend שבונים את התשתית שעליה רצים פתרונות ה-AI: מערכות ענן, SaaS ואפליקציות Web בסטנדרט ארגוני.",
+     "Full-stack and backend teams building the foundation AI solutions run on: cloud, SaaS and web systems to enterprise standards.",
+     ["React", "Node.js", "ענן", "DevOps"]),
     ("buildings", "unit.bim", "BIM וטכנולוגיה לבנייה", "BIM & Construction Tech",
      "מומחי Revit, AutoCAD, Dynamo ו-Grasshopper שמפתחים תוספים, אוטומציות ומוצרים לענף התכנון.",
      "Revit, AutoCAD, Dynamo and Grasshopper specialists building add-ins, automation and products for planning.",
@@ -889,15 +899,16 @@ def build_home(d):
         "@context": "https://schema.org", "@type": "ItemList", "name": "שירותי Pro Algorithm",
         "itemListElement": [
             {"@type": "Service", "position": i + 1, "name": n, "provider": {"@id": f"{SITE}/#organization"}}
-            for i, n in enumerate(["פיתוח תוכנה ומערכות מותאמות אישית", "טכנולוגיה לבנייה ואדריכלות (AI, GNN, BIM)",
-                                   "הטמעת AI לארגונים", "צוותי פיתוח מנוהלים והשמת מתכנתים", "ספרינט גילוי ואבחון טכנולוגי"])
+            for i, n in enumerate(["פתרונות AI ומערכות חכמות בהתאמה אישית", "סוכני AI ואוטומציה חכמה של תהליכים",
+                                   "בינה מלאכותית לבנייה ואדריכלות (GNN, ML, BIM)", "הטמעת AI בארגונים",
+                                   "ספרינט אבחון AI", "צוותי פיתוח מנוהלים והשמת מתכנתים"])
         ],
     }
     write("index.html", page(
         "/", nav=None,
-        title="בית תוכנה | פיתוח תוכנה, אפליקציות ומערכות לבנייה ואדריכלות - Pro Algorithm",
-        title_en="Pro Algorithm | Enterprise software house for AI, construction and architecture",
-        desc="בית תוכנה ישראלי מוביל לפיתוח תוכנה, אפליקציות ומערכות חכמות לעסקים, בנייה ואדריכלות. מומחים ב-AI, אוטומציה ומערכות SaaS. קבלו הצעת מחיר עוד היום!",
+        title="חברת AI לארגונים | סוכני AI, אוטומציה חכמה ובינה מלאכותית לבנייה - Pro Algorithm",
+        title_en="Pro Algorithm | Enterprise AI company: AI agents, intelligent automation and AI for construction",
+        desc="Pro Algorithm היא חברת AI ישראלית שמפתחת ומטמיעה בינה מלאכותית בארגונים: סוכני AI, אוטומציה חכמה של תהליכים ומערכות מבוססות AI, עם מומחיות עומק בבנייה ואדריכלות.",
         body=body, schemas=[faq_schema(), services],
         extra_head='<link rel="preload" as="image" href="/assets/img/brand/logo-white-480.png">',
     ))
@@ -959,19 +970,19 @@ def build_about(d):
     team = d["team"]
     lead = [t for t in team if t["key"] in LEADERS]
     leaders = "".join(leader_line(t, big=True) for t in lead)
-    body = page_hero("בית תוכנה לפיתוח <span class=\"thin\">אפליקציות ומערכות.</span>",
-                     "אנו חברת טכנולוגיה חדשנית המתמחה במערכות רשת מתקדמות, פתרונות אלגוריתמיים וטכנולוגיות בינה מלאכותית המניעות טרנספורמציה עסקית.",
+    body = page_hero("חברת בינה מלאכותית <span class=\"thin\">עם עומק הנדסי.</span>",
+                     "Pro Algorithm מפתחת ומטמיעה פתרונות AI לארגונים: סוכני AI, מודלים ייעודיים ואוטומציה חכמה, לצד המערכות והאפליקציות שמביאות אותם לעבודה היומיומית.",
                      "about.title", "about.lead", [("בית", "/", "crumb.home"), ("אודות", None, "nav.about")])
     body += f"""
     <section class="section section--tight">
       <div class="wrap split">
         <div class="reveal">
           <h2 class="h3" data-i18n="about.mission.t">המשימה שלנו</h2>
-          <p class="big" data-i18n="about.mission.p">להעצים עסקים עם פתרונות אלגוריתמיים מתקדמים וטכנולוגיות AI הפותרות אתגרים מורכבים, מייעלות תפעול ופותחות אפשרויות חדשות לצמיחה וחדשנות.</p>
+          <p class="big" data-i18n="about.mission.p">להפוך בינה מלאכותית ליתרון תפעולי מדיד: פחות עבודה ידנית, החלטות מהירות יותר ותהליכים שמשתפרים מתוך הנתונים של הארגון עצמו.</p>
         </div>
         <div class="reveal">
           <h2 class="h3" data-i18n="about.vision.t">החזון שלנו</h2>
-          <p class="big" data-i18n="about.vision.p">להיות המובילה העולמית בחדשנות אלגוריתמית, וליצור מערכות חכמות המשנות תעשיות ומשפרות חיים באמצעות כוח החישוב המתקדם והבינה המלאכותית.</p>
+          <p class="big" data-i18n="about.vision.p">להוביל ארגונים לעבודה מבוססת בינה מלאכותית, עם מערכות שמבינות את התחום לעומק, נמדדות בתוצאות עסקיות ורצות בייצור מדי יום.</p>
         </div>
       </div>
     </section>
@@ -999,7 +1010,7 @@ def build_about(d):
       <div class="wrap">
         <div class="section__head reveal">
           <h2 class="h2" data-i18n="org.title">ארגון אחד. <span class="thin">שש דיסציפלינות.</span></h2>
-          <p data-i18n="about.team.p">מהנדסים וחוקרים ברמה עולמית, המוקדשים לפריצת גבולות הטכנולוגיה.</p>
+          <p data-i18n="about.team.p">חוקרי AI, מהנדסים ומומחי תחום שעובדים כצוות אחד, מהמחקר ועד מערכת שרצה בייצור.</p>
         </div>
         {units_grid()}
       </div>
@@ -1009,8 +1020,8 @@ def build_about(d):
 
     <section class="section section--tight">
       <div class="wrap cta-band reveal">
-        <h2 class="h2" data-i18n="cta.band.t">בואו נבנה את <span class="thin">הפרויקט הבא שלכם.</span></h2>
-        <a class="btn btn--primary" href="/Contact"><span data-i18n="cta.meeting">קבעו פגישת היכרות</span><i class="ph ph-arrow-left" aria-hidden="true"></i></a>
+        <h2 class="h2" data-i18n="cta.band.t">בואו נבנה את <span class="thin">יתרון ה-AI שלכם.</span></h2>
+        <a class="btn btn--primary" href="/Contact"><span data-i18n="cta.meeting">קבעו פגישת אסטרטגיית AI</span><i class="ph ph-arrow-left" aria-hidden="true"></i></a>
       </div>
     </section>"""
     about_schema = {
@@ -1027,32 +1038,33 @@ def build_about(d):
     }
     write("About.html", page(
         "/About", nav="/About",
-        title="אודות בית התוכנה | צוות פיתוח אפליקציות ותוכנה - Pro Algorithm",
-        title_en="About | Pro Algorithm",
-        desc="הכירו את Pro Algorithm: בית תוכנה ישראלי המתמחה במחקר ופיתוח, בינה מלאכותית, אלגוריתמים ופיתוח אפליקציות לעסקים, בנייה ואדריכלות. הכירו את הצוות.",
+        title="אודות | Pro Algorithm - חברת בינה מלאכותית לארגונים",
+        title_en="About | Pro Algorithm, an enterprise AI company",
+        desc="הכירו את Pro Algorithm: חברת AI ישראלית שמפתחת ומטמיעה סוכני AI, מודלים ייעודיים ואוטומציה חכמה לארגונים, עם עומק הנדסי בתכנון, בנייה ואדריכלות. הכירו את ההנהלה והצוות.",
         body=body, schemas=[about_schema, people_schema, breadcrumb([("בית", "/"), ("אודות", "/About")])],
     ))
 
 
+# AI services first; the keys (and #exp-N anchors) stay as they were
 EXPERTISE = [
-    ("code", "exp.1", "פיתוח תוכנה ומערכות מותאמות אישית לעסקים",
-     "אפליקציות Web ו-React, מערכות SaaS, אוטומציה ופתרונות AI, מקצה לקצה, מאפיון ועד הטמעה בשטח.",
-     ["אפליקציות Web ו-React מקצה לקצה", "מערכות SaaS מותאמות אישית", "אוטומציה ופתרונות AI מוטמעים"]),
+    ("code", "exp.1", "פתרונות AI ומערכות חכמות בהתאמה אישית",
+     "מערכות מבוססות בינה מלאכותית, אוטומציה חכמה וסוכני AI, משולבים באפליקציות Web ו-SaaS מקצה לקצה, מאפיון ועד הטמעה בשטח.",
+     ["אפליקציות Web ו-React מקצה לקצה עם AI מובנה", "מערכות SaaS מבוססות AI", "אוטומציה חכמה וסוכני AI מוטמעים"]),
+    ("cpu", "exp.5", "הטמעת AI בארגונים",
+     "תוכנית של הכשרה, מיפוי ואוטומציה בשטח למפעלים ולעיריות, עם מהנדס AI שמוצב אצל הלקוח ומוביל את ההטמעה עד לתוצאה מדידה.",
+     ["הכשרה ומיפוי תהליכים", "אוטומציה בשטח למפעלים ועיריות", "מהנדס AI מוצב אצל הלקוח"]),
+    ("compass-tool", "exp.6", "ספרינט אבחון AI",
+     "תהליך ממוקד של ניתוח דרישות ומיפוי תהליכים, שמזהה היכן AI ואוטומציה ייצרו את הערך הגבוה ביותר ומסתיים במפת דרכים ברורה, במספר רמות היקף לפי גודל הפרויקט.",
+     ["ניתוח דרישות ומיפוי תהליכים", "מפת דרכים ל-AI ואוטומציה", "רמות היקף מותאמות לגודל הפרויקט"]),
+    ("buildings", "exp.4", "פתרונות BIM לבנייה ואדריכלות",
+     "השמת מומחי Revit, AutoCAD, Dynamo ו-Grasshopper אצל הלקוח, כולל פיתוח תוספים ואוטומציות מותאמות לתהליכי העבודה.",
+     ["מומחי Revit, AutoCAD, Dynamo ו-Grasshopper", "פיתוח תוספים מותאמים", "אוטומציות ייעודיות לתהליכים"]),
     ("users-three", "exp.2", "צוות פיתוח מנוהל",
-     "שלושה מסלולים גמישים: מתכנת יחיד, מתכנת ועוד ראש צוות, או צוות פיתוח מלא שמנוהל מקצה לקצה כולל DevOps ואבטחת מידע.",
+     "שלושה מסלולים גמישים לפרויקטי AI ומערכות: מתכנת יחיד, מתכנת ועוד ראש צוות, או צוות פיתוח מלא שמנוהל מקצה לקצה כולל DevOps ואבטחת מידע.",
      ["מתכנת יחיד ועד צוות מלא", "ניהול מקצה לקצה", "כולל DevOps ואבטחת מידע"]),
     ("user-plus", "exp.3", "מתכנתים לפי דרישה",
      "השמת מפתחי Web, React, QA ו-DevOps אצלכם או מרחוק, לפי היקף ומסלול העסקה גמיש: שעתי, חלקי או מלא.",
      ["מפתחי Web, React, QA ו-DevOps", "אצלכם או מרחוק", "העסקה גמישה: שעתי, חלקי או מלא"]),
-    ("buildings", "exp.4", "פתרונות BIM לבנייה ואדריכלות",
-     "השמת מומחי Revit, AutoCAD, Dynamo ו-Grasshopper אצל הלקוח, כולל פיתוח תוספים ואוטומציות מותאמות לתהליכי העבודה.",
-     ["מומחי Revit, AutoCAD, Dynamo ו-Grasshopper", "פיתוח תוספים מותאמים", "אוטומציות ייעודיות לתהליכים"]),
-    ("cpu", "exp.5", "הטמעת AI וטכנולוגיה לארגונים",
-     "תוכנית של הכשרה, מיפוי ואוטומציה בשטח למפעלים ולעיריות, עם מהנדס AI שמוצב אצל הלקוח לאורך התהליך.",
-     ["הכשרה ומיפוי תהליכים", "אוטומציה בשטח למפעלים ועיריות", "מהנדס AI מוצב אצל הלקוח"]),
-    ("compass-tool", "exp.6", "ספרינט גילוי ואבחון טכנולוגי",
-     "תהליך ממוקד של ניתוח דרישות, מיפוי תהליכים ובניית מפת דרכים טכנולוגית ברורה לפרויקט, במספר רמות היקף לפי גודל הפרויקט.",
-     ["ניתוח דרישות ומיפוי תהליכים", "מפת דרכים טכנולוגית ברורה", "רמות היקף מותאמות לגודל הפרויקט"]),
 ]
 
 
@@ -1069,8 +1081,8 @@ def build_expertise(d):
           </div>
           <ul>{lis}</ul>
         </article>""")
-    body = page_hero("פתרונות טכנולוגיים <span class=\"thin\">בקנה מידה של ארגון.</span>",
-                     "פיתוח תוכנה, צוותי פיתוח מנוהלים, השמת מתכנתים, פתרונות BIM והטמעת AI, מותאמים לכל עסק וארגון.",
+    body = page_hero("בינה מלאכותית <span class=\"thin\">בקנה מידה של ארגון.</span>",
+                     "פתרונות AI מותאמים, סוכנים חכמים, אוטומציה של תהליכים והטמעת AI בארגון, לצד צוותי הפיתוח ומומחי ה-BIM שהופכים אותם למערכות שעובדות בשטח.",
                      "exp.title", "exp.lead", [("בית", "/", "crumb.home"), ("מומחיות", None, "nav.expertise")])
     body += f"""
     <section class="section section--tight">
@@ -1082,12 +1094,12 @@ def build_expertise(d):
       <div class="wrap">
         <div class="section__head reveal">
           <h2 class="h2" data-i18n="exp.core.t">המומחיות <span class="thin">שלנו.</span></h2>
-          <p data-i18n="exp.core.p">פתרונות טכנולוגיים מקיפים שנועדו להאיץ את הטרנספורמציה הדיגיטלית של הארגון.</p>
+          <p data-i18n="exp.core.p">שלוש יכולות ליבה שעליהן נשען כל פרויקט: המודלים, האלגוריתמים והמערכות שמביאות אותם לייצור.</p>
         </div>
         <div class="trio reveal">
-          <div><h3 data-i18n="exp.c1.t">אפליקציות עסקיות מותאמות</h3><p data-i18n="exp.c1.p">תוכנות ואפליקציות מותאמות לעסקים, שנבנות על ידי מפתחים ישראלים עם קוד איכותי ואספקה מהירה.</p></div>
-          <div><h3 data-i18n="exp.c2.t">בינה מלאכותית ולמידת מכונה</h3><p data-i18n="exp.c2.p">פתרונות בינה מלאכותית מתקדמים ומערכות חכמות, שמפותחים על ידי מומחי AI ישראלים.</p></div>
+          <div><h3 data-i18n="exp.c2.t">בינה מלאכותית ולמידת מכונה</h3><p data-i18n="exp.c2.p">למידת מכונה, רשתות נוירונים, GNN, NLP ו-Generative AI מבוסס מודלי שפה, מהמחקר ועד מודל שרץ בייצור.</p></div>
           <div><h3 data-i18n="exp.c3.t">פיתוח אלגוריתמים</h3><p data-i18n="exp.c3.p">אלגוריתמים מתקדמים שמתוכננים ומותאמים על ידי צוות הפיתוח שלנו ליעילות מקסימלית.</p></div>
+          <div><h3 data-i18n="exp.c1.t">מערכות ואפליקציות מבוססות AI</h3><p data-i18n="exp.c1.p">אפליקציות עסקיות שמביאות את המודלים לעבודה היומיומית, עם קוד איכותי ואספקה מהירה.</p></div>
         </div>
       </div>
     </section>
@@ -1107,9 +1119,9 @@ def build_expertise(d):
     }
     write("Expertise.html", page(
         "/Expertise", nav="/Expertise",
-        title="תחומי מומחיות | פיתוח תוכנה, צוותי פיתוח, BIM והטמעת AI - Pro Algorithm",
-        title_en="Expertise | Pro Algorithm",
-        desc="פיתוח תוכנה ומערכות מותאמות, צוותי פיתוח מנוהלים, השמת מתכנתים, פתרונות BIM לבנייה ואדריכלות, הטמעת AI לארגונים וספרינט אבחון טכנולוגי.",
+        title="פתרונות AI לארגונים | סוכני AI, אוטומציה חכמה והטמעת AI - Pro Algorithm",
+        title_en="AI Solutions | AI agents, intelligent automation and AI implementation | Pro Algorithm",
+        desc="פתרונות AI מותאמים לעסקים, סוכנים חכמים ואוטומציה של תהליכים, הטמעת AI בארגונים עם מהנדס AI אצל הלקוח, ספרינט אבחון AI, פתרונות BIM וצוותי פיתוח מנוהלים.",
         body=body, schemas=[schema, breadcrumb([("בית", "/"), ("מומחיות", "/Expertise")])],
     ))
 
@@ -1122,7 +1134,7 @@ def build_blog(d):
         for k, h, e in filters
     )
     body = page_hero("הבלוג של <span class=\"thin\">Pro Algorithm.</span>",
-                     "תובנות, מדריכים ומנהיגות מחשבתית על אלגוריתמים, בינה מלאכותית, פיתוח מערכות וטכנולוגיה לענף הבנייה.",
+                     "תובנות, מדריכים ומחקר על בינה מלאכותית, אלגוריתמים, פיתוח מערכות וטכנולוגיה לענף הבנייה.",
                      "blog.h1", "blog.h1lead", [("בית", "/", "crumb.home"), ("בלוג", None, "nav.blog")])
     body += f"""
     <section class="section section--tight">
@@ -1139,9 +1151,9 @@ def build_blog(d):
     }
     write("Blog.html", page(
         "/Blog", nav="/Blog",
-        title="בלוג | מאמרים על פיתוח תוכנה, AI ואלגוריתמים - Pro Algorithm",
+        title="בלוג | מאמרים על בינה מלאכותית, אוטומציה ואלגוריתמים - Pro Algorithm",
         title_en="Blog | Pro Algorithm",
-        desc="מאמרים ומדריכים מקצועיים על פיתוח תוכנה ואפליקציות, בינה מלאכותית, אלגוריתמים, SaaS, אבטחת מידע וטכנולוגיה לבנייה ואדריכלות.",
+        desc="מאמרים ומדריכים מקצועיים על בינה מלאכותית ואוטומציה לעסקים, אלגוריתמים, פיתוח מערכות ו-SaaS, אבטחת מידע וטכנולוגיה לבנייה ואדריכלות.",
         body=body, schemas=[schema, breadcrumb([("בית", "/"), ("בלוג", "/Blog")])],
     ))
 
@@ -1240,16 +1252,16 @@ def build_podcast(d):
     </section>"""
     write("Podcast.html", page(
         "/Podcast", nav="/Podcast",
-        title="פודקאסט | שיחות על טכנולוגיה, AI ופיתוח - Pro Algorithm",
+        title="פודקאסט | שיחות על AI, טכנולוגיה ועסקים - Pro Algorithm",
         title_en="Podcast | Pro Algorithm",
-        desc="הפודקאסט של Pro Algorithm: שיחות עומק, סרטונים וטיפים על פיתוח תוכנה, בינה מלאכותית, אדריכלות, נדל\"ן ועסקים.",
+        desc="הפודקאסט של Pro Algorithm: שיחות עומק, סרטונים וטיפים על בינה מלאכותית, טכנולוגיה ופיתוח, אדריכלות, נדל\"ן ועסקים.",
         body=body, schemas=[*(video_schema(p) for p in pods), breadcrumb([("בית", "/"), ("פודקאסט", "/Podcast")])],
     ))
 
 
 def build_contact(d):
-    body = page_hero("בואו נבנה את <span class=\"thin\">הפרויקט הבא שלכם.</span>",
-                     "ספרו לנו על הארגון והאתגר. צוות המומחים שלנו יחזור אליכם תוך יום עסקים אחד.",
+    body = page_hero("בואו נבנה את <span class=\"thin\">יתרון ה-AI שלכם.</span>",
+                     "ספרו לנו על הארגון ועל התהליך שאתם רוצים לשנות. צוות ה-AI שלנו יחזור אליכם תוך יום עסקים אחד.",
                      "contact.h1", "contact.h1lead", [("בית", "/", "crumb.home"), ("צור קשר", None, "nav.contact")])
     body += f"""
     <section class="section section--tight">
@@ -1268,9 +1280,9 @@ def build_contact(d):
               "mainEntity": {"@id": f"{SITE}/#organization"}}
     write("Contact.html", page(
         "/Contact", nav="/Contact",
-        title="צור קשר | קבלו הצעת מחיר לפיתוח תוכנה - Pro Algorithm",
-        title_en="Contact | Pro Algorithm",
-        desc=f"צרו קשר עם Pro Algorithm לקבלת הצעת מחיר לפיתוח תוכנה, אפליקציות, מערכות AI ופתרונות לבנייה ואדריכלות. {ORG['email']} | {ORG['phone']}",
+        title="צור קשר | פגישת אסטרטגיית AI והצעת מחיר - Pro Algorithm",
+        title_en="Contact | Book an AI strategy meeting | Pro Algorithm",
+        desc=f"צרו קשר עם Pro Algorithm לפגישת היכרות והצעת מחיר לפתרונות AI, סוכנים חכמים, אוטומציה של תהליכים ומערכות לבנייה ואדריכלות. {ORG['email']} | {ORG['phone']}",
         body=body, schemas=[schema, breadcrumb([("בית", "/"), ("צור קשר", "/Contact")])],
     ))
 
