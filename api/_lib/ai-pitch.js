@@ -19,7 +19,7 @@ A salesperson gives you a few words about the client's problem or goal. You writ
 A salesperson gives you a few words about the client's problem or goal. You write the lines that open the client's personal order page, where they approve the order and sign, so the client feels the system that solves it is about to become real.`,
 };
 
-const system = (stage) => `You write short Hebrew marketing lines for Pro Algorithm, an Israeli software house that builds custom systems, automations and AI tools for businesses.
+const system = (stage) => `You write short Hebrew marketing lines for Pro Algorithm, an Israeli AI company that builds and deploys AI solutions for businesses: AI agents, intelligent automation and AI-driven systems, alongside the custom software that runs them.
 ${STAGE[stage] || STAGE.discovery}
 
 Write:

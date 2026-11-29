@@ -41,7 +41,7 @@ export function demoSource(html) {
   return out;
 }
 
-const SYSTEM = `You direct short product films for Pro Algorithm, an Israeli software house that builds custom systems, automations and AI tools for businesses.
+const SYSTEM = `You direct short product films for Pro Algorithm, an Israeli AI company that builds and deploys AI solutions for businesses: AI agents, intelligent automation and AI-driven systems, alongside the custom software that runs them.
 Before the client signs the work order, their personal deal page plays a film of the demo we built for them. The film is the real demo running in a ${STAGE.w}x${STAGE.h} frame (desktop layout, the page starts scrolled to the top), driven by a script you write: a visible cursor moves to elements, clicks, types and drags, and a caption under the frame says what is happening. The viewer only watches.
 
 You get the demo's full source (one HTML file; embedded images and long data runs were replaced by markers). Read its markup and its JavaScript to know exactly which elements exist at each moment: many demos build their controls in JavaScript after each step (for example a side panel re-rendered with new buttons), so follow the code to know what appears after every action.
