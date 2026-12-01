@@ -171,7 +171,7 @@ const cleanList = (v) => [...new Set([].concat(v || []).map((s) => String(s || "
 // the copies sales adds to an invite (more addresses, the sender), from the request body
 export const ccOf = (b) => cleanList(b.cc).slice(0, 10);
 // more of the client's addresses the invite goes to, next to the main one
-export const toOf = (b) => cleanList(b.to).slice(0, 10);
+export const toOf = (b) => cleanList(b.to).slice(0, 50);
 
 // mail: { entity, entityId, kind, to, cc, replyTo, subject, html, attachments: [{ filename, fileId }] }
 // -> { id, sent, error }

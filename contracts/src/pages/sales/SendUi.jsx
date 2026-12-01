@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { api, errorText, isEmail, mobileIL } from "@/sales/lib";
+import { api, cleanText, errorText, isEmail, mobileIL } from "@/sales/lib";
 import { crmPrefill, crmTicket } from "@/sales/embed";
 import { t } from "@/i18n";
 
@@ -30,6 +30,8 @@ const ME_KEY = "sales.myEmail";
 const storedMe = () => { try { return localStorage.getItem(ME_KEY) || ""; } catch { return ""; } };
 const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 
+const splitEmails = (v) => cleanText(v).split(/[\s,;]+/).filter(Boolean);
+
 /** known: what the CRM knows about the client ({ emails, phones }), next to the main ones in the form */
 export function blankSend(known = crmPrefill()) {
   return {
@@ -49,6 +51,11 @@ export function sendBody(s, { email, phone, mail = true, smsReady = true, myEmai
   const out = { to: [], cc: [], sms: [], skipMain: false };
   if (mail) {
     out.to = s.more.filter((x) => x.on && !same(x.v, email)).map((x) => x.v);
+    // typed and not added with the button: it counts too, it must not get lost quietly
+    const typed = splitEmails(s.addEmail);
+    const bad = typed.find((v) => !isEmail(v));
+    if (bad) return { error: t("כתובת אימייל לא תקינה: {email}", { email: bad }) };
+    for (const v of typed) if (!same(v, email) && !out.to.some((x) => same(x, v))) out.to.push(v);
     out.skipMain = !s.main;
     if (!(s.main && isEmail(email)) && !out.to.length) return { error: t("בחרו לפחות כתובת מייל אחת של הלקוח") };
     if (s.self) {
@@ -75,41 +82,46 @@ const Tick = ({ checked, onChange, children, onRemove, removeLabel }) => (
   </span>
 );
 
-/** The checkboxes. mail: show the email part; email, phone: the main ones; smsReady: can text messages go out */
-export function SendFields({ s, onChange, email, phone, mail = true, smsReady, me }) {
+const onEnter = (fn) => (e) => { if (e.key === "Enter") { e.preventDefault(); fn(); } };
+
+/** The client's addresses and the copy to the sender. input: the form's own main email field; then it stands
+ *  here in place of the main address, with its tick next to it. mail: is an email going out at all */
+export function SendEmails({ s, onChange, email, mail = true, me, input }) {
   const set = (patch) => onChange({ ...s, ...patch });
   const more = s.more.filter((x) => !same(x.v, email));
-  const mainPhone = mobileIL(phone);
-  const phones = s.phones.filter((x) => x.v !== mainPhone);
   const myEmail = me?.crm ? me.email : "";
+  const typed = splitEmails(s.addEmail);
+  const ready = typed.length > 0 && typed.every(isEmail);
   const addEmail = () => {
-    const v = s.addEmail.trim();
-    if (!isEmail(v)) return;
-    set({ addEmail: "", more: s.more.some((x) => same(x.v, v)) ? s.more.map((x) => (same(x.v, v) ? { ...x, on: true } : x)) : [...s.more, { v, on: true, added: true }] });
+    if (!ready) return;
+    const list = typed.filter((v) => !same(v, email)).reduce((l, v) => (l.some((x) => same(x.v, v)) ? l.map((x) => (same(x.v, v) ? { ...x, on: true } : x)) : [...l, { v, on: true, added: true }]), s.more);
+    // the main address typed again is ticked, not listed twice
+    set({ addEmail: "", more: list, main: s.main || typed.some((v) => same(v, email)) });
   };
-  const addPhone = () => {
-    const v = mobileIL(s.addPhone);
-    if (!v) return;
-    set({ addPhone: "", phones: s.phones.some((x) => x.v === v) ? s.phones.map((x) => (x.v === v ? { ...x, on: true } : x)) : [...s.phones, { v, on: true, added: true }] });
-  };
-  const onEnter = (fn) => (e) => { if (e.key === "Enter") { e.preventDefault(); fn(); } };
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
+      {input ? (
+        <div className="flex items-center gap-2">
+          {mail && <Checkbox checked={s.main} onCheckedChange={(v) => set({ main: v === true })} aria-label={t("לשלוח לכתובת הראשית")} />}
+          {input}
+        </div>
+      ) : <p className="text-sm font-medium">{t("לאילו כתובות לשלוח")}</p>}
       {mail && (
-        <div className="space-y-2">
-          <p className="text-sm font-medium">{t("לאילו כתובות לשלוח")}</p>
-          <div className="flex flex-wrap gap-2">
-            {isEmail(email)
-              ? <Tick checked={s.main} onChange={(v) => set({ main: v })}>{email}</Tick>
-              : <span className="text-sm text-muted-foreground">{t("אין עדיין אימייל ראשי ללקוח")}</span>}
-            {more.map((x) => (
-              <Tick key={x.v} checked={x.on} onChange={(v) => set({ more: s.more.map((y) => (y.v === x.v ? { ...y, on: v } : y)) })}
-                onRemove={x.added ? () => set({ more: s.more.filter((y) => y.v !== x.v) }) : undefined} removeLabel={t("הסרת {v}", { v: x.v })}>{x.v}</Tick>
-            ))}
-          </div>
+        <>
+          {(!input || more.length > 0) && (
+            <div className="flex flex-wrap gap-2">
+              {!input && (isEmail(email)
+                ? <Tick checked={s.main} onChange={(v) => set({ main: v })}>{email}</Tick>
+                : <span className="text-sm text-muted-foreground">{t("אין עדיין אימייל ראשי ללקוח")}</span>)}
+              {more.map((x) => (
+                <Tick key={x.v} checked={x.on} onChange={(v) => set({ more: s.more.map((y) => (y.v === x.v ? { ...y, on: v } : y)) })}
+                  onRemove={x.added ? () => set({ more: s.more.filter((y) => y.v !== x.v) }) : undefined} removeLabel={t("הסרת {v}", { v: x.v })}>{x.v}</Tick>
+              ))}
+            </div>
+          )}
           <div className="flex max-w-md gap-2">
-            <Input value={s.addEmail} onChange={(e) => set({ addEmail: e.target.value })} onKeyDown={onEnter(addEmail)} type="email" dir="ltr" placeholder="name@company.com" aria-label={t("כתובת מייל נוספת")} />
-            <Button type="button" variant="outline" onClick={addEmail} disabled={!isEmail(s.addEmail.trim())} className="shrink-0"><Plus className="ms-1 h-4 w-4" />{t("הוספת כתובת")}</Button>
+            <Input value={s.addEmail} onChange={(e) => set({ addEmail: e.target.value })} onKeyDown={onEnter(addEmail)} inputMode="email" dir="ltr" placeholder="name@company.com" aria-label={t("כתובת מייל נוספת")} />
+            <Button type="button" variant="outline" onClick={addEmail} disabled={!ready} className="shrink-0"><Plus className="ms-1 h-4 w-4" />{t("הוספת כתובת")}</Button>
           </div>
           <label className="flex items-center gap-3 pt-1 text-sm">
             <Switch checked={s.self} onCheckedChange={(v) => set({ self: v })} />{t("שלח לעצמי")}
@@ -120,28 +132,52 @@ export function SendFields({ s, onChange, email, phone, mail = true, smsReady, m
               placeholder={t("האימייל שלך, למשל sharon@pro-algo.com")} aria-label={t("האימייל שלך")} />
           )}
           {s.self && me?.crm && !myEmail && <p className="text-xs text-muted-foreground">{t("ב-CRM לא שמור לך אימייל. הזינו אותו כאן, או בקשו להוסיף אותו בניהול הצוות.")}</p>}
-        </div>
+        </>
       )}
-      <div className="space-y-2">
-        <p className="text-sm font-medium">{t("לאילו מספרים לשלוח SMS עם הקישור")}</p>
-        {!smsReady ? <p className="text-sm text-muted-foreground">{t("שליחת SMS עוד לא הוגדרה בשרת.")}</p> : (
-          <>
-            <div className="flex flex-wrap gap-2">
-              {mainPhone
-                ? <Tick checked={s.smsMain} onChange={(v) => set({ smsMain: v })}>{mainPhone}</Tick>
-                : <span className="text-sm text-muted-foreground">{t("אין עדיין טלפון נייד ללקוח")}</span>}
-              {phones.map((x) => (
-                <Tick key={x.v} checked={x.on} onChange={(v) => set({ phones: s.phones.map((y) => (y.v === x.v ? { ...y, on: v } : y)) })}
-                  onRemove={x.added ? () => set({ phones: s.phones.filter((y) => y.v !== x.v) }) : undefined} removeLabel={t("הסרת {v}", { v: x.v })}>{x.v}</Tick>
-              ))}
-            </div>
-            <div className="flex max-w-md gap-2">
-              <Input value={s.addPhone} onChange={(e) => set({ addPhone: e.target.value })} onKeyDown={onEnter(addPhone)} type="tel" dir="ltr" placeholder="05X-XXXXXXX" aria-label={t("מספר נייד נוסף")} />
-              <Button type="button" variant="outline" onClick={addPhone} disabled={!mobileIL(s.addPhone)} className="shrink-0"><Plus className="ms-1 h-4 w-4" />{t("הוספת מספר")}</Button>
-            </div>
-          </>
-        )}
-      </div>
+    </div>
+  );
+}
+
+/** The client's mobiles that get a text message. smsReady: can text messages go out */
+export function SendPhones({ s, onChange, phone, smsReady }) {
+  const set = (patch) => onChange({ ...s, ...patch });
+  const mainPhone = mobileIL(phone);
+  const phones = s.phones.filter((x) => x.v !== mainPhone);
+  const addPhone = () => {
+    const v = mobileIL(s.addPhone);
+    if (!v) return;
+    set({ addPhone: "", phones: s.phones.some((x) => x.v === v) ? s.phones.map((x) => (x.v === v ? { ...x, on: true } : x)) : [...s.phones, { v, on: true, added: true }] });
+  };
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-medium">{t("לאילו מספרים לשלוח SMS עם הקישור")}</p>
+      {!smsReady ? <p className="text-sm text-muted-foreground">{t("שליחת SMS עוד לא הוגדרה בשרת.")}</p> : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {mainPhone
+              ? <Tick checked={s.smsMain} onChange={(v) => set({ smsMain: v })}>{mainPhone}</Tick>
+              : <span className="text-sm text-muted-foreground">{t("אין עדיין טלפון נייד ללקוח")}</span>}
+            {phones.map((x) => (
+              <Tick key={x.v} checked={x.on} onChange={(v) => set({ phones: s.phones.map((y) => (y.v === x.v ? { ...y, on: v } : y)) })}
+                onRemove={x.added ? () => set({ phones: s.phones.filter((y) => y.v !== x.v) }) : undefined} removeLabel={t("הסרת {v}", { v: x.v })}>{x.v}</Tick>
+            ))}
+          </div>
+          <div className="flex max-w-md gap-2">
+            <Input value={s.addPhone} onChange={(e) => set({ addPhone: e.target.value })} onKeyDown={onEnter(addPhone)} type="tel" dir="ltr" placeholder="05X-XXXXXXX" aria-label={t("מספר נייד נוסף")} />
+            <Button type="button" variant="outline" onClick={addPhone} disabled={!mobileIL(s.addPhone)} className="shrink-0"><Plus className="ms-1 h-4 w-4" />{t("הוספת מספר")}</Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Both, for a form that has the main email and phone elsewhere */
+export function SendFields({ s, onChange, email, phone, mail = true, smsReady, me }) {
+  return (
+    <div className="space-y-4">
+      {mail && <SendEmails s={s} onChange={onChange} email={email} me={me} />}
+      <SendPhones s={s} onChange={onChange} phone={phone} smsReady={smsReady} />
     </div>
   );
 }
