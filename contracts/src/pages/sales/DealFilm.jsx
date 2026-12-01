@@ -115,7 +115,7 @@ function Usage({ rows }) {
 
 // id: a saved deal. Without it (the new-deal form) the film is a draft: the first upload creates it, onDraft
 // gets its id, and creating the deal moves it into the deal (deals.js filmDraft). project/summary: the form's.
-export default function DealFilm({ id, draft, onDraft, project, summary }) {
+export default function DealFilm({ id, draft, onDraft, project, summary, onFilm }) {
   // the draft id arrives with the first answer; a video upload already under way goes on with it
   const draftRef = useRef(draft || null);
   useEffect(() => { draftRef.current = draft || draftRef.current; }, [draft]);
@@ -133,6 +133,7 @@ export default function DealFilm({ id, draft, onDraft, project, summary }) {
   const [watch, setWatch] = useState(0);           // remounts the preview
   const [sent, setSent] = useState(null);          // the video upload: parts sent of total
   const film = data?.film;
+  useEffect(() => { if (data) onFilm?.(data.film || null); }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setCaptions(null); setJson(null); setFailures(null); }, [film?.scriptAt, film?.demoV]);
 
   const post = async (body, ok, kind) => {
