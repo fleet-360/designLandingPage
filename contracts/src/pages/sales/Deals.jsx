@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowRight, Plus, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,12 +12,12 @@ import { Confirm, EmailOffNote, PitchFields, pitchBody, pitchFrom, sentText, sen
 import { PreviewButton, PreviewDialog, SendDialog, SendFields, blankSend, sendBody, useMe } from "./SendUi.jsx";
 import { DealAgreementEdits } from "./AgreementText.jsx";
 import { crmPrefill, inCrm, tellCrm, withTicket } from "@/sales/embed";
+import { agorot, isoAddMonths, paymentsReady, paymentsSig, soonWorkday, splitDeposit, splitFrom, splitPayments, splitReady, todayIL } from "@/sales/split";
 import { accountingContact, fillEmpty, knownClient } from "@/sales/known";
 import { t } from "@/i18n";
 import SpecPagePicker from "./SpecPagePicker.jsx";
 import DealFilm from "./DealFilm.jsx";
 
-const todayIL = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jerusalem" });
 const MAX_UPLOAD = 3 * 1024 * 1024;
 
 // the signed contract (PDF or a photo) -> { fileId, name }, or null when it was not uploaded
@@ -66,16 +66,6 @@ function OrderMailOptions({ m, setM, hasFile }) {
 // ---- the payment schedule: every payment with its date, amount (before VAT) and method ----
 const METHODS = [["transfer", t("העברה בנקאית")], ["check", t("שיק")], ["card", t("כרטיס אשראי")]];
 const methodName = (m) => METHODS.find(([k]) => k === m)?.[1] || "";
-const agorot = (v) => Math.round(Number(v || 0) * 100);
-const isoAddDays = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const isoAddMonths = (iso, k) => {
-  const [y, m, day] = iso.split("-").map(Number);
-  const last = new Date(Date.UTC(y, m - 1 + k + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(y, m - 1 + k, Math.min(day, last), 12)).toISOString().slice(0, 10);
-};
-// three working days from today, skipping Friday and Saturday (holidays are the salesperson's call)
-const soonWorkday = () => { let d = todayIL(); let n = 3; while (n > 0) { d = isoAddDays(d, 1); const w = new Date(`${d}T12:00:00Z`).getUTCDay(); if (w !== 5 && w !== 6) n--; } return d; };
-const firstOfNextMonth = () => { const t = todayIL(); return isoAddMonths(`${t.slice(0, 8)}01`, 1); };
 // the same split of VAT as the server (api/_lib/sales-calc.js): proportional, remainder on the last
 function withVatRows(amounts, price, vatRate) {
   const before = amounts.map(agorot);
@@ -85,29 +75,25 @@ function withVatRows(amounts, price, vatRate) {
   if (vats.length) vats[vats.length - 1] += vatA - vats.reduce((a, b) => a + b, 0);
   return before.map((b, i) => (b + vats[i]) / 100);
 }
-const blankSplit = (price = {}) => ({
-  depositUnit: "percent", depositPercent: price.depositPercent ?? 30, depositAmount: "", depositDate: soonWorkday(), depositMethod: "transfer",
-  count: price.installments ?? 3, firstDate: firstOfNextMonth(), method: price.balanceMethod === "checks" ? "check" : "transfer",
-});
-// the deposit in agorot: a share of the price (whole shekels) or the amount sales typed, never above the price
-const splitDeposit = (total, s) => Math.min(total, s.depositUnit === "amount"
-  ? Math.max(0, agorot(s.depositAmount))
-  : Math.round((total * Number(s.depositPercent || 0)) / 10000) * 100);
-// deposit + equal monthly payments in whole shekels, the remainder on the last one
-function splitPayments(amount, s) {
-  const total = agorot(amount);
-  const deposit = splitDeposit(total, s);
-  const n = Math.max(0, Math.min(35, Math.trunc(Number(s.count) || 0)));
-  const rest = total - deposit;
-  const each = n ? Math.floor(rest / n / 100) * 100 : 0;
-  const rows = [{ date: s.depositDate, amount: (n ? deposit : total) / 100, method: s.depositMethod }];
-  for (let i = 0; i < n; i++) rows.push({ date: isoAddMonths(s.firstDate, i), amount: (i === n - 1 ? rest - each * (n - 1) : each) / 100, method: s.method });
-  return rows;
-}
-
-function PaymentsEditor({ price, vatRate, payments, setPayments, pickupDate, setPickupDate, legacy }) {
-  const [split, setSplit] = useState(() => blankSplit(legacy));
+function PaymentsEditor({ price, vatRate, payments, setPayments, pickupDate, setPickupDate, legacy, saved }) {
   const rows = payments || [];
+  const [split, setSplitOnly] = useState(() => splitFrom(rows, price, legacy));
+  // what the quick split last put in the table: while nobody edited it by hand, a new price splits it again
+  const applied = useRef(rows.length && splitReady(price, split) && paymentsSig(splitPayments(price, split)) === paymentsSig(rows) ? paymentsSig(rows) : null);
+  const apply = (next) => {
+    if (!splitReady(price, next)) return;
+    const made = splitPayments(price, next);
+    applied.current = paymentsSig(made);
+    setPayments(made);
+  };
+  // every change in the quick split goes straight into the table (and from it to the summary at the side)
+  const setSplit = (next) => { setSplitOnly(next); apply(next); };
+  const firstPrice = useRef(price);
+  useEffect(() => {
+    if (price === firstPrice.current) return;
+    firstPrice.current = null;
+    if (rows.length && paymentsSig(rows) === applied.current) apply(split);
+  }, [price]); // eslint-disable-line react-hooks/exhaustive-deps
   const totals = withVatRows(rows.map((p) => p.amount), price, vatRate);
   const target = agorot(price);
   const sum = rows.reduce((a, p) => a + agorot(p.amount), 0);
@@ -145,11 +131,11 @@ function PaymentsEditor({ price, vatRate, payments, setPayments, pickupDate, set
           <select value={split.method} onChange={(e) => setSplit({ ...split, method: e.target.value })} className="h-8 rounded-md border border-input bg-transparent px-2" aria-label={t("אמצעי תשלום היתרה")}>
             {METHODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
-          <Button type="button" size="sm" variant="outline" disabled={!(target > 0) || !split.depositDate || (Number(split.count) > 0 && !split.firstDate) || (split.depositUnit === "amount" && !(Number(split.depositAmount) > 0))}
-            onClick={() => setPayments(splitPayments(price, split))}>{rows.length ? t("חלוקה מחדש") : t("מילוי הטבלה")}</Button>
+          <Button type="button" size="sm" variant="outline" disabled={!splitReady(price, split)} onClick={() => apply(split)}>{rows.length ? t("חלוקה מחדש") : t("מילוי הטבלה")}</Button>
         </div>
         <p className="mt-1.5 text-xs text-muted-foreground">
-          {t("ממלא את הטבלה למטה. אחר כך אפשר לשנות כל תשלום בנפרד.")}
+          {t("כל שינוי כאן מעדכן מיד את הטבלה. אחר כך אפשר לשנות כל תשלום בנפרד.")}
+          {saved && <span role="status" className="ms-1 text-emerald-700">✓ {t("נשמר אוטומטית")}</span>}
           {split.depositUnit === "amount" && agorot(split.depositAmount) > target && target > 0 && <span className="text-amber-700">{t(" המקדמה גבוהה מהמחיר, ותוגבל למחיר.")}</span>}
         </p>
       </div>
@@ -285,6 +271,49 @@ function PriceFields({ price, setPrice }) {
 const blankManual = () => ({ on: false, signedOn: todayIL(), file: null, sendOrderMail: true, attachContract: true });
 const manualPayload = (m) => ({ signedOn: m.signedOn, fileId: m.file?.fileId || undefined, sendOrderMail: m.sendOrderMail, attachContract: Boolean(m.file) && m.attachContract });
 
+// what a client expects to see with an agreement and is not there yet. film: undefined while it loads
+const dealMissing = (specFileId, film) => [
+  !specFileId && { id: "deal-spec", text: t("אין קובץ אפיון") },
+  film !== undefined && !film?.hasDemo && { id: "deal-film", text: t("אין דמו") },
+  film !== undefined && !film?.script && !film?.hasVideo && { id: "deal-film", text: t("אין סרטון AI") },
+  (film?.script || film?.hasVideo) && !film.published && { id: "deal-film", text: t("הסרטון מוסתר מהלקוח") },
+].filter(Boolean);
+const missingConfirm = (missing, onConfirm) => ({
+  title: t("לשלוח בלי זה?"),
+  description: `${missing.map((m) => `• ${m.text}`).join("\n")}\n\n${t("אפשר לחזור ולהשלים, או לשלוח כך.")}`,
+  onConfirm,
+});
+function MissingNote({ missing, onFix }) {
+  if (!missing.length) return null;
+  return (
+    <div role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+      <p className="font-medium">{t("חסר בהסכם:")}</p>
+      <ul className="mt-1 space-y-0.5">
+        {missing.map((m) => (
+          <li key={m.text}>⚠ {m.text}{" · "}<button type="button" className="underline" onClick={() => onFix(m.id)}>{t("השלמה")}</button></li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+const scrollToId = (id) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
+
+// A new deal's price and payments, kept in this browser per client of the CRM until the deal is created, so
+// closing the window does not lose them. Dropped when the price on the client's card changes.
+const draftKey = (pre) => `sales.dealPrice.${pre.crmClientId}`;
+const readDraft = (pre) => {
+  if (!pre.crmClientId) return null;
+  try { const d = JSON.parse(localStorage.getItem(draftKey(pre)) || "null"); return d?.price?.payments?.length && d.from === (pre.price || null) ? d.price : null; } catch { return null; }
+};
+const writeDraft = (pre, price) => {
+  if (!pre.crmClientId) return false;
+  try {
+    if (!price) { localStorage.removeItem(draftKey(pre)); return false; }
+    localStorage.setItem(draftKey(pre), JSON.stringify({ from: pre.price || null, price }));
+    return true;
+  } catch { return false; }
+};
+
 export function dealStatus(x) {
   if (x.status.canceled) return ["gray", t("בוטלה")];
   if (x.status.project === "delivered") return ["green", t("נמסר")];
@@ -391,6 +420,9 @@ export function DealForm() {
   const [error, setError] = useState("");
   const [specFile, setSpecFile] = useState(null); // a spec PDF waiting for its pages to be picked
   const [confirm, setConfirm] = useState(null);
+  const [film, setFilm] = useState(id ? undefined : null); // for the warning on what is missing
+  const [contactOpen, setContactOpen] = useState(false);
+  const [saved, setSaved] = useState(false);               // price and payments kept as a draft
   const [filmDraft, setFilmDraft] = useState(null); // the demo film made in this form, before the deal exists
   const [pitch, setPitch] = useState(() => pitchFrom(null));   // a new deal's key lines (an existing deal edits them on its page)
 
@@ -415,8 +447,58 @@ export function DealForm() {
         },
       });
     }
-    else if (!id && settings.data) setF(blankDeal(settings.data.settings, pre));
+    else if (!id && settings.data) {
+      const b = blankDeal(settings.data.settings, pre);
+      const kept = readDraft(pre);
+      setF(kept ? { ...b, data: { ...b.data, price: { ...b.data.price, ...kept } } } : b);
+    }
   }, [id, existing.data, settings.data, f]);
+
+  const price = f?.data.price;
+  useEffect(() => {
+    if (!id && price?.payments.length) setSaved(writeDraft(pre, price));
+  }, [id, pre, price]);
+
+  // An existing deal: the price and payments are saved as they change, once they add up. Only they are: the rest
+  // of the form waits for the save button. An approved order loses its approval by that, so it is asked once.
+  const serverPrice = useRef(null);   // as last saved
+  const saving = useRef(Promise.resolve());
+  const leaving = useRef(false);      // the save button was pressed: it saves everything
+  const keepApproval = useRef(false);
+  useEffect(() => {
+    if (!id || !price || !existing.data) return;
+    const sig = JSON.stringify(price);
+    if (serverPrice.current === null) serverPrice.current = sig;
+    if (sig === serverPrice.current) return;
+    setSaved(false);
+    const { client, data, approvedAt, signedAt, status } = existing.data.item;
+    if (signedAt || status.canceled || !paymentsReady(price)) return;
+    const write = (reopen) => {
+      saving.current = saving.current.then(async () => {
+        if (leaving.current) return;
+        try {
+          await api(`sales/deals?id=${id}`, { method: "PATCH", body: { action: "update", client, data: { ...data, price }, ...(reopen && { reopen: true }) } });
+          serverPrice.current = sig;
+          setSaved(true);
+          tellCrm("updated", "deal", id);
+        } catch (e) { setError(errorText(e)); }
+        await existing.reload();
+      });
+      return saving.current;
+    };
+    const timer = setTimeout(() => {
+      if (leaving.current) return;
+      if (!approvedAt) { write(); return; }
+      if (keepApproval.current) return;
+      keepApproval.current = true;
+      setConfirm({
+        title: t("הלקוח כבר אישר את ההזמנה"),
+        description: t("שמירת השינויים מחזירה את ההזמנה לאישור: הלקוח יראה את ההזמנה המעודכנת ויצטרך לאשר אותה שוב לפני החתימה. כדאי לעדכן אותו."),
+        onConfirm: () => { keepApproval.current = false; return write(true); },
+      });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [id, price]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a new deal: the client's details from their earlier spec request or deal fill what the card did not
   const [known, setKnown] = useState(null);
@@ -441,9 +523,12 @@ export function DealForm() {
   // live preview of the schedule
   const key = useMemo(() => (f ? JSON.stringify(f) : ""), [f]);
   useEffect(() => {
-    if (!f || !(Number(f.data.price.amount) > 0) || !f.data.project.name) { setPreview(null); return; }
+    if (!f || !(Number(f.data.price.amount) > 0)) { setPreview(null); return; }
+    // the payments show from the first change: what is still missing elsewhere in the form does not hold them back
+    const { project, service, standingOrder } = f.data;
+    const body = { ...f, data: { ...f.data, project: { ...project, name: project.name || "-" }, service: { ...service, enabled: service.enabled && Boolean(standingOrder.startDate) } } };
     const t = setTimeout(() => {
-      api("sales/deals?preview=1", { method: "POST", body: f }).then((r) => setPreview(r.order)).catch((e) => setPreview({ error: errorText(e) }));
+      api("sales/deals?preview=1", { method: "POST", body }).then((r) => setPreview(r.order)).catch((e) => setPreview({ error: errorText(e) }));
     }, 400);
     return () => clearTimeout(t);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -476,7 +561,10 @@ export function DealForm() {
     setLooking(false);
   };
 
-  const save = async (reopen) => {
+  const missing = manual.on || existing.data?.item.signedAt ? [] : dealMissing(sp.specFileId, film);
+  const fix = (target) => { setMore(true); scrollToId(target); };
+
+  const save = async ({ reopen, incomplete } = {}) => {
     setError("");
     if (!f.data.project.name.trim()) return setError(t("יש להזין שם לפרויקט"));
     if (!(Number(f.data.price.amount) > 0)) return setError(t("יש להזין מחיר"));
@@ -485,8 +573,15 @@ export function DealForm() {
     if ((!manual.on || manual.sendOrderMail || f.client.email.trim()) && !isEmail(f.client.email)) return setError(t("יש להזין אימייל תקין של הלקוח"));
     // the client can still correct them on the page, but Grow (invoices, card) refuses invalid ones
     if (f.client.phone.trim() && !mobileIL(f.client.phone)) return setError(t("טלפון הלקוח: {e}", { e: FIELD_ERRORS.phone }));
-    if (f.client.taxId.trim() && !taxIdIL(f.client.taxId)) { setMore(true); return setError(t("ח.פ הלקוח: {e}", { e: FIELD_ERRORS.taxId })); }
-    if (f.client.authorizedContact?.email && !isEmail(f.client.authorizedContact.email)) { setMore(true); return setError(t("איש הקשר המוסמך: {e}", { e: FIELD_ERRORS.email })); }
+    // the form asks for these two only when the client will not fill them on their page; a bad one the card
+    // came with is dropped and left to the client
+    const client = manual.on ? f.client : {
+      ...f.client,
+      taxId: taxIdIL(f.client.taxId || "") ? f.client.taxId : "",
+      accountingEmail: isEmail(f.client.accountingEmail || "") ? f.client.accountingEmail : "",
+    };
+    if (client.taxId.trim() && !taxIdIL(client.taxId)) { return setError(t("ח.פ הלקוח: {e}", { e: FIELD_ERRORS.taxId })); }
+    if (f.client.authorizedContact?.email && !isEmail(f.client.authorizedContact.email)) { setMore(true); setContactOpen(true); return setError(t("איש הקשר המוסמך: {e}", { e: FIELD_ERRORS.email })); }
     const pays = f.data.price.payments;
     if (!pays.length) return setError(t("יש להזין את לוח התשלומים (אפשר בחלוקה המהירה)"));
     if (pays.some((p) => !p.date)) return setError(t("יש להזין תאריך לכל תשלום"));
@@ -498,26 +593,31 @@ export function DealForm() {
     const to = !id && !manual.on ? sendBody(send, { email: f.client.email, phone: f.client.phone, mail: sendEmail, smsReady, myEmail: me?.crm ? me.email : "" }) : {};
     if (to.error) return setError(to.error);
     // the client already approved this order: saving takes the approval back, so ask first
-    if (approved && reopen !== true) {
+    if (approved && !reopen) {
       return setConfirm({
         title: t("הלקוח כבר אישר את ההזמנה"),
         description: t("שמירת השינויים מחזירה את ההזמנה לאישור: הלקוח יראה את ההזמנה המעודכנת ויצטרך לאשר אותה שוב לפני החתימה. כדאי לעדכן אותו."),
-        onConfirm: () => save(true),
+        onConfirm: () => save({ reopen: true }),
       });
     }
+    // it goes out to the client now: say what is not in it
+    if (!id && missing.length && !incomplete) return setConfirm(missingConfirm(missing, () => save({ incomplete: true })));
     setBusy(true);
+    leaving.current = true;
+    await saving.current;
     try {
       if (id) {
-        await api(`sales/deals?id=${id}`, { method: "PATCH", body: { action: "update", ...f, ...(approved && { reopen: true }) } });
+        await api(`sales/deals?id=${id}`, { method: "PATCH", body: { action: "update", ...f, client, ...(approved && { reopen: true }) } });
         tellCrm("updated", "deal", id);
         navigate(`/sales/deals/${id}`);
       } else {
-        const r = await api("sales/deals", { method: "POST", body: { ...f, sendEmail, ...to, crmClientId: pre.crmClientId || undefined, paymentNote, pitch: pitchBody(pitch), ...(filmDraft && { filmDraft }), ...(manual.on && { signMode: "manual", ...manualPayload(manual) }) } });
+        const r = await api("sales/deals", { method: "POST", body: { ...f, client, sendEmail, ...to, crmClientId: pre.crmClientId || undefined, paymentNote, pitch: pitchBody(pitch), ...(filmDraft && { filmDraft }), ...(manual.on && { signMode: "manual", ...manualPayload(manual) }) } });
+        writeDraft(pre, null);
         if (!manual.on) sentToast(r);
         tellCrm("created", "deal", r.item.id);
         navigate(`/sales/deals/${r.item.id}`);
       }
-    } catch (e) { setBusy(false); setError(errorText(e)); }
+    } catch (e) { leaving.current = false; setBusy(false); setError(errorText(e)); }
   };
 
   const list = (path, item) => ({
@@ -559,21 +659,21 @@ export function DealForm() {
               <FieldRow label={t("אימייל (לשם יישלח הקישור) *")}><Input {...bind("client.email")} type="email" dir="ltr" /></FieldRow>
               <FieldRow label={t("טלפון נייד")} hint={t("אפשר להשאיר ריק. הלקוח ימלא באישור")}><Input {...bind("client.phone")} dir="ltr" /></FieldRow>
               {more && <FieldRow label={t("תפקיד החותם")}><Input {...bind("client.signerRole")} /></FieldRow>}
-              {more && <FieldRow label={t("ח.פ / ע.מ")} hint={t("אפשר להשאיר ריק. הלקוח ימלא באישור")}><Input {...bind("client.taxId")} dir="ltr" /></FieldRow>}
-              {more && <FieldRow label={t("אימייל הנהלת חשבונות")} hint={t("אפשר להשאיר ריק. הלקוח ימלא באישור")}><Input {...bind("client.accountingEmail")} type="email" dir="ltr" /></FieldRow>}
+              {manual.on && <FieldRow label={t("ח.פ / ע.מ")}><Input {...bind("client.taxId")} dir="ltr" /></FieldRow>}
+              {manual.on && <FieldRow label={t("אימייל הנהלת חשבונות")}><Input {...bind("client.accountingEmail")} type="email" dir="ltr" /></FieldRow>}
             </div>
             {known?.from && <p className="mt-3 text-xs text-muted-foreground">{known.from.deal ? t("שדות שהיו ריקים מולאו מהזמנה מס' {n} של הלקוח. אפשר לשנות.", { n: known.from.deal }) : t("שדות שהיו ריקים מולאו מבקשת האיפיון של הלקוח. אפשר לשנות.")}</p>}
-            {!more && <p className="mt-3 text-xs text-muted-foreground">{t("ח.פ, כתובת, הנהלת חשבונות ואיש קשר מוסמך: הלקוח משלים אותם בעמוד שלו לפני האישור.")}</p>}
-            <div className={more ? "mt-4 border-t border-border pt-4" : "hidden"}>
-              <p className="text-sm font-medium">{t("איש קשר מוסמך לשינויים ולבקשות פיתוח")}</p>
-              <p className="mb-2 text-xs text-muted-foreground">{t("מי שמעביר אלינו שינויים ובקשות פיתוח ומאשר אותם בשם הלקוח. אפשר להשאיר ריק, הלקוח ימלא באישור.")}</p>
+            {!manual.on && <p className="mt-3 text-xs text-muted-foreground">{t("ח.פ, כתובת, הנהלת חשבונות ואיש קשר מוסמך: הלקוח משלים אותם בעמוד שלו לפני האישור.")}</p>}
+            <details className={more ? "mt-4 border-t border-border pt-4" : "hidden"} open={contactOpen} onToggle={(e) => setContactOpen(e.currentTarget.open)}>
+              <summary className="cursor-pointer text-sm font-medium">{t("איש קשר מוסמך לשינויים ולבקשות פיתוח")}</summary>
+              <p className="mb-2 mt-2 text-xs text-muted-foreground">{t("מי שמעביר אלינו שינויים ובקשות פיתוח ומאשר אותם בשם הלקוח. אפשר להשאיר ריק, הלקוח ימלא באישור.")}</p>
               <div className="grid gap-3 sm:grid-cols-4">
                 <Input {...bind("client.authorizedContact.name")} placeholder={t("שם")} />
                 <Input {...bind("client.authorizedContact.role")} placeholder={t("תפקיד")} />
                 <Input {...bind("client.authorizedContact.phone")} placeholder={t("טלפון")} dir="ltr" />
                 <Input {...bind("client.authorizedContact.email")} placeholder={t("אימייל")} dir="ltr" />
               </div>
-            </div>
+            </details>
           </Card>
 
           {!id && !manual.on && (
@@ -586,7 +686,7 @@ export function DealForm() {
             <div className="grid gap-3 sm:grid-cols-2">
               <FieldRow label={t("שם הפרויקט *")} className="sm:col-span-2"><Input {...bind("data.project.name")} /></FieldRow>
               <FieldRow label={t("מה מפתחים (בשתי-שלוש שורות)")} className="sm:col-span-2" hint={t("מופיע בראש העמוד של הלקוח")}><Textarea {...bind("data.project.summary")} rows={3} /></FieldRow>
-              <div className="sm:col-span-2">
+              <div className="sm:col-span-2" id="deal-spec">
                 <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-sm hover:bg-secondary">
                   <Upload className="h-4 w-4" />{sp.specFileId ? t("האפיון מצורף{name} · החלפה", { name: sp.specName ? ` (${sp.specName})` : "" }) : t("צירוף קובץ האפיון (PDF)")}
                   <input type="file" accept="application/pdf" className="hidden" onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ""; if (x) setSpecFile(x); }} />
@@ -607,9 +707,9 @@ export function DealForm() {
             </div>
           </Card>
 
-          {!manual.on && (more || filmDraft) && (id
-            ? <DealFilm id={id} project={sp.name} />
-            : <DealFilm draft={filmDraft} onDraft={setFilmDraft} project={sp.name} summary={sp.summary} />)}
+          {!manual.on && (more || filmDraft) && <div id="deal-film">{id
+            ? <DealFilm id={id} project={sp.name} onFilm={setFilm} />
+            : <DealFilm draft={filmDraft} onDraft={setFilmDraft} project={sp.name} summary={sp.summary} onFilm={setFilm} />}</div>}
           <Card title={t("מחיר ותשלומים")}>
             <div className="grid gap-3 sm:grid-cols-3">
               <PriceFields price={f.data.price} setPrice={(p) => setF((s) => setIn(s, "data.price", p))} />
@@ -619,7 +719,7 @@ export function DealForm() {
                 <p className="mb-3 text-xs text-muted-foreground">{t("כל תשלום עם התאריך המדויק, הסכום ואמצעי התשלום. הראשון הוא המקדמה. הלקוח רואה את הטבלה כמו שהיא.")}</p>
                 <PaymentsEditor price={f.data.price.amount} vatRate={f.data.price.vatRate} legacy={f.data.price}
                   payments={f.data.price.payments} setPayments={(p) => setF((s) => setIn(s, "data.price.payments", p))}
-                  pickupDate={f.data.price.checksPickupDate} setPickupDate={(d) => setF((s) => setIn(s, "data.price.checksPickupDate", d))} />
+                  pickupDate={f.data.price.checksPickupDate} setPickupDate={(d) => setF((s) => setIn(s, "data.price.checksPickupDate", d))} saved={saved} />
               </div>
               {!id && (more || !f.data.standingOrder.enabled) && (
                 <FieldRow label={t("איך הלקוח משלם או שילם (פנימי)")} className="sm:col-span-3" hint={t("למשל: המקדמה הועברה ב-12/11, השירות החודשי בהעברה. אפשר לעדכן בהמשך במסך העסקה")}>
@@ -729,7 +829,7 @@ export function DealForm() {
 
         <aside className="min-w-0 space-y-4 lg:sticky lg:top-20 lg:self-start">
           <Card title={t("לוח התשלומים")}>
-            {!preview || preview.error ? <p className="text-sm text-muted-foreground">{preview?.error || t("הזינו שם פרויקט ומחיר כדי לראות את לוח התשלומים.")}</p> : (
+            {!preview || preview.error ? <p className="text-sm text-muted-foreground">{preview?.error || t("הזינו מחיר כדי לראות את לוח התשלומים.")}</p> : (
               <div className="space-y-3 text-sm">
                 {preview.price.listAmount && <p className="text-xs text-muted-foreground"><s className="tabular-nums">{nis(preview.price.listAmount)}</s> · {t("הנחה של")} <span className="tabular-nums">{nis(preview.price.discount)}</span> ({preview.price.discountPercent}%)</p>}
                 <p className="font-semibold">{nis(preview.price.amount)} + {t('מע"מ')} = {nis(preview.price.total)}</p>
@@ -759,6 +859,7 @@ export function DealForm() {
             {!id && !manual.on && <EmailOffNote on={sendEmail} email={f.client.email} />}
             {!id && !manual.on && <SendFields s={send} onChange={setSend} email={f.client.email} phone={f.client.phone} mail={sendEmail} smsReady={smsReady} me={me} />}
             {!id && manual.on && <OrderMailOptions m={manual} setM={setManual} hasFile={Boolean(manual.file)} />}
+            <MissingNote missing={missing} onFix={fix} />
             {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
             {!manual.on && <PreviewButton className="w-full" onClick={look} busy={looking} />}
             <Button className="w-full" disabled={busy} onClick={() => save()}>{busy ? t("שומר...") : id ? t("שמירת השינויים") : manual.on ? t("שמירת העסקה החתומה") : t("יצירת העסקה ושליחה")}</Button>
@@ -773,6 +874,7 @@ export function DealForm() {
 
 export function DealDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { data, error, reload } = useApi(`sales/deals?id=${id}`);
   const [confirm, setConfirm] = useState(null);
   const [startDate, setStartDate] = useState("");
@@ -780,6 +882,7 @@ export function DealDetail() {
   const [attach, setAttach] = useState(true);       // the order confirmation: with the signed contract
   const [note, setNote] = useState(null);           // editing the payment note
   const [sending, setSending] = useState(false);
+  const [film, setFilm] = useState(undefined);
   const [preview, setPreview] = useState(false);
   if (error) return <LoadError error={error} reload={reload} />;
   if (!data) return <Spinner />;
@@ -789,6 +892,7 @@ export function DealDetail() {
   const [tone, label] = dealStatus(x);
   const act = (body, ok) => run(() => api(`sales/deals?id=${id}`, { method: "PATCH", body }), ok).then((r) => { if (r) tellCrm("updated", "deal", id); return reload(); });
   const file = (kind) => withTicket(`/api/sales/deal-file?id=${id}&kind=${kind}`);
+  const missing = x.signedAt || x.status.canceled ? [] : dealMissing(x.data.project.specFileId, film);
 
   return (
     <div className="max-w-5xl space-y-5">
@@ -803,9 +907,10 @@ export function DealDetail() {
 
       <Card title={t("הקישור ללקוח")} actions={!x.status.canceled && <>
         <PreviewButton size="sm" onClick={() => setPreview(true)} />
-        {!x.signedAt && <Button size="sm" onClick={() => setSending(true)}>{t("שליחה ללקוח")}</Button>}
+        {!x.signedAt && <Button size="sm" onClick={() => (missing.length ? setConfirm(missingConfirm(missing, () => setSending(true))) : setSending(true))}>{t("שליחה ללקוח")}</Button>}
       </>}>
         <LinkBox url={x.url} phone={x.client.phone} message={t("היי {name}, מצורף הקישור להזמנת העבודה ולהסכם של {project}:", { name: x.client.signerName || "", project: x.data.project.name })} />
+        {missing.length > 0 && <div className="mt-3"><MissingNote missing={missing} onFix={(target) => (target === "deal-spec" ? navigate(`/sales/deals/${id}/edit`) : scrollToId(target))} /></div>}
       </Card>
       {sending && (
         <SendDialog title={t("שליחת ההסכם ללקוח")} email={x.client.email} phone={x.client.phone} smsReady={data.smsConfigured} onClose={() => setSending(false)}
@@ -818,7 +923,7 @@ export function DealDetail() {
       )}
       {preview && <PreviewDialog kind="deal" url={x.url} onClose={() => setPreview(false)} />}
 
-      {!x.status.canceled && <DealFilm id={id} project={x.data.project.name} />}
+      {!x.status.canceled && <div id="deal-film"><DealFilm id={id} project={x.data.project.name} onFilm={setFilm} /></div>}
       {!x.status.canceled && x.signMode !== "manual" && <DealPitch id={id} item={x} onSaved={reload} />}
 
       <div className="grid gap-5 md:grid-cols-2">
