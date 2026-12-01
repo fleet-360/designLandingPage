@@ -110,7 +110,7 @@ export default {
 
   // "show more" in the two forms
   "הצג פחות": "Show less",
-  "הצג עוד": "Show more",
+  "הצג עוד ועריכה": "Show more and edit",
   "יעד פיתוח": "Development target",
   "רכיבי השירות": "Service components",
   "שלבים ותעריפי שעה בהסכם": "Stages and hourly rates in the agreement",
@@ -136,6 +136,7 @@ export default {
   "הסרת {v}": "Remove {v}",
   "כתובת מייל נוספת": "Another email address",
   "הוספת כתובת": "Add address",
+  "לשלוח לכתובת הראשית": "Send to the main address",
   "ב-CRM לא שמור לך אימייל. הזינו אותו כאן, או בקשו להוסיף אותו בניהול הצוות.": "The CRM has no email for you. Enter it here, or ask to have it added in team management.",
   "לאילו מספרים לשלוח SMS עם הקישור": "Which numbers get a text message with the link",
   "שליחת SMS עוד לא הוגדרה בשרת.": "Text messages aren't set up on the server yet.",

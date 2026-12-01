@@ -10,7 +10,7 @@ import { toast } from "@/components/ui/use-toast";
 import { t } from "@/i18n";
 import { api, dateTime, errorText, FIELD_ERRORS, isEmail, meetingTime, mobileIL, nis, taxIdIL } from "@/sales/lib";
 import { Card, FieldRow, History, Info, LinkBox, LoadError, MoreFields, PageHeader, Pill, Spinner, run, useApi } from "./AdminUi.jsx";
-import { PreviewButton, PreviewDialog, SendDialog, SendFields, blankSend, sendBody, useMe } from "./SendUi.jsx";
+import { PreviewButton, PreviewDialog, SendDialog, SendEmails, SendPhones, blankSend, sendBody, useMe } from "./SendUi.jsx";
 import { crmPrefill, inCrm, tellCrm } from "@/sales/embed";
 import { fillEmpty, knownClient } from "@/sales/known";
 
@@ -122,7 +122,10 @@ export function PitchFields({ p, onChange, stage = "discovery", roiUrl = "", aut
     setBusy(true);
     try {
       const r = await api("sales/pitch", { method: "POST", body: { problem: p.problem, stage, ...(fromCall && { roiUrl }) } });
-      onChange({ ...latest.current, problem: latest.current.problem.trim() ? latest.current.problem : r.problem || "", options: r.headlines, headline: r.headlines[0] || "", lines: r.lines });
+      const typed = latest.current.headline.trim() || latest.current.lines.some((l) => l.trim());
+      // written by itself while sales was typing their own: theirs stays, the headlines are only offered
+      if (quiet && typed) onChange({ ...latest.current, options: r.headlines });
+      else onChange({ ...latest.current, problem: latest.current.problem.trim() ? latest.current.problem : r.problem || "", options: r.headlines, headline: r.headlines[0] || "", lines: r.lines });
     } catch (err) { if (!quiet) setError(errorText(err)); }
     setBusy(false);
   };
@@ -160,22 +163,21 @@ export function PitchFields({ p, onChange, stage = "discovery", roiUrl = "", aut
           ))}
         </div>
       )}
-      {(shown || off) && (
-        <div className="space-y-2">
-          <FieldRow label={t("כותרת")} hint={t("השורה הבולטת בראש העמוד")}><Input value={p.headline} onChange={(e) => onChange({ ...p, headline: e.target.value })} maxLength={200} /></FieldRow>
-          <p className="text-sm font-medium">{t("משפטים מתחת לכותרת")}</p>
-          {p.lines.map((l, i) => (
-            <div key={i} className="flex gap-2">
-              <Input value={l} onChange={(e) => setLine(i, e.target.value)} maxLength={240} aria-label={t("משפט {n}", { n: i + 1 })} />
-              <Button type="button" variant="ghost" size="icon" onClick={() => onChange({ ...p, lines: p.lines.filter((_, j) => j !== i) })} aria-label={t("הסרת משפט {n}", { n: i + 1 })}><X className="h-4 w-4" /></Button>
-            </div>
-          ))}
-          <div className="flex flex-wrap gap-2">
-            {p.lines.length < 4 && <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ ...p, lines: [...p.lines, ""] })}><Plus className="ms-1 h-4 w-4" />{t("משפט")}</Button>}
-            {shown && <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => onChange({ ...p, headline: "", lines: [], options: [] })}>{t("בלי משפטים (פתיחה רגילה)")}</Button>}
+      {/* always open, so the lines can also be typed by hand or edited after they are written */}
+      <div className="space-y-2">
+        <FieldRow label={t("כותרת")} hint={t("השורה הבולטת בראש העמוד")}><Input value={p.headline} onChange={(e) => onChange({ ...p, headline: e.target.value })} maxLength={200} /></FieldRow>
+        <p className="text-sm font-medium">{t("משפטים מתחת לכותרת")}</p>
+        {p.lines.map((l, i) => (
+          <div key={i} className="flex gap-2">
+            <Input value={l} onChange={(e) => setLine(i, e.target.value)} maxLength={240} aria-label={t("משפט {n}", { n: i + 1 })} />
+            <Button type="button" variant="ghost" size="icon" onClick={() => onChange({ ...p, lines: p.lines.filter((_, j) => j !== i) })} aria-label={t("הסרת משפט {n}", { n: i + 1 })}><X className="h-4 w-4" /></Button>
           </div>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          {p.lines.length < 4 && <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ ...p, lines: [...p.lines, ""] })}><Plus className="ms-1 h-4 w-4" />{t("משפט")}</Button>}
+          {shown && <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => onChange({ ...p, headline: "", lines: [], options: [] })}>{t("בלי משפטים (פתיחה רגילה)")}</Button>}
         </div>
-      )}
+      </div>
     </div>
   );
 }
@@ -339,8 +341,20 @@ export function DiscoveryNew() {
         <div className="grid gap-4 sm:grid-cols-2">
           <FieldRow label={t("שם הלקוח *")}><Input value={f.clientName} onChange={set("clientName")} /></FieldRow>
           <FieldRow label={t("חברה")}><Input value={f.companyName} onChange={set("companyName")} /></FieldRow>
-          <FieldRow label={t("אימייל")}><Input value={f.email} onChange={set("email")} type="email" dir="ltr" /></FieldRow>
+        </div>
+        {/* who gets the link is chosen right where the address and the phone are */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="client-email" className="text-sm font-medium">{t("אימייל")}</label>
+            <label className="flex items-center gap-2 text-sm"><Switch checked={f.sendEmail} onCheckedChange={(v) => setF((s) => ({ ...s, sendEmail: v }))} />{t("לשלוח ללקוח מייל עם הקישור")}</label>
+          </div>
+          <EmailOffNote on={f.sendEmail} email={f.email} />
+          <SendEmails s={send} onChange={setSend} email={f.email} mail={f.sendEmail} me={me}
+            input={<Input id="client-email" value={f.email} onChange={set("email")} type="email" dir="ltr" />} />
+        </div>
+        <div className="space-y-2">
           <FieldRow label={t("טלפון")}><Input value={f.phone} onChange={set("phone")} type="tel" dir="ltr" /></FieldRow>
+          <SendPhones s={send} onChange={setSend} phone={f.phone} smsReady={smsReady} />
         </div>
         {known?.from && <p className="text-xs text-muted-foreground">{known.from.deal ? t("שדות שהיו ריקים מולאו מהזמנה מס' {n} של הלקוח. אפשר לשנות.", { n: known.from.deal }) : t("שדות שהיו ריקים מולאו מבקשת האיפיון של הלקוח. אפשר לשנות.")}</p>}
         {roiGiven && (
@@ -391,12 +405,6 @@ export function DiscoveryNew() {
             </div>
           </div>
         </MoreFields>
-        <div className="space-y-3 rounded-xl border border-border p-3">
-          <p className="text-sm font-semibold">{t("שליחה ללקוח")}</p>
-          <label className="flex items-center gap-3 text-sm"><Switch checked={f.sendEmail} onCheckedChange={(v) => setF((s) => ({ ...s, sendEmail: v }))} />{t("לשלוח ללקוח מייל עם הקישור")}</label>
-          <EmailOffNote on={f.sendEmail} email={f.email} />
-          <SendFields s={send} onChange={setSend} email={f.email} phone={f.phone} mail={f.sendEmail} smsReady={smsReady} me={me} />
-        </div>
         {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={busy}>{busy ? t("יוצר...") : t("יצירת קישור ושליחה")}</Button>

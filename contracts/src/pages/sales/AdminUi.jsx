@@ -152,7 +152,7 @@ export function MoreFields({ open, onToggle, summary, children }) {
       <button type="button" aria-expanded={open} onClick={onToggle}
         className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-start text-sm hover:bg-secondary/60">
         <span className="min-w-0">
-          <span className="font-semibold text-primary">{open ? t("הצג פחות") : t("הצג עוד")}</span>
+          <span className="font-semibold text-primary">{open ? t("הצג פחות") : t("הצג עוד ועריכה")}</span>
           {!open && summary && <span className="ms-2 text-muted-foreground">{summary}</span>}
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
