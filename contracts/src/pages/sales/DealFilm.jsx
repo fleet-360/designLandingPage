@@ -5,9 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { api, fileToDataUrl } from "@/sales/lib";
-import { withTicket } from "@/sales/embed";
+import { crmPrefill, tellCrm, withTicket } from "@/sales/embed";
 import DemoFilm, { VideoFilm } from "../../client/DemoFilm.jsx";
-import { Card, run, useApi } from "./AdminUi.jsx";
+import { Card, LoadError, Spinner, run, useApi } from "./AdminUi.jsx";
 import { t } from "@/i18n";
 
 // The demo film on the client's order page (api/_routes/sales/deal-film.js): sales uploads the demo HTML and
@@ -122,7 +122,8 @@ export default function DealFilm({ id, draft, onDraft, project, summary }) {
   const where = () => (id ? `id=${id}` : `draft=${draftRef.current || "new"}`);
   const path = `sales/deal-film?${id ? `id=${id}` : `draft=${draft || "new"}`}`;
   const { data, setData } = useApi(path);
-  const call = (body) => api(`sales/deal-film?${where()}`, { method: "POST", body: id ? body : { ...body, project, summary } }).then((r) => {
+  const call = (body) => api(`sales/deal-film?${where()}`, { method: "POST", body: id ? body : { ...body, project, summary, crmClientId: crmPrefill().crmClientId || undefined } }).then((r) => {
+    if (body.action !== "video_part" || body.index === body.total - 1) tellCrm("updated", "film", id || r?.draft);
     if (!id && r?.draft && r.draft !== draftRef.current) { draftRef.current = r.draft; onDraft?.(r.draft); }
     return r;
   });
@@ -149,7 +150,20 @@ export default function DealFilm({ id, draft, onDraft, project, summary }) {
     const gz = await gzBase64(file).catch(() => null);
     setBusy("");
     if (!gz) return run(() => Promise.reject({ code: "too_large" }));
-    await post({ action: "demo", name: file.name, gz }, t("הדמו הועלה"), "demo");
+    return post({ action: "demo", name: file.name, gz }, t("הדמו הועלה"), "demo");
+  };
+
+  // the demo that is already on the client's card, and the film from it in the same click
+  const cardDemo = crmPrefill().demo;
+  const fromCard = async () => {
+    setBusy("demo");
+    const file = await run(async () => {
+      const res = await fetch(cardDemo.url).catch(() => null);
+      if (!res?.ok) throw { code: "card_demo_failed" };
+      return new File([await res.blob()], /\.html?$/i.test(cardDemo.name || "") ? cardDemo.name : "demo.html");
+    });
+    setBusy("");
+    if (file && await uploadDemo(file)) await generate(null);
   };
 
   const uploadLogo = async (file) => {
@@ -207,6 +221,11 @@ export default function DealFilm({ id, draft, onDraft, project, summary }) {
       {!data.configured && <p className="mb-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">{t("ANTHROPIC_API_KEY לא מוגדר בשרת, ולכן אי אפשר לכתוב תסריט.")}</p>}
 
       <div className="flex flex-wrap items-center gap-2">
+        {cardDemo?.url && !film?.hasDemo && (
+          <Button size="sm" disabled={!data.configured || Boolean(busy)} onClick={fromCard}>
+            {busy === "demo" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{t("יצירת הסרטון מהדמו שבכרטיס")}
+          </Button>
+        )}
         <FilePick accept=".html,.htm,text/html" label={film?.hasDemo ? t("החלפת הדמו") : t("העלאת הדמו (HTML)")} busy={busy === "demo"} onFile={uploadDemo} />
         <FilePick accept="image/png,image/jpeg,image/webp" label={film?.hasLogo ? t("החלפת הלוגו") : t("לוגו הלקוח")} busy={busy === "logo"} onFile={uploadLogo} />
         {logoUrl && <img src={logoUrl} alt="" className="h-8 max-w-32 rounded border border-border bg-white object-contain p-0.5" />}
@@ -291,5 +310,23 @@ export default function DealFilm({ id, draft, onDraft, project, summary }) {
         </div>
       )}
     </Card>
+  );
+}
+
+// The film of a client, on their card in the CRM: a draft that moves into their next deal, or their deal's film
+export function ClientFilm() {
+  const [pre] = useState(crmPrefill);
+  const { data, error, reload } = useApi(pre.crmClientId ? `sales/deal-film?client=${encodeURIComponent(pre.crmClientId)}` : null);
+  const [draft, setDraft] = useState(null);
+  if (!pre.crmClientId) return <p className="text-sm text-muted-foreground">{t("הסרטון נפתח מכרטיס לקוח שמור ב-CRM.")}</p>;
+  if (error) return <LoadError error={error} reload={reload} />;
+  if (!data) return <Spinner />;
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">{data.id ? t("הסרטון של ההסכם האחרון של הלקוח.") : t("הסרטון נשמר ללקוח ויצורף להסכם הבא שלו.")}</p>
+      {data.id
+        ? <DealFilm id={data.id} project={pre.companyName || pre.clientName} />
+        : <DealFilm draft={draft || data.draft} onDraft={setDraft} project={pre.companyName || pre.clientName} summary="" />}
+    </div>
   );
 }

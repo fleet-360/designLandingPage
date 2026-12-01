@@ -2,6 +2,9 @@
 // /api/sales/deal-film?draft=   the same for a deal not created yet (the new-deal form): sales.film_drafts.
 //                               ?draft=new: the first POST creates the draft; every answer carries its id
 //                               (`draft`), which the form sends when it creates the deal (deals.js filmDraft).
+// /api/sales/deal-film?client=  GET only: where the film of a client in the CRM is (clientFilm in _lib/sales.js)
+//                               -> { configured, film, id, draft }: go on with ?id= or ?draft=, or, when both are
+//                               null, with ?draft=new and crmClientId in the body.
 //   GET                                            -> { configured, film }
 //   POST { action: "demo", name, gz }              the demo HTML, gzipped in the browser, base64 (up to 3.2MB gzipped)
 //   POST { action: "logo", fileId }                the client's logo, uploaded first through sales/upload
@@ -19,7 +22,7 @@ import { HttpError, json, readJson, route } from "../../_lib/http.js";
 import { query } from "../../_lib/db.js";
 import { requireSales } from "../../_lib/auth.js";
 import { uuidParam } from "../../_lib/sign.js";
-import { logEvent, str } from "../../_lib/sales.js";
+import { clientFilm, logEvent, str } from "../../_lib/sales.js";
 import { cleanScript, demoHtml, demoSource, filmConfigured, VIDEO_MAX, VIDEO_PART, VIDEO_TYPES, writeFilm } from "../../_lib/demo-film.js";
 
 const MAX_GZ = 3.2 * 1024 * 1024;
@@ -33,9 +36,10 @@ const dropParts = async (ids) => {
 // every file a film points at
 const filmFiles = (film) => [film?.demoFileId, film?.logoFileId, ...(film?.video?.parts || []), ...(film?.videoUpload?.parts || [])];
 
-// drafts of forms that were closed without creating the deal, with their files
+// drafts of forms that were closed without creating the deal, with their files. A draft made for a client in the
+// CRM waits for their deal however long it takes.
 async function dropOldDrafts() {
-  const old = await query("DELETE FROM sales.film_drafts WHERE updated_at < now() - interval '14 days' RETURNING film");
+  const old = await query("DELETE FROM sales.film_drafts WHERE updated_at < now() - interval '14 days' AND film->>'crmClientId' IS NULL RETURNING film");
   await dropParts(old.rows.flatMap((r) => filmFiles(r.film)));
 }
 
@@ -66,6 +70,11 @@ async function save(id, film, draft) {
 export default route(["GET", "POST"], async (req, res) => {
   const user = requireSales(req).user;
   const q = new URL(req.url, "http://x").searchParams;
+  if (q.has("client")) {
+    if (req.method !== "GET") throw new HttpError(400, "bad_action");
+    const c = await clientFilm(str(q.get("client"), 80));
+    return json(res, 200, { configured: filmConfigured(), film: out(c.film), id: c.deal, draft: c.draft });
+  }
   const isDraft = q.has("draft");
   let d;
   if (isDraft && q.get("draft") === "new") {
@@ -87,7 +96,13 @@ export default route(["GET", "POST"], async (req, res) => {
   if (isDraft) d.data = { project: { name: str(b.project, 200), summary: str(b.summary, 2000) } };
   if (isDraft && !d.id) {
     await dropOldDrafts();
-    d.id = (await query("INSERT INTO sales.film_drafts (created_by) VALUES ($1) RETURNING id", [user])).rows[0].id;
+    const crmClientId = str(b.crmClientId, 80);
+    const kept = crmClientId ? await clientFilm(crmClientId) : null;
+    if (kept?.draft) { d.id = kept.draft; film = kept.film; }
+    else {
+      if (crmClientId) film = { crmClientId };
+      d.id = (await query("INSERT INTO sales.film_drafts (created_by, film) VALUES ($1, $2) RETURNING id", [user, JSON.stringify(film)])).rows[0].id;
+    }
   }
   const id = d.id;
   switch (b.action) {

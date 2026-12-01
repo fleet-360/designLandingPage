@@ -1,5 +1,6 @@
 // POST /api/crm/docs { clientId, emails: [] }   the CRM's server (Bearer CRM_LINK_SECRET, api/_lib/crm.js)
-//   -> { discovery: [row], deals: [row] }   a client's spec requests and deals, newest first, for their card
+//   -> { discovery: [row], deals: [row], film }   a client's spec requests and deals, newest first, for their card
+//   film: the demo film made for the client, { kind: "script" | "video" | "demo", published } or null
 //   row: { id, kind, title, status, url, createdAt, createdBy, price, viewedAt, paidAt, meetingStart,
 //          number, approvedAt, signedAt, canceled }
 //   status: a spec request is sent | viewed | paid | booked | canceled; a deal is sent | viewed | approved | signed | canceled
@@ -8,7 +9,7 @@
 import { json, readJson, route } from "../../_lib/http.js";
 import { query } from "../../_lib/db.js";
 import { requireCrmServer } from "../../_lib/crm.js";
-import { getSettings, isEmail, siteUrl, str } from "../../_lib/sales.js";
+import { clientFilm, getSettings, isEmail, siteUrl, str } from "../../_lib/sales.js";
 
 const iso = (d) => (d ? new Date(d).toISOString() : null);
 
@@ -17,7 +18,7 @@ export default route(["POST"], async (req, res) => {
   const b = await readJson(req);
   const clientId = str(b.clientId, 80);
   const emails = [...new Set([].concat(b.emails || []).map((e) => str(e, 160).toLowerCase()).filter(isEmail))].slice(0, 30);
-  if (!clientId && !emails.length) return json(res, 200, { discovery: [], deals: [] });
+  if (!clientId && !emails.length) return json(res, 200, { discovery: [], deals: [], film: null });
   const settings = await getSettings();
   const base = siteUrl();
 
@@ -30,7 +31,11 @@ export default route(["POST"], async (req, res) => {
       WHERE crm_client_id = $1 OR (crm_client_id IS NULL AND lower(client->>'email') = ANY($2))
       ORDER BY created_at DESC LIMIT 50`, [clientId || null, emails]);
 
+  const film = clientId ? (await clientFilm(clientId)).film : null;
+  const filmKind = film?.video ? "video" : film?.script && film.demoFileId ? "script" : film?.demoFileId ? "demo" : null;
+
   json(res, 200, {
+    film: filmKind && { kind: filmKind, published: Boolean(film.published) },
     discovery: disc.rows.map((r) => ({
       id: r.id, kind: "discovery", title: settings.discovery.title,
       status: r.canceled_at ? "canceled" : r.status,

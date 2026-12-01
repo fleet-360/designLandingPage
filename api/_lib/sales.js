@@ -170,6 +170,21 @@ const cleanList = (v) => [...new Set([].concat(v || []).map((s) => String(s || "
 
 // the copies sales adds to an invite (more addresses, the sender), from the request body
 export const ccOf = (b) => cleanList(b.cc).slice(0, 10);
+// The film of a client in the CRM: the draft made for them (it moves into their next deal), else the film of
+// their newest deal. -> { draft, deal, film }, draft / deal: an id or null. A draft knows its client by
+// film.crmClientId.
+export async function clientFilm(crmClientId) {
+  const [draft] = (await query(
+    "SELECT id, film FROM sales.film_drafts WHERE film->>'crmClientId' = $1 ORDER BY updated_at DESC LIMIT 1", [crmClientId])).rows;
+  if (draft) return { draft: draft.id, deal: null, film: draft.film };
+  // an open deal takes the film also when it has none yet; a signed one only shows the film it has
+  const [deal] = (await query(
+    `SELECT id, film FROM sales.deals
+      WHERE crm_client_id = $1 AND canceled_at IS NULL AND (signed_at IS NULL OR film IS NOT NULL)
+      ORDER BY (signed_at IS NULL) DESC, created_at DESC LIMIT 1`, [crmClientId])).rows;
+  return { draft: null, deal: deal?.id || null, film: deal?.film || null };
+}
+
 // more of the client's addresses the invite goes to, next to the main one
 export const toOf = (b) => cleanList(b.to).slice(0, 50);
 

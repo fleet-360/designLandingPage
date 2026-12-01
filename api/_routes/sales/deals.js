@@ -33,7 +33,7 @@ import { pitchOf } from "./discovery.js";
 import { query } from "../../_lib/db.js";
 import { requireSales } from "../../_lib/auth.js";
 import { uuidParam } from "../../_lib/sign.js";
-import { ccOf, events, getSettings, isEmail, logEvent, mailsFor, newToken, sendMail, str, toOf } from "../../_lib/sales.js";
+import { ccOf, clientFilm, events, getSettings, isEmail, logEvent, mailsFor, newToken, sendMail, str, toOf } from "../../_lib/sales.js";
 import { buildOrder, cleanAgreementEdits, cleanClient, cleanDealData } from "../../_lib/deal.js";
 import { dealInviteMail, dealInviteSms, dealOrderMail, firstChargeDateMail } from "../../_lib/sales-mail.js";
 import { phonesOf, sendSms, smsConfigured, smsFor } from "../../_lib/sms.js";
@@ -201,7 +201,9 @@ export default route(["GET", "POST", "PATCH"], async (req, res) => {
     // a deal closed by hand needs the email only to send the order confirmation
     if (!client.email && (!manual || b.sendOrderMail)) throw new HttpError(400, "bad_client_email");
     if (manual && b.fileId) await signedFile(b.fileId);
-    const draft = b.filmDraft ? (await query("SELECT id, film FROM sales.film_drafts WHERE id = $1", [uuidParam(b.filmDraft)])).rows[0] : null;
+    // the film made in this form, or the one made for the client on their card
+    const filmDraft = b.filmDraft ? uuidParam(b.filmDraft) : b.crmClientId ? (await clientFilm(str(b.crmClientId, 80))).draft : null;
+    const draft = filmDraft ? (await query("SELECT id, film FROM sales.film_drafts WHERE id = $1", [filmDraft])).rows[0] : null;
     if (b.filmDraft && !draft) throw new HttpError(400, "bad_film_draft");
     const { rows } = await query(
       `INSERT INTO sales.deals (token, created_by, data, client, card_status, payment_note, pitch, film, crm_client_id)

@@ -16,6 +16,7 @@ import ScrollToTop from './components/ScrollToTop';
 import { DiscoveryDetail, DiscoveryList, DiscoveryNew } from './pages/sales/Discovery';
 import { DealDetail, DealForm, DealsList } from './pages/sales/Deals';
 import { BillingDetail, BillingList, BillingNew } from './pages/sales/Billing';
+import { ClientFilm } from './pages/sales/DealFilm';
 import SalesSettings from './pages/sales/Settings';
 import CollectionsBoard from './pages/collections/Board';
 import CollectionsHistory from './pages/collections/History';
@@ -50,6 +51,7 @@ const AppRoutes = () => (
         <Route path="/sales/deals/new" element={<DealForm />} />
         <Route path="/sales/deals/:id" element={<DealDetail />} />
         <Route path="/sales/deals/:id/edit" element={<DealForm />} />
+        <Route path="/sales/film" element={<ClientFilm />} />
         <Route path="/sales/billing" element={<BillingList />} />
         <Route path="/sales/billing/new" element={<BillingNew />} />
         <Route path="/sales/billing/:id" element={<BillingDetail />} />

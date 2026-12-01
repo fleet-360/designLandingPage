@@ -75,7 +75,8 @@ and emails the client.
 **Demo film on the order page.** Part of the deal form ("סרטון דמו בעמוד ההזמנה", after the project), so the film is ready
 when the deal is created: a new deal's film is a draft (`sales.film_drafts`, `?draft=`) that creating the deal moves
 into it before the invite goes out, shown to the client from the start (drafts left behind are deleted after 14
-days). It stays on the deal screen for later changes. Sales uploads the demo (one
+days). Sales can also make the film before there is a deal, on the client's card in the CRM (`/sales/film`): that
+draft knows its client (`film.crmClientId`), is kept, and moves into the client's next deal. It stays on the deal screen for later changes. Sales uploads the demo (one
 HTML file, gzipped in the browser, up to 3.2MB gzipped) and the client's logo. "יצירת הסרטון" sends the demo's
 source (embedded images and long data runs replaced by markers, up to 900k characters) to Claude, which writes
 a script of 5 to 9 scenes: a caption each, and clicks, typing, drags, highlights and camera zooms by CSS

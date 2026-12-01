@@ -432,6 +432,12 @@ export function DealForm() {
     return () => { on = false; };
   }, [id, Boolean(f)]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the film made for the client on their card goes out with their deal
+  useEffect(() => {
+    if (id || !pre.crmClientId) return;
+    api(`sales/deal-film?client=${encodeURIComponent(pre.crmClientId)}`).then((r) => { if (r.draft) setFilmDraft((v) => v || r.draft); }).catch(() => {});
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // live preview of the schedule
   const key = useMemo(() => (f ? JSON.stringify(f) : ""), [f]);
   useEffect(() => {
