@@ -13,7 +13,7 @@
 //   POST { action: "video_part", index, total, size, name, type, data }
 //                                                  a ready video (MP4/WebM/MOV) instead of the film, in parts of
 //                                                  VIDEO_PART bytes (base64) sent in order; it replaces the film on
-//                                                  the page once the last part arrives
+//                                                  the page once the last part arrives, shown to the client at once
 //   POST { action: "save", script?, published? }    sales edits the captions / shows or hides the film
 //   POST { action: "remove", what: "demo"|"video"|"logo" }
 // Each answers { configured, film } (and { draft } for a draft).
@@ -167,8 +167,8 @@ export default route(["GET", "POST"], async (req, res) => {
       up = { ...up, parts: [...up.parts, f.rows[0].id] };
       if (up.parts.length < total) { film = { ...film, videoUpload: up }; break; }
       await dropParts(film.video?.parts);
-      const firstVideo = isDraft && !film.video && !film.script;
-      film = { ...film, video: up, videoUpload: null, ...(firstVideo && { published: true }) };
+      // a ready video is meant to be seen: it shows at once (sales can switch it off)
+      film = { ...film, video: up, videoUpload: null, published: true };
       if (!isDraft) await logEvent("deal", id, "film_video", { by: user, size });
       break;
     }
