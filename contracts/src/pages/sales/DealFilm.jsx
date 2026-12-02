@@ -156,6 +156,7 @@ export default function DealFilm({ id, draft, onDraft, project, summary, onFilm 
 
   // the demo that is already on the client's card, and the film from it in the same click
   const cardDemo = crmPrefill().demo;
+  const [cardFailed, setCardFailed] = useState(false); // then the file is uploaded here after all
   const fromCard = async () => {
     setBusy("demo");
     const file = await run(async () => {
@@ -164,6 +165,7 @@ export default function DealFilm({ id, draft, onDraft, project, summary, onFilm 
       return new File([await res.blob()], /\.html?$/i.test(cardDemo.name || "") ? cardDemo.name : "demo.html");
     });
     setBusy("");
+    if (!file) setCardFailed(true);
     if (file && await uploadDemo(file)) await generate(null);
   };
 
@@ -227,7 +229,7 @@ export default function DealFilm({ id, draft, onDraft, project, summary, onFilm 
             {busy === "demo" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{t("יצירת הסרטון מהדמו שבכרטיס")}
           </Button>
         )}
-        <FilePick accept=".html,.htm,text/html" label={film?.hasDemo ? t("החלפת הדמו") : t("העלאת הדמו (HTML)")} busy={busy === "demo"} onFile={uploadDemo} />
+        {(film?.hasDemo || !cardDemo?.url || cardFailed) && <FilePick accept=".html,.htm,text/html" label={film?.hasDemo ? t("החלפת הדמו") : t("העלאת הדמו (HTML)")} busy={busy === "demo"} onFile={uploadDemo} />}
         <FilePick accept="image/png,image/jpeg,image/webp" label={film?.hasLogo ? t("החלפת הלוגו") : t("לוגו הלקוח")} busy={busy === "logo"} onFile={uploadLogo} />
         {logoUrl && <img src={logoUrl} alt="" className="h-8 max-w-32 rounded border border-border bg-white object-contain p-0.5" />}
         {film?.hasDemo && (
