@@ -10,6 +10,9 @@ import { uuidParam } from "../../_lib/sign.js";
 import { stampedSpecPdf } from "../../_lib/spec-pdf.js";
 import { demoHtml, VIDEO_PART, withDriver } from "../../_lib/demo-film.js";
 
+// as for /contracts in vercel.json
+const FRAMED_BY = "frame-ancestors 'self' https://*.base44.app https://*.base44.com";
+
 // the ready video, one part per answer: the browser asks again for the next range
 async function sendVideo(req, res, v) {
   const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ""));
@@ -53,6 +56,9 @@ export default route(["GET"], async (req, res) => {
   }
   if (!d) throw new HttpError(404, "not_found");
   const kind = q.get("kind");
+  // these files show in a frame of a page that the CRM itself frames: vercel.json's X-Frame-Options: SAMEORIGIN
+  // on /api would refuse them there, as browsers check every frame above. frame-ancestors takes its place.
+  res.setHeader("Content-Security-Policy", FRAMED_BY);
   if (kind === "video") {
     if (!d.film?.video) throw new HttpError(404, "not_found");
     return sendVideo(req, res, d.film.video);
@@ -71,7 +77,7 @@ export default route(["GET"], async (req, res) => {
     // the address changes with the file (?v=), so a short private cache is safe
     res.setHeader("Cache-Control", "private, max-age=600");
     res.setHeader("X-Content-Type-Options", "nosniff");
-    if (kind === "demo") res.setHeader("Content-Security-Policy", "sandbox allow-scripts");
+    if (kind === "demo") res.setHeader("Content-Security-Policy", `sandbox allow-scripts; ${FRAMED_BY}`);
     return res.end(body);
   }
   // the spec opens as Appendix B: each page with the strip that says the hours in it are estimates
