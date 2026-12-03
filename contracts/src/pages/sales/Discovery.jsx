@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowRight, Check, Maximize2, Minimize2, Plus, RefreshCw, Sparkles, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, Maximize2, Minimize2, Pencil, Plus, RefreshCw, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,9 +8,9 @@ import { Switch } from "@/components/ui/switch";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { toast } from "@/components/ui/use-toast";
 import { t } from "@/i18n";
-import { api, dateTime, errorText, FIELD_ERRORS, isEmail, meetingTime, mobileIL, nis, taxIdIL } from "@/sales/lib";
-import { Card, FieldRow, History, Info, LinkBox, LoadError, MoreFields, PageHeader, Pill, Spinner, run, useApi } from "./AdminUi.jsx";
-import { PreviewButton, PreviewDialog, SendDialog, SendEmails, SendPhones, blankSend, sendBody, useMe } from "./SendUi.jsx";
+import { api, dateTime, errorText, isEmail, meetingTime, mobileIL, nis, taxIdIL } from "@/sales/lib";
+import { Card, FieldRow, History, Info, LinkBox, LoadError, PageHeader, Pill, Spinner, run, useApi } from "./AdminUi.jsx";
+import { PreviewButton, PreviewDialog, SendDialog, SendEmails, blankSend, myCopyAddress, sendBody, useMe } from "./SendUi.jsx";
 import { crmPrefill, inCrm, tellCrm } from "@/sales/embed";
 import { fillEmpty, knownClient } from "@/sales/known";
 
@@ -152,9 +152,10 @@ export const pitchBody = (p) => {
   return p.headline.trim() || lines.length ? { problem: p.problem.trim(), headline: p.headline.trim(), lines } : null;
 };
 
-// roiUrl: the client's ROI plan from the sales call. With it the lines are written from the plan and from what
-// was said in the call, by themselves the first time the form opens (auto), and the few words are optional.
-export function PitchFields({ p, onChange, stage = "discovery", roiUrl = "", auto = false }) {
+// Writing the lines with Claude: from the ROI plan of the sales call when there is one, else from the few
+// words sales typed. With a plan the lines are written by themselves the first time the form opens (auto).
+// Shared by the full fields (deals, the request page) and the spec form's compact card.
+function usePitchWriter({ p, onChange, stage, roiUrl, auto }) {
   const { data: status } = useApi("sales/pitch");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -183,6 +184,11 @@ export function PitchFields({ p, onChange, stage = "discovery", roiUrl = "", aut
     tried.current = true;
     if (!p.headline && !p.lines.length) write(true);
   }, [auto, fromCall, off, status]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { write, busy, error, off, fromCall, ready: Boolean(status) };
+}
+
+export function PitchFields({ p, onChange, stage = "discovery", roiUrl = "", auto = false }) {
+  const { write, busy, error, off, fromCall } = usePitchWriter({ p, onChange, stage, roiUrl, auto });
   const setLine = (i, v) => onChange({ ...p, lines: p.lines.map((l, j) => (j === i ? v : l)) });
   const shown = Boolean(p.headline) || p.lines.length > 0;
   return (
@@ -270,27 +276,129 @@ export function DiscoveryList() {
   );
 }
 
-// the ROI plan from the sales call, as the form holds it. show: the client's page links to it
-export const roiFrom = (x) => ({ url: x?.url || "", name: x?.name || "איפיון ROI", show: x ? x.show !== false : true });
-export const roiBody = (r) => (r.url.trim() ? { url: r.url.trim(), name: r.name, show: r.show } : null);
-const roiError = (r) => (r.url.trim() && !/^https:\/\/\S+$/.test(r.url.trim()) ? t("הקישור לאיפיון ROI צריך להתחיל ב-https://") : "");
+// The ROI plan of the sales call is kept with the request for the team (it writes the key lines), never shown to the client
+const httpsUrl = (v) => (/^https:\/\/\S+$/.test(String(v || "").trim()) ? String(v).trim() : "");
 
-export function RoiFields({ r, onChange }) {
+// ---- The new spec request form ----
+// Sales fills as little as possible. What is already known (the CRM card, an earlier request, the settings) is
+// shown small and read-only, to check; "ערוך" opens a part only when something has to change. Only what would
+// break the request stops it; the rest is a note.
+
+function Part({ title, editing, onEdit, onDone, view, children, footer }) {
   return (
-    <div className="space-y-2 rounded-xl bg-secondary/60 p-3">
-      <FieldRow label={t("קישור לאיפיון ROI")} hint={t("התוכנית שנכתבה בזמן שיחת המכירה. ריק = בלי")}>
-        <Input value={r.url} onChange={(e) => onChange({ ...r, url: e.target.value })} dir="ltr" placeholder="https://" />
-      </FieldRow>
-      {r.url.trim() && <label className="flex items-center gap-3 text-sm"><Switch checked={r.show} onCheckedChange={(v) => onChange({ ...r, show: v })} />{t("לצרף ללקוח: כפתור לאיפיון ROI בעמוד שלו")}</label>}
-    </div>
+    <section className="rounded-xl border border-border bg-background/60 p-3">
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        {editing
+          ? onDone && <Button type="button" size="sm" variant="ghost" className="h-8" onClick={onDone}><Check className="ms-1 h-4 w-4" />{t("סיום")}</Button>
+          : onEdit && <Button type="button" size="sm" variant="ghost" className="h-8 text-primary" onClick={onEdit}><Pencil className="ms-1 h-3.5 w-3.5" />{t("ערוך")}</Button>}
+      </div>
+      <div className="mt-2 space-y-3">{editing ? children : view}</div>
+      {footer}
+    </section>
   );
 }
 
-// the form's two layouts: everything on one page, or step by step with a summary before sending
-const VIEW_KEY = "pa.discoveryView";
-const storedView = () => { try { return localStorage.getItem(VIEW_KEY) === "steps" ? "steps" : "page"; } catch { return "page"; } };
-const STEPS = [t("לקוח"), t("העמוד ללקוח"), t("פגישה"), t("מחיר ותשלום"), t("אנשי קשר"), t("סיכום ושליחה")];
-const STEP_TONE = { ok: "bg-emerald-100 text-emerald-800", warn: "bg-amber-100 text-amber-800", error: "bg-red-100 text-red-800" };
+// label: value, small, for a part that is only checked
+function Facts({ rows }) {
+  return (
+    <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+      {rows.map(([k, v, dir]) => (
+        <div key={k} className="flex min-w-0 gap-2">
+          <dt className="shrink-0 text-muted-foreground">{k}</dt>
+          <dd className={`min-w-0 truncate ${v ? "" : "text-muted-foreground/70"}`} dir={v ? dir : undefined}>{v || t("לא הוזן")}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const Warn = ({ children }) => (
+  <p className="flex items-start gap-1.5 text-xs text-amber-800"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span>{children}</span></p>
+);
+
+// The key lines at the top of the client's page, as they will read there. With the ROI plan of the sales call
+// they are written by themselves when the form opens; without it, from a few words.
+function PitchCard({ p, onChange, roiUrl, note, onNote }) {
+  const { write, busy, error, off, fromCall } = usePitchWriter({ p, onChange, stage: "discovery", roiUrl, auto: true });
+  const [editing, setEditing] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(Boolean(note));
+  const lines = p.lines.filter((l) => l.trim());
+  const shown = Boolean(p.headline.trim()) || lines.length > 0;
+  const setLine = (i, v) => onChange({ ...p, lines: p.lines.map((l, j) => (j === i ? v : l)) });
+  const problem = (
+    <div className="flex gap-2">
+      <Input value={p.problem} onChange={(e) => onChange({ ...p, problem: e.target.value })} maxLength={500}
+        placeholder={fromCall ? t("מה להדגיש (לא חובה)") : t("מה הלקוח רוצה לפתור? למשל: להוציא כתבי כמויות של ברזל")}
+        aria-label={t("מה הלקוח רוצה לפתור")}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (!off && !busy) write(); } }} />
+      {!off && (
+        <Button type="button" variant={shown ? "outline" : "default"} onClick={() => write()} disabled={busy} className="shrink-0">
+          <Sparkles className={`ms-1 h-4 w-4 ${busy ? "animate-pulse" : ""}`} />{busy ? t("כותב...") : t("כתיבת משפטים")}
+        </Button>
+      )}
+    </div>
+  );
+  const view = (
+    <>
+      {shown ? (
+        <div className="rounded-lg bg-secondary/50 px-3 py-2">
+          {p.headline.trim() && <p className="font-semibold leading-snug">{p.headline}</p>}
+          {lines.length > 0 && <ul className="mt-1 space-y-0.5 text-sm text-muted-foreground">{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
+        </div>
+      ) : busy ? (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground"><Sparkles className="h-4 w-4 animate-pulse" />{fromCall ? t("כותב את המשפטים מהשיחה...") : t("כותב...")}</p>
+      ) : off ? (
+        <p className="text-sm text-muted-foreground">{t("פתיחה רגילה. אפשר לכתוב משפטים ב\"ערוך\".")}</p>
+      ) : problem}
+      {shown && !off && (
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          {fromCall && <span>{t("נכתב מאיפיון ה-ROI של השיחה")}</span>}
+          <button type="button" disabled={busy} onClick={() => write()} className="inline-flex items-center gap-1 text-primary hover:underline disabled:opacity-50">
+            <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />{busy ? t("כותב...") : t("כתיבה מחדש")}
+          </button>
+        </div>
+      )}
+    </>
+  );
+  return (
+    <Part title={t("העמוד ללקוח")} editing={editing} onEdit={() => setEditing(true)} onDone={() => setEditing(false)} view={<>{view}{error && !shown && <p className="text-sm text-destructive">{error}</p>}</>}
+      footer={
+        <div className="mt-3 border-t border-border pt-2">
+          {noteOpen || note ? (
+            <FieldRow label={t("הערה אישית ללקוח")} hint={t("מופיעה בראש העמוד. למשל: מה סיכמנו בשיחה")}><Textarea value={note} onChange={(e) => onNote(e.target.value)} rows={2} /></FieldRow>
+          ) : (
+            <button type="button" onClick={() => setNoteOpen(true)} className="inline-flex items-center gap-1 text-xs text-primary hover:underline"><Plus className="h-3.5 w-3.5" />{t("הערה אישית ללקוח")}</button>
+          )}
+        </div>
+      }>
+      {problem}
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      {p.options.length > 1 && (
+        <div className="flex flex-wrap gap-1.5">
+          {p.options.map((o) => (
+            <button key={o} type="button" onClick={() => onChange({ ...p, headline: o })}
+              className={`rounded-full border px-3 py-1 text-start text-xs transition-colors ${p.headline === o ? "border-primary bg-primary/5 font-medium" : "border-border hover:border-foreground/30"}`}>{o}</button>
+          ))}
+        </div>
+      )}
+      <FieldRow label={t("כותרת")}><Input value={p.headline} onChange={(e) => onChange({ ...p, headline: e.target.value })} maxLength={200} /></FieldRow>
+      <div className="space-y-2">
+        <p className="text-sm font-medium">{t("משפטים מתחת לכותרת")}</p>
+        {p.lines.map((l, i) => (
+          <div key={i} className="flex gap-2">
+            <Input value={l} onChange={(e) => setLine(i, e.target.value)} maxLength={240} aria-label={t("משפט {n}", { n: i + 1 })} />
+            <Button type="button" variant="ghost" size="icon" onClick={() => onChange({ ...p, lines: p.lines.filter((_, j) => j !== i) })} aria-label={t("הסרת משפט {n}", { n: i + 1 })}><X className="h-4 w-4" /></Button>
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          {p.lines.length < 4 && <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ ...p, lines: [...p.lines, ""] })}><Plus className="ms-1 h-4 w-4" />{t("משפט")}</Button>}
+          {shown && <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => onChange({ ...p, headline: "", lines: [], options: [] })}>{t("בלי משפטים (פתיחה רגילה)")}</Button>}
+        </div>
+      </div>
+    </Part>
+  );
+}
 
 export function DiscoveryNew() {
   const navigate = useNavigate();
@@ -298,20 +406,18 @@ export function DiscoveryNew() {
   const me = useMe();
   // opened from a client's card in the CRM: the client's details are already known
   const [pre] = useState(crmPrefill);
-  const [f, setF] = useState({ clientName: pre.clientName || "", companyName: pre.companyName || "", email: pre.email || "", phone: pre.phone || "", taxId: pre.taxId || "", price: "", listPrice: null, note: "", meetingMinutes: "", sendEmail: true, contacts: null });
+  const [f, setF] = useState({ clientName: pre.clientName || "", companyName: pre.companyName || "", email: pre.email || "", phone: pre.phone || "", taxId: pre.taxId || "", price: "", listPrice: null, note: "", meetingMinutes: "", sendEmail: true, sendSms: true, contacts: null });
   const [manual, setManual] = useState(() => manualFrom(null));
   const [pitch, setPitch] = useState(() => pitchFrom(null));
-  const [roi, setRoi] = useState(() => roiFrom(pre.roi));
+  // the plan from the sales call writes the key lines; it is saved with the request, never shown to the client
+  const roiUrl = httpsUrl(pre.roi?.url);
   const [send, setSend] = useState(() => blankSend(pre));
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  // the form opens on what has to be filled; the price, the contacts and the rest keep their usual values
-  const [more, setMore] = useState(false);
-  // page: the usual form; steps: one part at a time (the choice is kept in this browser)
-  const [view, setViewState] = useState(storedView);
-  const setView = (v) => { setViewState(v); setError(""); try { localStorage.setItem(VIEW_KEY, v); } catch { /* this load only */ } };
-  const [step, setStep] = useState(0);
+  // the parts open for editing: the client's details only when the CRM sent none
+  const [open, setOpen] = useState(() => ({ client: !pre.clientName, terms: false }));
+  const editPart = (k, v = true) => setOpen((o) => ({ ...o, [k]: v }));
   // in the CRM's frame: the CRM can open the frame over its whole window
   const [full, setFull] = useState(false);
   const toggleFull = () => { tellCrm(full ? "collapse" : "expand", "discovery"); setFull(!full); };
@@ -344,35 +450,53 @@ export function DiscoveryNew() {
   };
   const setContact = (k) => (e) => setF((s) => ({ ...s, contacts: { ...contacts, [k]: e.target.value } }));
 
+  // who gets the link: the client by email and/or one mobile; the salesperson always gets a copy of the email
   const smsReady = Boolean(data?.sms);
-  // every check of the form: [the error, the step it is on, under "show more" in the one-page form]
-  const checks = () => [
-    !f.clientName.trim() && [t("יש להזין את שם הלקוח"), 0],
-    f.email && !isEmail(f.email) && [t("כתובת האימייל לא תקינה"), 0],
-    // optional here (the client fills them when paying), but Grow refuses invalid ones
-    f.phone.trim() && !mobileIL(f.phone) && [FIELD_ERRORS.phone, 0],
-    roiError(roi) && [roiError(roi), 1, !pre.roi?.url],
-    meetingError(manual) && [meetingError(manual), 2],
-    f.taxId.trim() && !taxIdIL(f.taxId) && [FIELD_ERRORS.taxId, 3, true],
-    listPrice.trim() && !(Number(listPrice) > price) && [t("המחיר לפני הנחה צריך להיות גבוה מהמחיר"), 3, true],
-    paymentError(manual) && [paymentError(manual), 3],
+  const myEmail = myCopyAddress(me);
+  const emailOk = isEmail(f.email);
+  const mobile = mobileIL(f.phone);
+  const mainEmail = f.email.trim().toLowerCase();
+  const extra = send.more.filter((x) => x.on && x.v.toLowerCase() !== mainEmail).length;
+  const mailGoes = f.sendEmail && ((send.main && emailOk) || extra > 0 || Boolean(send.addEmail.trim()));
+  const smsGoes = smsReady && f.sendSms && Boolean(mobile);
+  // worth a look, never a stop
+  const notes = [
+    f.email.trim() && !emailOk && t("האימייל לא נראה תקין, ולכן לא יישלח אליו מייל."),
+    f.phone.trim() && !mobile && t("הטלפון אינו נייד, ולכן לא יישלח SMS. הלקוח יזין טלפון בתשלום."),
+    f.taxId.trim() && !taxIdIL(f.taxId) && t("ח.פ / ע.מ לא נראה תקין. הלקוח יוכל לתקן אותו בתשלום."),
+    !mailGoes && !smsGoes && t("הלקוח לא יקבל את הקישור במייל או ב-SMS. אחרי היצירה אפשר להעתיק אותו ולשלוח בעצמך."),
   ].filter(Boolean);
-  // what the form holds, checked: the body for the API, or the first thing to fix
-  const body = (sending) => {
+  // only what would break the request: [the error, the part to open]
+  const checks = () => [
+    !f.clientName.trim() && [t("יש להזין את שם הלקוח"), "client"],
+    meetingError(manual) && [meetingError(manual), null],
+    listPrice.trim() && !(Number(listPrice) > price) && [t("המחיר לפני הנחה צריך להיות גבוה מהמחיר"), "terms"],
+    paymentError(manual) && [paymentError(manual), "terms"],
+  ].filter(Boolean);
+  const body = () => {
     const [first] = checks();
-    if (first) return { error: first[0], step: first[1], more: first[2] };
-    const to = sending ? sendBody(send, { email: f.email, phone: f.phone, mail: f.sendEmail, smsReady, myEmail: me?.crm ? me.email : "" }) : {};
-    if (to.error) return { error: to.error, step: 0 };
-    return { body: { ...f, ...to, contacts: undefined, ...contacts, price: f.price || undefined, listPrice: listPrice.trim(), meetingMinutes: f.meetingMinutes || undefined, pitch: pitchBody(pitch), roi: roiBody(roi), crmClientId: pre.crmClientId || undefined, ...manualBody(manual) } };
+    if (first) return { error: first[0], part: first[1] };
+    const to = mailGoes
+      ? sendBody({ ...send, self: false, main: send.main && emailOk }, { email: emailOk ? f.email : "", phone: "", mail: true, smsReady: false })
+      : { to: [], skipMain: false };
+    if (to.error) return { error: to.error, part: "client" };
+    return {
+      body: {
+        ...f, sendSms: undefined, contacts: undefined, ...contacts,
+        email: emailOk ? f.email.trim() : "", phone: mobile || "",
+        sendEmail: mailGoes, to: to.to, skipMain: to.skipMain, cc: mailGoes && myEmail ? [myEmail] : [], sms: smsGoes ? [mobile] : [],
+        price: f.price || undefined, listPrice: listPrice.trim(), meetingMinutes: f.meetingMinutes || undefined,
+        pitch: pitchBody(pitch), roi: roiUrl ? { url: roiUrl, name: pre.roi?.name || "איפיון ROI", show: false } : null,
+        crmClientId: pre.crmClientId || undefined, ...manualBody(manual),
+      },
+    };
   };
-  const showError = (b) => { if (b.more) setMore(true); if (view === "steps") setStep(b.step ?? 0); setError(b.error); };
+  const showError = (b) => { if (b.part) editPart(b.part); setError(b.error); };
 
   const save = async (e) => {
     e.preventDefault();
     setError("");
-    // in steps, Enter in a field moves on; only the summary sends
-    if (view === "steps" && step < STEPS.length - 1) return setStep(step + 1);
-    const b = body(true);
+    const b = body();
     if (b.error) return showError(b);
     setBusy(true);
     try {
@@ -387,205 +511,96 @@ export function DiscoveryNew() {
   const [looking, setLooking] = useState(false);
   const look = async () => {
     setError("");
-    const b = body(false);
+    const b = body();
     if (b.error) return showError(b);
     setLooking(true);
     try { setPreview((await api("sales/discovery?preview=1", { method: "POST", body: b.body })).view); } catch (err) { setError(errorText(err)); }
     setLooking(false);
   };
 
-  // what the closed "show more" line says: the values the request goes out with unless they are changed
-  const minutes = f.meetingMinutes || def?.meetingMinutes || 60;
-  const priceText = listPrice.trim() && Number(listPrice) > price ? t('מחיר {price} + מע"מ, במקום {list}', { price: nis(price), list: nis(Number(listPrice)) }) : t('מחיר {price} + מע"מ', { price: nis(price) });
-  const kind = payKind(manual);
-  const moreSummary = `${priceText} · ${t("פגישה של {n} דקות", { n: minutes })}`;
-  // the plan's link came with the client from the CRM: it is part of what goes out, so it stays in view
-  const roiGiven = Boolean(pre.roi?.url);
+  const minutes = (!manual.showBooking && manual.meetingMinutes) || f.meetingMinutes || def?.meetingMinutes || 60;
+  const priceText = listPrice.trim() && Number(listPrice) > price ? t('{price} + מע"מ, במקום {list}', { price: nis(price), list: nis(Number(listPrice)) }) : t('{price} + מע"מ', { price: nis(price) });
+  const payText = payKind(manual) === "link" ? t("בכרטיס אשראי בקישור") : `${payMethodLabel(manual.paymentMethod)} · ${manual.paymentStatus === "paid" ? t("שולם") : t("עוד לא שילם")}`;
 
-  // ---- the parts of the form, shared by both layouts ----
-  const clientPart = (<>
-    <div className="grid gap-4 sm:grid-cols-2">
-      <FieldRow label={t("שם הלקוח *")}><Input value={f.clientName} onChange={set("clientName")} /></FieldRow>
-      <FieldRow label={t("חברה")}><Input value={f.companyName} onChange={set("companyName")} /></FieldRow>
-    </div>
-    {/* who gets the link is chosen right where the address and the phone are */}
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <label htmlFor="client-email" className="text-sm font-medium">{t("אימייל")}</label>
-        <label className="flex items-center gap-2 text-sm"><Switch checked={f.sendEmail} onCheckedChange={(v) => setF((s) => ({ ...s, sendEmail: v }))} />{t("לשלוח ללקוח מייל עם הקישור")}</label>
-      </div>
-      <EmailOffNote on={f.sendEmail} email={f.email} />
-      <SendEmails s={send} onChange={setSend} email={f.email} mail={f.sendEmail} me={me}
-        input={<Input id="client-email" value={f.email} onChange={set("email")} type="email" dir="ltr" />} />
-    </div>
-    <div className="space-y-2">
-      <FieldRow label={t("טלפון")}><Input value={f.phone} onChange={set("phone")} type="tel" dir="ltr" /></FieldRow>
-      <SendPhones s={send} onChange={setSend} phone={f.phone} smsReady={smsReady} />
-    </div>
-    {known?.from && <p className="text-xs text-muted-foreground">{known.from.deal ? t("שדות שהיו ריקים מולאו מהזמנה מס' {n} של הלקוח. אפשר לשנות.", { n: known.from.deal }) : t("שדות שהיו ריקים מולאו מבקשת האיפיון של הלקוח. אפשר לשנות.")}</p>}
-  </>);
-  const roiPart = (
-    <div className="space-y-2">
-      <p className="text-sm font-medium">{t("איפיון ROI מהשיחה")}</p>
-      <RoiFields r={roi} onChange={setRoi} />
-    </div>
-  );
-  const pitchPart = (
-    <div className="space-y-2">
-      <p className="text-sm font-medium">{t("משפטי מפתח בראש העמוד")}</p>
-      <PitchFields p={pitch} onChange={setPitch} roiUrl={roiError(roi) ? "" : roi.url.trim()} auto />
-    </div>
-  );
-  const notePart = <FieldRow label={t("הערה אישית ללקוח")} hint={t("מופיעה בראש העמוד. למשל: מה סיכמנו בשיחה")}><Textarea value={f.note} onChange={set("note")} rows={3} /></FieldRow>;
-  const minutesPart = <FieldRow label={t("אורך הפגישה (דקות)")}><Input value={f.meetingMinutes} onChange={set("meetingMinutes")} inputMode="numeric" dir="ltr" placeholder={String(def?.meetingMinutes ?? 60)} /></FieldRow>;
-  const pricePart = (<>
-    <FieldRow label={t('מחיר לפני מע"מ')} hint={t('{amount} כולל מע"מ', { amount: nis(Math.round(price * (1 + vat / 100) * 100) / 100) })}>
-      <Input value={f.price} onChange={set("price")} inputMode="decimal" dir="ltr" placeholder={String(def?.defaultPrice ?? "")} />
-    </FieldRow>
-    <FieldRow label={t("מחיר לפני הנחה")} hint={t("יופיע מחוק ליד המחיר, במייל ובעמוד. ריק = בלי")}>
-      <Input value={listPrice} onChange={set("listPrice")} inputMode="decimal" dir="ltr" />
-    </FieldRow>
-  </>);
-  const taxPart = <FieldRow label={t("ח.פ / ע.מ")} hint={kind === "link" ? t("לחשבונית; הלקוח יכול לשנות בתשלום") : t("לחשבונית")}><Input value={f.taxId} onChange={set("taxId")} dir="ltr" /></FieldRow>;
-  const meetingPart = <MeetingFields m={manual} onChange={setManual} minutesHint={String(minutes)} />;
-  const paymentPart = <PaymentFields m={manual} onChange={setManual} />;
-  const contactsPart = (
-    <div className="space-y-2">
-      <p className="text-sm font-medium">{t("אנשי הקשר שלנו")}</p>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FieldRow label={t("ראש צוות אחראי")} hint={t("מופיע במייל הסיכום אחרי קביעת הפגישה")}>
-          <div className="space-y-2"><Input value={contacts.leadName} onChange={setContact("leadName")} aria-label={t("שם ראש הצוות")} /><Input value={contacts.leadPhone} onChange={setContact("leadPhone")} type="tel" dir="ltr" aria-label={t("טלפון ראש הצוות")} /></div>
-        </FieldRow>
-        <FieldRow label={t("איש מכירות")}>
-          <div className="space-y-2"><Input value={contacts.salesName} onChange={setContact("salesName")} aria-label={t("שם איש המכירות")} /><Input value={contacts.salesPhone} onChange={setContact("salesPhone")} type="tel" dir="ltr" aria-label={t("טלפון איש המכירות")} /></div>
-        </FieldRow>
-        <FieldRow label={t("מנהלת משרד")}>
-          <div className="space-y-2"><Input value={contacts.officeName} onChange={setContact("officeName")} aria-label={t("שם מנהלת המשרד")} placeholder={t("שם (לא חובה)")} /><Input value={contacts.officePhone} onChange={setContact("officePhone")} type="tel" dir="ltr" aria-label={t("טלפון מנהלת המשרד")} /></div>
-        </FieldRow>
-      </div>
-    </div>
-  );
-  const errorBox = error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>;
-  const submit = (
-    <div className="flex flex-wrap gap-2">
-      <Button type="submit" disabled={busy}>{busy ? t("יוצר...") : t("יצירת קישור ושליחה")}</Button>
-      <PreviewButton onClick={look} busy={looking} />
-    </div>
-  );
-
-  // ---- steps: what each step says on the summary, and its dot (error, worth a look, or done) ----
-  const meetingText = manual.showBooking ? t("הלקוח קובע דרך הקישור")
-    : manual.meetingDate && manual.meetingTime ? t("נקבעה ידנית · {date} {time} · {n} דקות", { date: manual.meetingDate.split("-").reverse().join("."), time: manual.meetingTime, n: manual.meetingMinutes || minutes }) : t("נקבעה ידנית · חסר מועד");
-  const payText = kind === "link" ? t("בכרטיס אשראי בקישור") : `${payMethodLabel(manual.paymentMethod)} · ${manual.paymentStatus === "paid" ? t("שולם") : t("עוד לא שילם")}`;
-  // the numbers the text message goes to, as sendBody picks them
-  const smsCount = smsReady ? new Set([...(send.smsMain && mobileIL(f.phone) ? [mobileIL(f.phone)] : []), ...send.phones.filter((x) => x.on).map((x) => x.v)]).size : 0;
-  const sendText = [f.sendEmail && f.email ? f.email : t("בלי מייל"), smsCount ? t("SMS ל-{n} מספרים", { n: smsCount }) : null].filter(Boolean).join(" · ");
-  const errs = checks();
-  // worth a look: nothing goes out to the client
-  const warn = [!(f.sendEmail && f.email) && !smsCount ? 0 : null];
-  const toneOf = (i) => (errs.some((e) => e[1] === i) ? "error" : warn.includes(i) ? "warn" : "ok");
-  const summaryRows = [
-    [0, t("לקוח"), [f.clientName, f.companyName].filter(Boolean).join(" · ")],
-    [0, t("נשלח ב"), sendText],
-    [1, t("כותרת בעמוד"), pitch.headline || t("פתיחה רגילה")],
-    [1, t("איפיון ROI"), roi.url.trim() ? (roi.show ? t("מצורף לעמוד של הלקוח") : t("לא מוצג ללקוח")) : t("בלי")],
-    [2, t("פגישה"), meetingText],
-    [2, t("קישור לפגישה"), !manual.showBooking && manual.meetUrl.trim() ? <span dir="ltr">{manual.meetUrl}</span> : null],
-    [3, t("מחיר"), priceText],
-    [3, t("תשלום"), payText],
-    [4, t("ראש צוות"), contacts.leadName],
-  ].filter(([, , v]) => v);
-  const stepContent = [
-    clientPart,
-    <>{roiPart}{pitchPart}{notePart}</>,
-    // a meeting sales sets has its own length field
-    <>{manual.showBooking && minutesPart}{meetingPart}</>,
-    <><div className="grid gap-4 sm:grid-cols-2">{pricePart}{taxPart}</div>{paymentPart}</>,
-    contactsPart,
-    <>
-      <dl className="divide-y divide-border text-sm">
-        {summaryRows.map(([s, k, v]) => (
-          <div key={k} className="flex items-center gap-3 py-2">
-            <dt className="w-28 shrink-0 text-muted-foreground">{k}</dt>
-            <dd className="min-w-0 flex-1 break-words">{v}</dd>
-            <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => setStep(s)}>{t("עריכה")}</Button>
+  // ---- the parts ----
+  const clientPart = (
+    <Part title={t("הלקוח")} editing={open.client} onEdit={() => editPart("client")} onDone={f.clientName.trim() ? () => editPart("client", false) : null}
+      view={<>
+        <Facts rows={[
+          [t("שם"), f.clientName], [t("חברה"), f.companyName], [t("אימייל"), f.email, "ltr"], [t("טלפון"), f.phone, "ltr"],
+          ...(f.taxId.trim() ? [[t("ח.פ / ע.מ"), f.taxId, "ltr"]] : []),
+        ]} />
+        {known?.from && <p className="text-xs text-muted-foreground">{known.from.deal ? t("שדות שהיו ריקים מולאו מהזמנה מס' {n} של הלקוח.", { n: known.from.deal }) : t("שדות שהיו ריקים מולאו מבקשת האיפיון של הלקוח.")}</p>}
+      </>}
+      footer={
+        <div className="mt-3 space-y-2 border-t border-border pt-3">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+            <label className="flex items-center gap-2"><Switch checked={f.sendEmail} onCheckedChange={(v) => setF((s) => ({ ...s, sendEmail: v }))} />{t("מייל ללקוח")}{extra > 0 && <span className="text-muted-foreground">{t("(+{n} כתובות)", { n: extra })}</span>}</label>
+            {smsReady && <label className="flex items-center gap-2"><Switch checked={f.sendSms} onCheckedChange={(v) => setF((s) => ({ ...s, sendSms: v }))} />{t("SMS ללקוח")}</label>}
+            {mailGoes && myEmail && <span className="text-xs text-muted-foreground">{t("עותק יגיע אליך")} <span dir="ltr">{myEmail}</span></span>}
           </div>
-        ))}
-      </dl>
-      {!manual.showBooking && manual.sendSummary && <p className="text-xs text-muted-foreground">{t("הלקוח יקבל גם סיכום הזמנה במייל וב-SMS: מועד, משך, קישור לפגישה, מחיר ומצב התשלום.")}</p>}
-    </>,
-  ];
-  const last = STEPS.length - 1;
+          {notes.map((n) => <Warn key={n}>{n}</Warn>)}
+        </div>
+      }>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FieldRow label={t("שם הלקוח *")}><Input value={f.clientName} onChange={set("clientName")} /></FieldRow>
+        <FieldRow label={t("חברה")}><Input value={f.companyName} onChange={set("companyName")} /></FieldRow>
+        <FieldRow label={t("אימייל")}><Input value={f.email} onChange={set("email")} type="email" dir="ltr" /></FieldRow>
+        <FieldRow label={t("טלפון נייד")}><Input value={f.phone} onChange={set("phone")} type="tel" dir="ltr" /></FieldRow>
+        <FieldRow label={t("ח.פ / ע.מ")} hint={t("לחשבונית; הלקוח יכול לשנות בתשלום")}><Input value={f.taxId} onChange={set("taxId")} dir="ltr" /></FieldRow>
+      </div>
+      {f.sendEmail && <SendEmails s={send} onChange={setSend} email={f.email} me={me} noSelf />}
+    </Part>
+  );
+  const termsPart = (
+    <Part title={t("מחיר, תשלום ואנשי קשר")} editing={open.terms} onEdit={() => editPart("terms")} onDone={() => editPart("terms", false)}
+      view={<p className="text-sm">{[priceText, t("פגישה של {n} דקות", { n: minutes }), payText, contacts.leadName && t("ראש צוות: {name}", { name: contacts.leadName })].filter(Boolean).join(" · ")}</p>}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FieldRow label={t('מחיר לפני מע"מ')} hint={t('{amount} כולל מע"מ', { amount: nis(Math.round(price * (1 + vat / 100) * 100) / 100) })}>
+          <Input value={f.price} onChange={set("price")} inputMode="decimal" dir="ltr" placeholder={String(def?.defaultPrice ?? "")} />
+        </FieldRow>
+        <FieldRow label={t("מחיר לפני הנחה")} hint={t("יופיע מחוק ליד המחיר. ריק = בלי")}>
+          <Input value={listPrice} onChange={set("listPrice")} inputMode="decimal" dir="ltr" />
+        </FieldRow>
+        {manual.showBooking && <FieldRow label={t("אורך הפגישה (דקות)")}><Input value={f.meetingMinutes} onChange={set("meetingMinutes")} inputMode="numeric" dir="ltr" placeholder={String(def?.meetingMinutes ?? 60)} /></FieldRow>}
+      </div>
+      <PaymentFields m={manual} onChange={setManual} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <FieldRow label={t("ראש צוות אחראי")}><div className="space-y-2"><Input value={contacts.leadName} onChange={setContact("leadName")} aria-label={t("שם ראש הצוות")} /><Input value={contacts.leadPhone} onChange={setContact("leadPhone")} type="tel" dir="ltr" aria-label={t("טלפון ראש הצוות")} /></div></FieldRow>
+        <FieldRow label={t("איש מכירות")}><div className="space-y-2"><Input value={contacts.salesName} onChange={setContact("salesName")} aria-label={t("שם איש המכירות")} /><Input value={contacts.salesPhone} onChange={setContact("salesPhone")} type="tel" dir="ltr" aria-label={t("טלפון איש המכירות")} /></div></FieldRow>
+        <FieldRow label={t("מנהלת משרד")}><div className="space-y-2"><Input value={contacts.officeName} onChange={setContact("officeName")} aria-label={t("שם מנהלת המשרד")} placeholder={t("שם (לא חובה)")} /><Input value={contacts.officePhone} onChange={setContact("officePhone")} type="tel" dir="ltr" aria-label={t("טלפון מנהלת המשרד")} /></div></FieldRow>
+      </div>
+    </Part>
+  );
 
-  // full screen in the CRM: a wider page, the parts side by side
-  const cols = full ? "grid items-start gap-x-8 gap-y-5 lg:grid-cols-2 [&>*]:min-w-0" : "space-y-4";
   return (
     <div className={full ? "mx-auto max-w-6xl" : "max-w-2xl"}>
       {!inCrm && <Link to="/sales/discovery" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4 ltr:-scale-x-100" />{t("בקשות איפיון")}</Link>}
-      <PageHeader title={t("בקשת איפיון חדשה")} subtitle={t("הלקוח יקבל קישור לעמוד הספרינט.")}>
-        <div className="flex flex-wrap items-center gap-2">
-          <div role="radiogroup" aria-label={t("תצוגה")} className="inline-flex rounded-lg border border-border p-0.5 text-sm">
-            {[["page", t("רגיל")], ["steps", t("בשלבים")]].map(([k, l]) => (
-              <button key={k} type="button" role="radio" aria-checked={view === k} onClick={() => setView(k)}
-                className={`rounded-md px-3 py-1 ${view === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
-            ))}
-          </div>
-          {inCrm && (
-            <Button type="button" size="sm" variant="outline" onClick={toggleFull} aria-pressed={full}>
-              {full ? <Minimize2 className="ms-1 h-4 w-4" /> : <Maximize2 className="ms-1 h-4 w-4" />}{full ? t("הקטנה") : t("מסך מלא")}
-            </Button>
-          )}
-        </div>
+      <PageHeader title={t("בקשת איפיון חדשה")} subtitle={t("בדקו את הפרטים ושלחו. הלקוח יקבל קישור לעמוד הספרינט.")}>
+        {inCrm && (
+          <Button type="button" size="sm" variant="outline" onClick={toggleFull} aria-pressed={full}>
+            {full ? <Minimize2 className="ms-1 h-4 w-4" /> : <Maximize2 className="ms-1 h-4 w-4" />}{full ? t("הקטנה") : t("מסך מלא")}
+          </Button>
+        )}
       </PageHeader>
-      {view === "steps" ? (
-        <form onSubmit={save} className="space-y-5 rounded-2xl border border-border bg-card p-5">
-          <ol className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-            {STEPS.map((s, i) => {
-              const tone = toneOf(i);
-              return (
-                <li key={s}>
-                  <button type="button" onClick={() => setStep(i)} aria-current={step === i ? "step" : undefined} className="flex w-full flex-col items-center gap-1 text-center text-xs">
-                    <span className={`flex h-7 w-7 items-center justify-center rounded-full ${step === i ? "bg-primary text-primary-foreground" : i === last ? "bg-secondary text-muted-foreground" : STEP_TONE[tone]}`}>
-                      {step === i || i === last ? i + 1 : tone === "ok" ? <Check className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-                    </span>
-                    <span className={step === i ? "font-medium" : "text-muted-foreground"}>{s}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-          <h2 className="text-base font-semibold">{STEPS[step]}</h2>
-          <div className={step === last ? "space-y-4" : cols}>{stepContent[step]}</div>
-          {errorBox}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {step === last ? submit : <Button type="submit">{t("המשך")}</Button>}
-            {step > 0 && <Button type="button" variant="ghost" onClick={() => setStep(step - 1)}>{t("חזרה")}</Button>}
+      <form onSubmit={save} className="space-y-4 rounded-2xl border border-border bg-card p-4">
+        <div className={full ? "grid items-start gap-4 lg:grid-cols-2 [&>*]:min-w-0" : "space-y-4"}>
+          <div className="space-y-4">
+            {clientPart}
+            <PitchCard p={pitch} onChange={setPitch} roiUrl={roiUrl} note={f.note} onNote={(v) => setF((s) => ({ ...s, note: v }))} />
           </div>
-        </form>
-      ) : (
-        <form onSubmit={save} className="space-y-5 rounded-2xl border border-border bg-card p-5">
-          <div className={full ? "grid items-start gap-8 lg:grid-cols-2 [&>*]:min-w-0" : "space-y-5"}>
-            <div className="space-y-5">
-              {clientPart}
-              {roiGiven && roiPart}
-              {pitchPart}
-            </div>
-            {/* who sets the meeting and how the client pays: always in view */}
-            <div className="space-y-5">
-              {meetingPart}
-              {paymentPart}
-            </div>
+          <div className="space-y-4">
+            {/* who sets the meeting: always in view */}
+            <MeetingFields m={manual} onChange={setManual} minutesHint={String(minutes)} />
+            {termsPart}
           </div>
-          <MoreFields open={more} onToggle={() => setMore((v) => !v)} summary={moreSummary}>
-            <div className="grid gap-4 sm:grid-cols-2">{pricePart}{minutesPart}{taxPart}</div>
-            {notePart}
-            {!roiGiven && roiPart}
-            {contactsPart}
-          </MoreFields>
-          {errorBox}
-          {submit}
-        </form>
-      )}
+        </div>
+        {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={busy}>{busy ? t("יוצר...") : t("יצירת קישור ושליחה")}</Button>
+          <PreviewButton onClick={look} busy={looking} />
+        </div>
+      </form>
       {preview && <PreviewDialog kind="discovery" view={preview} onClose={() => setPreview(null)} />}
     </div>
   );
@@ -631,14 +646,13 @@ export function DiscoveryDetail() {
       {preview && <PreviewDialog kind="discovery" url={x.url} onClose={() => setPreview(false)} />}
 
       <div className="grid gap-5 md:grid-cols-2">
-        <Card title={t("פרטים")} actions={!x.paidAt && x.status !== "canceled" && <Button size="sm" variant="ghost" onClick={() => setEdit({ roi: roiFrom(x.roi), clientName: x.clientName, companyName: x.companyName || "", email: x.email || "", phone: x.phone || "", taxId: x.taxId || "", price: String(x.price), listPrice: x.listPrice ? String(x.listPrice) : "", leadName: x.contacts?.lead?.name || "", leadPhone: x.contacts?.lead?.phone || "", salesName: x.contacts?.sales?.name || "", salesPhone: x.contacts?.sales?.phone || "", officeName: x.contacts?.office?.name || "", officePhone: x.contacts?.office?.phone || "", note: x.note || "", pitch: pitchFrom(x) })}>{t("עריכה")}</Button>}>
+        <Card title={t("פרטים")} actions={!x.paidAt && x.status !== "canceled" && <Button size="sm" variant="ghost" onClick={() => setEdit({ clientName: x.clientName, companyName: x.companyName || "", email: x.email || "", phone: x.phone || "", taxId: x.taxId || "", price: String(x.price), listPrice: x.listPrice ? String(x.listPrice) : "", leadName: x.contacts?.lead?.name || "", leadPhone: x.contacts?.lead?.phone || "", salesName: x.contacts?.sales?.name || "", salesPhone: x.contacts?.sales?.phone || "", officeName: x.contacts?.office?.name || "", officePhone: x.contacts?.office?.phone || "", note: x.note || "", pitch: pitchFrom(x) })}>{t("עריכה")}</Button>}>
           {edit ? (
-            <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); await act({ action: "update", ...edit, pitch: pitchBody(edit.pitch), roi: roiBody(edit.roi) }, t("נשמר")); setEdit(null); }}>
+            <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); await act({ action: "update", ...edit, pitch: pitchBody(edit.pitch) }, t("נשמר")); setEdit(null); }}>
               {[["clientName", t("שם")], ["companyName", t("חברה")], ["email", t("אימייל")], ["phone", t("טלפון")], ["taxId", t("ח.פ")], ["price", t('מחיר לפני מע"מ')], ["listPrice", t("מחיר לפני הנחה (ריק = בלי)")], ["leadName", t("ראש צוות אחראי")], ["leadPhone", t("טלפון ראש הצוות")], ["salesName", t("איש מכירות")], ["salesPhone", t("טלפון איש המכירות")], ["officeName", t("מנהלת משרד")], ["officePhone", t("טלפון מנהלת המשרד")]].map(([k, l]) => (
                 <FieldRow key={k} label={l}><Input value={edit[k]} onChange={(e) => setEdit((s) => ({ ...s, [k]: e.target.value }))} dir={["email", "phone", "taxId", "price", "listPrice", "leadPhone", "salesPhone", "officePhone"].includes(k) ? "ltr" : undefined} /></FieldRow>
               ))}
-              <div className="space-y-2"><p className="text-sm font-medium">{t("איפיון ROI מהשיחה")}</p><RoiFields r={edit.roi} onChange={(v) => setEdit((s) => ({ ...s, roi: v }))} /></div>
-              <div className="space-y-2"><p className="text-sm font-medium">{t("משפטי מפתח בראש העמוד")}</p><PitchFields p={edit.pitch} onChange={(v) => setEdit((s) => ({ ...s, pitch: v }))} roiUrl={edit.roi.url.trim()} /></div>
+              <div className="space-y-2"><p className="text-sm font-medium">{t("משפטי מפתח בראש העמוד")}</p><PitchFields p={edit.pitch} onChange={(v) => setEdit((s) => ({ ...s, pitch: v }))} roiUrl={x.roi?.url || ""} /></div>
               <FieldRow label={t("הערה")}><Textarea value={edit.note} onChange={(e) => setEdit((s) => ({ ...s, note: e.target.value }))} rows={3} /></FieldRow>
               <div className="flex gap-2"><Button type="submit" size="sm">{t("שמירה")}</Button><Button type="button" size="sm" variant="ghost" onClick={() => setEdit(null)}>{t("ביטול")}</Button></div>
             </form>
@@ -655,7 +669,7 @@ export function DiscoveryDetail() {
               [t("מנהלת משרד"), (x.contacts?.office?.name || x.contacts?.office?.phone) && [x.contacts.office.name, x.contacts.office.phone].filter(Boolean).join(" · ")],
               x.pitch && [t("כותרת בעמוד"), x.pitch.headline],
               x.pitch?.lines?.length > 0 && [t("משפטים"), <ul className="list-disc space-y-0.5 ps-4">{x.pitch.lines.map((l) => <li key={l}>{l}</li>)}</ul>],
-              x.roi && [t("איפיון ROI"), <><a href={x.roi.url} target="_blank" rel="noreferrer" className="text-primary underline">{t("פתיחה")}</a> · {x.roi.show ? t("מצורף לעמוד של הלקוח") : t("לא מוצג ללקוח")}</>],
+              x.roi && [t("איפיון ROI"), <><a href={x.roi.url} target="_blank" rel="noreferrer" className="text-primary underline">{t("פתיחה")}</a> · {t("לשימוש פנימי, לא מוצג ללקוח")}</>],
               [t("הערה"), x.note],
               [t("נוצר"), `${dateTime(x.createdAt)} · ${x.createdBy || ""}`],
               [t("נצפה"), x.viewedAt && dateTime(x.viewedAt)],

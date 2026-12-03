@@ -13,7 +13,7 @@
 //          to: more of the client's addresses for the invite; cc: copies (the sender, the office)
 //          sms: mobile numbers that get the link in a text message (api/_lib/sms.js)
 //          crmClientId: the client's card in the CRM this request was made from (api/_lib/crm.js)
-//          roi { url, name, show }: the ROI plan from the sales call; show puts a link to it on the client's page
+//          roi { url, name }: the ROI plan from the sales call, kept for the team (it writes the key lines); never on the client's page
 //   POST   ?preview=1   the same body -> { view }: the client's page as it would look, nothing saved
 //   PATCH  ?id= { action: "cancel" | "mark_paid" | "send_email" | "update" | "manual", ...fields }
 //     manual { showBooking, showPayment, meetingStart ("YYYY-MM-DDTHH:MM" Israel time, or ISO), meetingMinutes, meetUrl,
@@ -77,12 +77,12 @@ export function discoveryRow(r, base) {
   };
 }
 
-// { url, name, show } as sales left it -> the stored JSON, or null. Only an https link is kept.
+// { url, name } as sales left it -> the stored JSON, or null. Only an https link is kept; it is never shown to the client.
 export function roiOf(v) {
   if (!v || typeof v !== "object") return null;
   const url = str(v.url, 500);
   if (!/^https:\/\/[^\s"'<>]+$/.test(url)) return null;
-  return JSON.stringify({ url, name: str(v.name, 120) || "איפיון ROI", show: v.show !== false });
+  return JSON.stringify({ url, name: str(v.name, 120) || "איפיון ROI", show: false });
 }
 
 // the invite by email (the client's main address, more of their addresses, copies) and by text message
