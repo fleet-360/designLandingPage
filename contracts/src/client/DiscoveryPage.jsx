@@ -260,6 +260,7 @@ function Offer({ d, canBook, canPay, onGo }) {
                   ) : <div className="yours">{t("המחיר")}</div>}
                   <div className="p999 num" style={{ "--em": priceEm(nis(p.price)) }}>{nis(p.price)}</div>
                   <div className="vat">{t('+ מע"מ')}</div>
+                  {d.noPayment && <div className="nopay">{t("ללא תשלום")}</div>}
                   {p.deal && <div className="svb">{tNum("חוסכים {n}", nis(p.save))}</div>}
                 </div>
                 <Barcode />
@@ -776,6 +777,7 @@ function Booked({ d }) {
           <p className="for"><Ticket className="h-4 w-4" aria-hidden="true" />{d.title} · {[d.clientName, d.companyName].filter(Boolean).join(", ")}</p>
           <h1 className="hd">{m ? t("הפגישה נקבעה") : t("התשלום התקבל")}</h1>
           {m && <p className="sub" style={{ marginTop: 12, fontWeight: 800 }}>{meetingTime(m.start)} · {t("{n} דקות", { n: d.meetingMinutes })}</p>}
+          {d.noPayment && <p className="sub" style={{ marginTop: 6 }}>{t('{price} + מע"מ', { price: nis(d.price) })} <span className="nopay">{t("ללא תשלום")}</span></p>}
         </div>
       </header>
       <div className="wrap" style={{ paddingBottom: 60 }}>

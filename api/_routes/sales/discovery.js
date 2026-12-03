@@ -16,15 +16,19 @@
 //          roi { url, name, show }: the ROI plan from the sales call; show puts a link to it on the client's page
 //   POST   ?preview=1   the same body -> { view }: the client's page as it would look, nothing saved
 //   PATCH  ?id= { action: "cancel" | "mark_paid" | "send_email" | "update" | "manual", ...fields }
-//     manual { showBooking, showPayment, meetingStart ("YYYY-MM-DDTHH:MM" Israel time, or ISO), meetingMinutes,
-//              paymentMethod, paymentStatus ("paid" | "pending"), paidOn (YYYY-MM-DD), paymentNote }
-//            a meeting or a payment arranged outside the client's page; editable later
+//     manual { showBooking, showPayment, meetingStart ("YYYY-MM-DDTHH:MM" Israel time, or ISO), meetingMinutes, meetUrl,
+//              paymentMethod, paymentStatus ("paid" | "pending"), paidOn (YYYY-MM-DD), paymentNote, sendSummary }
+//            a meeting or a payment arranged outside the client's page; editable later.
+//            paymentMethod "none": the spec request is not paid ("ללא תשלום"), a marker, not "paid" nor "free";
+//            it can still be marked paid later (another method and "paid", or mark_paid).
+//            sendSummary (default true): when sales sets or moves the meeting, the client gets the order summary
+//            by email and text message (on POST, to the same addresses and numbers as the link)
 import { HttpError, json, origin, readJson, route } from "../../_lib/http.js";
 import { query } from "../../_lib/db.js";
 import { requireSales } from "../../_lib/auth.js";
 import { uuidParam } from "../../_lib/sign.js";
 import { ccOf, events, getSettings, isEmail, logEvent, mailsFor, markDiscoveryPaid, money, newToken, sendMail, str, toOf } from "../../_lib/sales.js";
-import { discoveryInviteMail, discoveryInviteSms } from "../../_lib/sales-mail.js";
+import { discoveryBookedMail, discoveryInviteMail, discoveryInviteSms, discoveryOrderSms, noPayment } from "../../_lib/sales-mail.js";
 import { phonesOf, sendSms, smsConfigured, smsFor } from "../../_lib/sms.js";
 import { discoveryView } from "./discovery-public.js";
 import { israelDate, withVat } from "../../_lib/sales-calc.js";
@@ -69,6 +73,7 @@ export function discoveryRow(r, base) {
     showPayment: r.show_payment !== false,
     manualMeeting: r.booking_status === "manual",
     paymentMethod: r.payment_method || null,
+    noPayment: noPayment(r),
     paymentNote: r.payment_note || null,
     crmClientId: r.crm_client_id || null,
     roi: r.roi || null,
@@ -101,7 +106,8 @@ async function sendInvite(d, b, settings, url) {
   return out;
 }
 
-export const PAY_METHODS = ["transfer", "bit", "card", "check", "cash", "other"];
+// none: not paid, by sales's choice ("ללא תשלום")
+export const PAY_METHODS = ["transfer", "bit", "card", "check", "cash", "other", "none"];
 
 // "2026-11-24T10:00" (Israel time, from the admin's date and time fields) or a full ISO time -> Date
 function meetingStartOf(v) {
@@ -120,12 +126,16 @@ function checkManual(b, d = null) {
   const method = b.paymentMethod !== undefined ? String(b.paymentMethod || "") : d?.payment_method;
   if (!showPayment && !PAY_METHODS.includes(method)) throw new HttpError(400, "bad_payment_method");
   if (b.paymentStatus !== undefined && !["paid", "pending"].includes(b.paymentStatus)) throw new HttpError(400, "bad_payment_status");
+  // "no payment" is a marker that it is not paid: marking it paid takes a real method
+  if (!showPayment && method === "none" && b.paymentStatus === "paid") throw new HttpError(400, "bad_payment_method");
+  if (b.meetUrl && !/^https:\/\/[^\s"'<>]+$/.test(String(b.meetUrl))) throw new HttpError(400, "bad_meet_url");
   return { showBooking, showPayment, method };
 }
 
 const LINK_BOOKED = ["pending", "confirmed", "invited"];
 
-/** A meeting or a payment arranged outside the client's page (see the header). -> the fresh row */
+/** A meeting or a payment arranged outside the client's page (see the header).
+ *  -> the fresh row; moved: sales set the meeting or changed its time */
 async function applyManual(id, b, user) {
   const d = (await query("SELECT * FROM sales.discovery WHERE id = $1", [id])).rows[0];
   if (d.canceled_at) throw new HttpError(409, "canceled");
@@ -142,9 +152,10 @@ async function applyManual(id, b, user) {
       meeting_start: start, meeting_end: new Date(start.getTime() + minutes * 60000), meeting_minutes: minutes,
       booking_status: "manual", held_until: null,
     });
+    if (b.meetUrl !== undefined) set.meet_url = str(b.meetUrl, 300) || null;
   } else if (d.booking_status === "manual") {
     // back to booking through the page: the typed-in time is dropped
-    Object.assign(set, { meeting_start: null, meeting_end: null, booking_status: null });
+    Object.assign(set, { meeting_start: null, meeting_end: null, booking_status: null, meet_url: null });
   }
 
   let pay = null;   // paid | unpaid | redate
@@ -185,7 +196,22 @@ async function applyManual(id, b, user) {
     ...(after.booking_status === "manual" && { meeting: after.meeting_start.toISOString() }),
     ...(!showPayment && { method: after.payment_method, paid: Boolean(after.paid_at) }),
   });
-  return after;
+  const moved = after.booking_status === "manual" && !(d.booking_status === "manual" && +d.meeting_start === +after.meeting_start);
+  return { row: after, moved };
+}
+
+// the order summary, once sales set the meeting: by email (mail: the addresses) and by text message (phones)
+async function sendSummary(d, settings, url, { mail = [], cc = [], phones = [] }) {
+  const out = { mail: null, sms: null };
+  if (mail.length) {
+    out.mail = await sendMail({ ...discoveryBookedMail(d, settings, { manual: true, url }), to: mail, cc, entity: "discovery", entityId: d.id, kind: "discovery_summary" });
+    await logEvent("discovery", d.id, "email_sent", { kind: "summary", to: mail, sent: out.mail.sent });
+  }
+  if (phones.length) {
+    out.sms = await sendSms({ entity: "discovery", entityId: d.id, kind: "discovery_summary", to: phones, message: discoveryOrderSms(d, settings, url) });
+    await logEvent("discovery", d.id, "sms_sent", { kind: "summary", to: phones, sent: out.sms.sent.length > 0, ...(out.sms.error && { error: out.sms.error }) });
+  }
+  return out;
 }
 
 const CONTACT_KEYS = [["salesName", "sales", "name"], ["salesPhone", "sales", "phone"], ["leadName", "lead", "name"], ["leadPhone", "lead", "phone"], ["officeName", "office", "name"], ["officePhone", "office", "phone"]];
@@ -281,11 +307,18 @@ export default route(["GET", "POST", "PATCH"], async (req, res) => {
       [newToken(), user, f.client_name, f.company_name, f.email, f.phone, f.tax_id, f.price, f.list_price, settings.vatRate, f.note, f.meeting_minutes, f.contacts, f.pitch ?? null,
         str(b.crmClientId, 80) || null, f.roi ?? null]);
     let d = rows[0];
+    let moved = false;
+    if (b.showBooking === false || b.showPayment === false) ({ row: d, moved } = await applyManual(d.id, b, user));
+    // after the manual part, so the CRM hears of a "no payment" request with its first report
     await logEvent("discovery", d.id, "created", { by: user, price: Number(d.price), ...(d.list_price !== null && { listPrice: Number(d.list_price) }) });
-    if (b.showBooking === false || b.showPayment === false) d = await applyManual(d.id, b, user);
     // the link goes out by email, by text message, or both; each only when sales asked for it
-    const out = await sendInvite(b.sendEmail ? d : { ...d, email: null }, b.sendEmail ? b : { sms: b.sms }, settings, `${base}/discovery/${d.token}`);
-    return json(res, 201, { item: discoveryRow(d, base), mail: out.mail, sms: out.sms });
+    const url = `${base}/discovery/${d.token}`;
+    const out = await sendInvite(b.sendEmail ? d : { ...d, email: null }, b.sendEmail ? b : { sms: b.sms }, settings, url);
+    // the meeting sales set: the order summary, to the same addresses and numbers
+    const summary = moved && b.sendSummary !== false
+      ? await sendSummary(d, settings, url, { mail: b.sendEmail ? [...(b.skipMain ? [] : [d.email]), ...toOf(b)].filter(Boolean) : [], cc: ccOf(b), phones: phonesOf(b.sms) })
+      : null;
+    return json(res, 201, { item: discoveryRow(d, base), mail: out.mail, sms: out.sms, summary });
   }
 
   // PATCH
@@ -299,6 +332,8 @@ export default route(["GET", "POST", "PATCH"], async (req, res) => {
     await query("UPDATE sales.discovery SET canceled_at = now(), updated_at = now() WHERE id = $1", [id]);
     await logEvent("discovery", id, "canceled", { by: user });
   } else if (b.action === "mark_paid") {
+    // "no payment" was a marker that it is not paid; the history keeps both steps
+    if (d.payment_method === "none") await query("UPDATE sales.discovery SET payment_method = NULL WHERE id = $1", [id]);
     await markDiscoveryPaid(id, { via: "manual", ref: str(b.ref, 80) || `by ${user}` });
   } else if (b.action === "send_email") {
     // again, to whoever sales picks now: by email (unless emailOff), by text message, or both
@@ -308,7 +343,11 @@ export default route(["GET", "POST", "PATCH"], async (req, res) => {
     const fresh = await query("SELECT * FROM sales.discovery WHERE id = $1", [id]);
     return json(res, 200, { item: discoveryRow(fresh.rows[0], base), mail: sent.mail, sms: sent.sms });
   } else if (b.action === "manual") {
-    await applyManual(id, b, user);
+    const { row, moved } = await applyManual(id, b, user);
+    if (moved && b.sendSummary !== false) {
+      const summary = await sendSummary(row, settings, `${base}/discovery/${row.token}`, { mail: [row.email].filter(Boolean), phones: phonesOf(row.phone) });
+      return json(res, 200, { item: discoveryRow(row, base), summary });
+    }
   } else if (b.action === "update") {
     if (d.paid_at) throw new HttpError(409, "already_paid");
     const f = fields(b, settings, true, d.contacts);

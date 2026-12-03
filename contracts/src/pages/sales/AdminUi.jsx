@@ -120,7 +120,8 @@ export function History({ events = [], mails = [] }) {
   const items = [
     ...events.filter((e) => e.type !== "email_sent").map((e) => ({
       at: e.at, detail: e.detail,
-      text: [EVENT_LABELS[e.type] || e.type, e.type === "visit" && device(e.detail?.userAgent), e.type === "updated" && e.detail?.reopened && t("(חזר לאישור הלקוח)")].filter(Boolean).join(" "),
+      text: [e.type === "sms_sent" && e.detail?.kind === "summary" ? t("נשלח SMS עם סיכום ההזמנה") : EVENT_LABELS[e.type] || e.type, e.type === "visit" && device(e.detail?.userAgent),
+        e.type === "updated" && e.detail?.reopened && t("(חזר לאישור הלקוח)"), e.type === "manual" && e.detail?.method === "none" && t("· ללא תשלום")].filter(Boolean).join(" "),
       sub: e.type === "sms_sent" ? [].concat(e.detail?.to || []).join(", ") : "",
     })),   // emails are listed from the outbox below
     ...mails.map((m) => ({ at: m.at, text: t("מייל: {subject}", { subject: m.subject }), sub: (m.to || []).join(", "), mail: m })),
