@@ -549,7 +549,7 @@ export function DiscoveryNew() {
         <FieldRow label={t("טלפון נייד")}><Input value={f.phone} onChange={set("phone")} type="tel" dir="ltr" /></FieldRow>
         <FieldRow label={t("ח.פ / ע.מ")} hint={t("לחשבונית; הלקוח יכול לשנות בתשלום")}><Input value={f.taxId} onChange={set("taxId")} dir="ltr" /></FieldRow>
       </div>
-      {f.sendEmail && <SendEmails s={send} onChange={setSend} email={f.email} me={me} noSelf />}
+      {f.sendEmail && <SendEmails s={send} onChange={setSend} email={f.email} me={me} askSelf={false} />}
     </Part>
   );
   const termsPart = (

@@ -92,6 +92,8 @@ export default function SalesSettings() {
         <div className="grid gap-3 sm:grid-cols-3">
           <FieldRow label={t('מע"מ %')}><Input {...bind("vatRate", true)} dir="ltr" /></FieldRow>
           <FieldRow label={t("מקדמה ברירת מחדל %")}><Input {...bind("depositPercent", true)} dir="ltr" /></FieldRow>
+          <FieldRow label={t("תשלומים חודשיים אחרי המקדמה")} hint={t("לוח התשלומים שעסקה חדשה מתחילה ממנו")}><Input {...bind("installments", true)} inputMode="numeric" dir="ltr" /></FieldRow>
+          <FieldRow label={t("חודשים עד החיוב החודשי הראשון")} hint={t("בעסקה חדשה: ה-1 בחודש, כך וכך חודשים מיום יצירתה")}><Input {...bind("service.firstChargeMonths", true)} inputMode="numeric" dir="ltr" /></FieldRow>
           <FieldRow label={t("ימים לאיסוף שיקים")}><Input {...bind("checks.pickupDays", true)} dir="ltr" /></FieldRow>
           <FieldRow label={t("שם המוטב")}><Input {...bind("bank.beneficiary")} /></FieldRow>
           <FieldRow label={t("בנק")}><Input {...bind("bank.bank")} /></FieldRow>

@@ -87,9 +87,8 @@ const Tick = ({ checked, onChange, children, onRemove, removeLabel }) => (
 const onEnter = (fn) => (e) => { if (e.key === "Enter") { e.preventDefault(); fn(); } };
 
 /** The client's addresses and the copy to the sender. input: the form's own main email field; then it stands
- *  here in place of the main address, with its tick next to it. mail: is an email going out at all.
- *  noSelf: the form sends the copy to the sender by itself, so there is nothing to ask */
-export function SendEmails({ s, onChange, email, mail = true, me, input, noSelf = false }) {
+ *  here in place of the main address, with its tick next to it. mail: is an email going out at all */
+export function SendEmails({ s, onChange, email, mail = true, me, input, askSelf = true }) {
   const set = (patch) => onChange({ ...s, ...patch });
   const more = s.more.filter((x) => !same(x.v, email));
   const myEmail = me?.crm ? me.email : "";
@@ -126,17 +125,16 @@ export function SendEmails({ s, onChange, email, mail = true, me, input, noSelf 
             <Input value={s.addEmail} onChange={(e) => set({ addEmail: e.target.value })} onKeyDown={onEnter(addEmail)} inputMode="email" dir="ltr" placeholder="name@company.com" aria-label={t("כתובת מייל נוספת")} />
             <Button type="button" variant="outline" onClick={addEmail} disabled={!ready} className="shrink-0"><Plus className="ms-1 h-4 w-4" />{t("הוספת כתובת")}</Button>
           </div>
-          {!noSelf && <>
-          <label className="flex items-center gap-3 pt-1 text-sm">
+          {/* askSelf false: the form decides on the copy to the sender itself (the deal form always sends one) */}
+          {askSelf && <label className="flex items-center gap-3 pt-1 text-sm">
             <Switch checked={s.self} onCheckedChange={(v) => set({ self: v })} />{t("שלח לעצמי")}
             {s.self && myEmail && <span className="text-muted-foreground" dir="ltr">{myEmail}</span>}
-          </label>
-          {s.self && !myEmail && (
+          </label>}
+          {askSelf && s.self && !myEmail && (
             <Input value={s.me} onChange={(e) => set({ me: e.target.value })} type="email" dir="ltr" className="max-w-md"
               placeholder={t("האימייל שלך, למשל sharon@pro-algo.com")} aria-label={t("האימייל שלך")} />
           )}
-          {s.self && me?.crm && !myEmail && <p className="text-xs text-muted-foreground">{t("ב-CRM לא שמור לך אימייל. הזינו אותו כאן, או בקשו להוסיף אותו בניהול הצוות.")}</p>}
-          </>}
+          {askSelf && s.self && me?.crm && !myEmail && <p className="text-xs text-muted-foreground">{t("ב-CRM לא שמור לך אימייל. הזינו אותו כאן, או בקשו להוסיף אותו בניהול הצוות.")}</p>}
         </>
       )}
     </div>
