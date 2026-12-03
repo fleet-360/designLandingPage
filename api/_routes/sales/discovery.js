@@ -19,8 +19,6 @@
 //     manual { showBooking, showPayment, meetingStart ("YYYY-MM-DDTHH:MM" Israel time, or ISO), meetingMinutes, meetUrl,
 //              paymentMethod, paymentStatus ("paid" | "pending"), paidOn (YYYY-MM-DD), paymentNote, sendSummary }
 //            a meeting or a payment arranged outside the client's page; editable later.
-//            paymentMethod "none": the spec request is not paid ("ללא תשלום"), a marker, not "paid" nor "free";
-//            it can still be marked paid later (another method and "paid", or mark_paid).
 //            sendSummary (default true): when sales sets or moves the meeting, the client gets the order summary
 //            by email and text message (on POST, to the same addresses and numbers as the link)
 import { HttpError, json, origin, readJson, route } from "../../_lib/http.js";
@@ -28,7 +26,7 @@ import { query } from "../../_lib/db.js";
 import { requireSales } from "../../_lib/auth.js";
 import { uuidParam } from "../../_lib/sign.js";
 import { ccOf, events, getSettings, isEmail, logEvent, mailsFor, markDiscoveryPaid, money, newToken, sendMail, str, toOf } from "../../_lib/sales.js";
-import { discoveryBookedMail, discoveryInviteMail, discoveryInviteSms, discoveryOrderSms, noPayment } from "../../_lib/sales-mail.js";
+import { discoveryBookedMail, discoveryInviteMail, discoveryInviteSms, discoveryOrderSms } from "../../_lib/sales-mail.js";
 import { phonesOf, sendSms, smsConfigured, smsFor } from "../../_lib/sms.js";
 import { discoveryView } from "./discovery-public.js";
 import { israelDate, withVat } from "../../_lib/sales-calc.js";
@@ -73,7 +71,6 @@ export function discoveryRow(r, base) {
     showPayment: r.show_payment !== false,
     manualMeeting: r.booking_status === "manual",
     paymentMethod: r.payment_method || null,
-    noPayment: noPayment(r),
     paymentNote: r.payment_note || null,
     crmClientId: r.crm_client_id || null,
     roi: r.roi || null,
@@ -106,8 +103,7 @@ async function sendInvite(d, b, settings, url) {
   return out;
 }
 
-// none: not paid, by sales's choice ("ללא תשלום")
-export const PAY_METHODS = ["transfer", "bit", "card", "check", "cash", "other", "none"];
+export const PAY_METHODS = ["transfer", "bit", "card", "check", "cash", "other"];
 
 // "2026-11-24T10:00" (Israel time, from the admin's date and time fields) or a full ISO time -> Date
 function meetingStartOf(v) {
@@ -126,8 +122,6 @@ function checkManual(b, d = null) {
   const method = b.paymentMethod !== undefined ? String(b.paymentMethod || "") : d?.payment_method;
   if (!showPayment && !PAY_METHODS.includes(method)) throw new HttpError(400, "bad_payment_method");
   if (b.paymentStatus !== undefined && !["paid", "pending"].includes(b.paymentStatus)) throw new HttpError(400, "bad_payment_status");
-  // "no payment" is a marker that it is not paid: marking it paid takes a real method
-  if (!showPayment && method === "none" && b.paymentStatus === "paid") throw new HttpError(400, "bad_payment_method");
   if (b.meetUrl && !/^https:\/\/[^\s"'<>]+$/.test(String(b.meetUrl))) throw new HttpError(400, "bad_meet_url");
   return { showBooking, showPayment, method };
 }
@@ -332,8 +326,6 @@ export default route(["GET", "POST", "PATCH"], async (req, res) => {
     await query("UPDATE sales.discovery SET canceled_at = now(), updated_at = now() WHERE id = $1", [id]);
     await logEvent("discovery", id, "canceled", { by: user });
   } else if (b.action === "mark_paid") {
-    // "no payment" was a marker that it is not paid; the history keeps both steps
-    if (d.payment_method === "none") await query("UPDATE sales.discovery SET payment_method = NULL WHERE id = $1", [id]);
     await markDiscoveryPaid(id, { via: "manual", ref: str(b.ref, 80) || `by ${user}` });
   } else if (b.action === "send_email") {
     // again, to whoever sales picks now: by email (unless emailOff), by text message, or both

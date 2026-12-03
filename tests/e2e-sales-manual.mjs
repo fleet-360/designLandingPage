@@ -119,39 +119,33 @@ const h4 = (await api(`sales/discovery?id=${d4.id}`, { method: "PATCH", body: { 
 assert.ok(["pending", "confirmed", "invited"].includes(h4.bookingStatus), h4.bookingStatus);
 assert.equal(h4.meetingStart, s4[0].start);
 
-step("spec request: 'no payment', meeting set by hand -> order summary by email and SMS");
+step("spec request: meeting set by hand, paid by card through the link -> summary with the price, not paid yet");
+// "no payment" is gone: it only meant "not paid yet", which paying through the link already shows
+await api("sales/discovery", { method: "POST", body: { ...client, showPayment: false, paymentMethod: "none" }, expect: 400 });
 let np = (await api("sales/discovery", { method: "POST", body: {
   ...client, sendEmail: true, sms: [client.phone], showBooking: false, meetingStart: `${meetDay}T16:00`, meetUrl: "https://meet.google.com/abc-defg-hij",
-  showPayment: false, paymentMethod: "none",
 } })).item;
-assert.equal(np.noPayment, true);
-assert.equal(np.paidAt, null, "no payment is a marker, never paid");
+assert.equal(np.paidAt, null);
 assert.equal(np.meetUrl, "https://meet.google.com/abc-defg-hij");
 const npMail = await outbox(np.id, "discovery_summary");
 assert.equal(npMail.length, 1, "one order summary email");
-for (const s of ["סיכום ההזמנה", "ללא תשלום", "meet.google.com/abc-defg-hij", "16:00"]) assert.ok(npMail[0].html.includes(s), `the summary has ${s}`);
+for (const s of ["סיכום ההזמנה", "טרם שולם", "meet.google.com/abc-defg-hij", "16:00", "המחיר"]) assert.ok(npMail[0].html.includes(s), `the summary has ${s}`);
+assert.ok(!npMail[0].html.includes("ללא תשלום"));
 const npSms = (await db.query("SELECT body FROM sales.sms WHERE entity_id = $1 AND kind = 'discovery_summary'", [np.id])).rows;
 assert.equal(npSms.length, 1, "one order summary SMS");
-assert.ok(npSms[0].body.includes("ללא תשלום") && npSms[0].body.includes("meet.google.com"), npSms[0].body);
+assert.ok(npSms[0].body.includes("מחיר:") && npSms[0].body.includes("טרם שולם") && npSms[0].body.includes("meet.google.com"), npSms[0].body);
 pub = await api(`sales/discovery-public?token=${tokenOf(np.url)}`);
-assert.equal(pub.noPayment, true);
-assert.equal(pub.payment, null, "the client is not asked to pay");
-// "no payment" cannot be marked paid as such; the time unchanged sends no second summary
-await api(`sales/discovery?id=${np.id}`, { method: "PATCH", body: { action: "manual", paymentStatus: "paid" }, expect: 400 });
+assert.ok(pub.payment, "the client can pay through the link");
+assert.equal(pub.noPayment, undefined);
+// the time unchanged sends no second summary; moving it sends it again, unless sales turns it off
 await api(`sales/discovery?id=${np.id}`, { method: "PATCH", body: { action: "manual", paymentNote: "לקוח אסטרטגי" } });
 assert.equal((await outbox(np.id, "discovery_summary")).length, 1);
-// moving the meeting sends the summary again, unless sales turns it off
 await api(`sales/discovery?id=${np.id}`, { method: "PATCH", body: { action: "manual", meetingStart: `${meetDay}T17:00` } });
 assert.equal((await outbox(np.id, "discovery_summary")).length, 2);
 await api(`sales/discovery?id=${np.id}`, { method: "PATCH", body: { action: "manual", meetingStart: `${meetDay}T17:30`, sendSummary: false } });
 assert.equal((await outbox(np.id, "discovery_summary")).length, 2);
-
-step("spec request: 'no payment' later marked paid");
 np = (await api(`sales/discovery?id=${np.id}`, { method: "PATCH", body: { action: "mark_paid" } })).item;
 assert.ok(np.paidAt);
-assert.equal(np.noPayment, false);
-const npEvents = (await db.query("SELECT type, detail FROM sales.events WHERE entity_id = $1 ORDER BY at", [np.id])).rows;
-assert.ok(npEvents.some((e) => e.type === "manual" && e.detail?.method === "none") && npEvents.some((e) => e.type === "paid"), "the history keeps both steps");
 
 // ---------------- Deal ----------------
 const dealData = {

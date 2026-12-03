@@ -77,7 +77,6 @@
 .dv .dealb { display: inline-flex; align-items: center; gap: 8px; background: var(--acc); color: var(--acc-ink); font-weight: 900; font-size: 20px; border-radius: 12px; padding: 6px 14px; width: max-content; }
 .dv .full { font-size: 14px; color: var(--tk-muted); font-weight: 700; margin-top: 12px; }
 .dv .full s { font-size: 20px; text-decoration-thickness: 2.5px; color: var(--tk-ink); }
-.dv .nopay { display: inline-block; background: #FDE9C8; color: #7A4A05; font-weight: 900; font-size: 14px; border-radius: 10px; padding: 3px 10px; margin-top: 8px; }
 .dv .yours { font-size: 14px; font-weight: 800; margin-top: 10px; }
 .dv .sbody { container-type: inline-size; }
 /* --em is the price's width in em (priceEm in DiscoveryPage.jsx): the price takes the largest size up to 54px that fits the stub */
