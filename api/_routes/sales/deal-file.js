@@ -2,13 +2,18 @@
 // GET /api/sales/deal-file?id=&kind=signed|spec|demo|logo|video        the same for the signed-in admin
 // GET /api/sales/deal-file?draft=&kind=demo|logo|video                 the film of a deal not created yet (admin)
 // demo: the demo film's HTML with its driver (api/_lib/demo-film.js), sandboxed: it runs without an origin,
-// so it can reach neither the page that frames it nor anyone's cookies.
+// so it can reach neither the page that frames it nor anyone's cookies. Gzipped, so a demo of many MB still
+// fits in one answer. A demo stored in more than one part comes to the page part by part instead:
+//   &part=0..n-1  the stored gzip, one part per answer;  &part=scripts  the shim and the driver (JSON)
+// and the page puts it together in a sandboxed frame (contracts/src/client/DemoFilm.jsx).
+import { gzipSync } from "node:zlib";
 import { HttpError, route } from "../../_lib/http.js";
 import { query } from "../../_lib/db.js";
 import { salesIdentity } from "../../_lib/session.js";
 import { uuidParam } from "../../_lib/sign.js";
 import { stampedSpecPdf } from "../../_lib/spec-pdf.js";
-import { demoHtml, VIDEO_PART, withDriver } from "../../_lib/demo-film.js";
+import { FILM_SCRIPTS, VIDEO_PART, withDriver } from "../../_lib/demo-film.js";
+import { demoParts, readDemo } from "./deal-film.js";
 
 // as for /contracts in vercel.json
 const FRAMED_BY = "frame-ancestors 'self' https://*.base44.app https://*.base44.com";
@@ -63,22 +68,56 @@ export default route(["GET"], async (req, res) => {
     if (!d.film?.video) throw new HttpError(404, "not_found");
     return sendVideo(req, res, d.film.video);
   }
+  if (kind === "demo") {
+    const parts = demoParts(d.film);
+    if (!parts.length) throw new HttpError(404, "not_found");
+    const part = q.get("part");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    // the address changes with the file (?v=), so a short private cache is safe
+    res.setHeader("Cache-Control", "private, max-age=600");
+    if (part === "scripts") {
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      return res.end(JSON.stringify(FILM_SCRIPTS));
+    }
+    if (part !== null) {
+      const i = Number(part);
+      if (!Number.isInteger(i) || i < 0 || i >= parts.length) throw new HttpError(404, "not_found");
+      const f = (await query("SELECT data FROM sign.files WHERE id = $1", [parts[i]])).rows[0];
+      if (!f) throw new HttpError(404, "not_found");
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "application/octet-stream");
+      res.setHeader("X-Demo-Parts", String(parts.length));
+      res.setHeader("Content-Length", f.data.length);
+      return res.end(f.data);
+    }
+    const html = await readDemo(d.film);
+    if (!html) throw new HttpError(404, "not_found");
+    const plain = Buffer.from(withDriver(html), "utf8");
+    const gz = /\bgzip\b/.test(String(req.headers["accept-encoding"] || ""));
+    const body = gz ? gzipSync(plain, { level: 6 }) : plain;
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    if (gz) res.setHeader("Content-Encoding", "gzip");
+    res.setHeader("Vary", "Accept-Encoding");
+    res.setHeader("Content-Length", body.length);
+    res.setHeader("Content-Security-Policy", `sandbox allow-scripts; ${FRAMED_BY}`);
+    return res.end(body);
+  }
   // the spec as it was approved and signed, once it was; before that, the one in the deal
   const specId = d.snapshot?.spec?.fileId || d.snapshot?.order?.project?.specFileId || d.data.project?.specFileId;
-  const fileId = { signed: d.signed_pdf_file_id, spec: specId, demo: d.film?.demoFileId, logo: d.film?.logoFileId }[kind];
+  const fileId = { signed: d.signed_pdf_file_id, spec: specId, logo: d.film?.logoFileId }[kind];
   if (!fileId) throw new HttpError(404, "not_found");
   const f = (await query("SELECT name, content_type, data FROM sign.files WHERE id = $1", [fileId])).rows[0];
   if (!f) throw new HttpError(404, "not_found");
-  if (kind === "demo" || kind === "logo") {
-    const body = kind === "demo" ? Buffer.from(withDriver(demoHtml(f.data)), "utf8") : f.data;
+  if (kind === "logo") {
     res.statusCode = 200;
-    res.setHeader("Content-Type", kind === "demo" ? "text/html; charset=utf-8" : f.content_type);
-    res.setHeader("Content-Length", body.length);
+    res.setHeader("Content-Type", f.content_type);
+    res.setHeader("Content-Length", f.data.length);
     // the address changes with the file (?v=), so a short private cache is safe
     res.setHeader("Cache-Control", "private, max-age=600");
     res.setHeader("X-Content-Type-Options", "nosniff");
-    if (kind === "demo") res.setHeader("Content-Security-Policy", `sandbox allow-scripts; ${FRAMED_BY}`);
-    return res.end(body);
+    return res.end(f.data);
   }
   // the spec opens as Appendix B: each page with the strip that says the hours in it are estimates
   if (kind === "spec" && f.content_type === "application/pdf") {

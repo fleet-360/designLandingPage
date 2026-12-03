@@ -13,10 +13,17 @@ const INK = "#3A2418";   // coffee, the client pages' ink (client.css)
 // the film plays faster than the demo's real pace, like a video at 1.5x: the demo's own clock runs at this
 // speed inside the frame (api/_lib/demo-film.js), and the player's pauses shrink with it
 export const SPEED = 1.5;
+// the check sales' screen runs after Claude writes a script: the same film, faster, without pauses for reading
+const CHECK_SPEED = 3;
 const INTRO_MS = 2600 / SPEED;
 const CAMERA_MS = Math.round(900 / SPEED);
+// on a phone the whole 1280px stage is too small to read: the camera follows the cursor, this much closer
+const FOLLOW_K = 2;
+const FOLLOW_BELOW = 700; // the player's width in CSS pixels under which it follows
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// how long a caption must show to be read: about 18 Hebrew characters a second, and never under 2.4 seconds
+const readMs = (caption) => Math.max(2400, 55 * String(caption || "").length);
 const label = (a) => `${a.do}${a.selector ? ` ${a.selector}` : ""}${a.text ? ` "${a.text}"` : ""}`;
 
 // the camera: moves in on rect (frame pixels) by k, keeping the frame covered
@@ -27,6 +34,24 @@ function camera(rect, k) {
   const tx = Math.min(0, Math.max(W - W * k, W / 2 - k * cx));
   const ty = Math.min(0, Math.max(H - H * k, H / 2 - k * cy));
   return `translate(${tx}px,${ty}px) scale(${k})`;
+}
+
+// A demo stored in parts (a large one) cannot come in one answer: its parts are fetched, put together and
+// gunzipped here, the shim and the driver go in as the server puts them in a small demo (withDriver in
+// api/_lib/demo-film.js), and it plays from memory in a frame sandboxed by its attribute.
+async function assemble(url, parts) {
+  const get = (part) => fetch(`${url}&part=${part}`, { credentials: "same-origin" })
+    .then((r) => (r.ok ? r : Promise.reject(new Error(String(r.status)))));
+  const [scripts, ...blobs] = await Promise.all([
+    get("scripts").then((r) => r.json()),
+    ...Array.from({ length: parts }, (_, i) => get(i).then((r) => r.blob())),
+  ]);
+  const html = await new Response(new Blob(blobs).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  const head = /<head[^>]*>/i.exec(html);
+  let out = head ? html.slice(0, head.index + head[0].length) + scripts.shim + html.slice(head.index + head[0].length) : scripts.shim + html;
+  const end = out.toLowerCase().lastIndexOf("</body>");
+  out = end >= 0 ? out.slice(0, end) + scripts.driver + out.slice(end) : out + scripts.driver;
+  return URL.createObjectURL(new Blob([out], { type: "text/html" }));
 }
 
 // The client's logo, read once: as a data URL (the sandboxed demo cannot load our addresses itself) and what
@@ -76,12 +101,14 @@ const onDark = (info) => (info?.transparent
   : { borderRadius: 10, boxShadow: "0 6px 24px -8px rgba(0,0,0,.5)" });
 
 /**
- * demo: the demo's address (api/sales/deal-file kind=demo); logo: the client's logo or null
- * script: { scenes: [{ caption, actions }] }
+ * demo: the demo's address (api/sales/deal-file kind=demo); parts: how many parts it is stored in
+ * logo: the client's logo or null; script: { scenes: [{ caption, actions }] }
  * onDone(failures): after a full run, with the actions that could not play (the sales preview shows them)
  * autoplay: start when half of the player is in view (the client page); otherwise on the play button
+ * check: sales' check after a new script: starts at once and plays fast, without the opening and the pauses
+ *   for reading; onProgress(scene, scenes) on the way
  */
-export default function DemoFilm({ demo, logo, script, title, autoplay = true, onDone, className = "" }) {
+export default function DemoFilm({ demo, parts = 1, logo, script, title, autoplay = true, check = false, onDone, onProgress, className = "" }) {
   const box = useRef(null);
   const frame = useRef(null);
   const [scale, setScale] = useState(0);
@@ -91,7 +118,26 @@ export default function DemoFilm({ demo, logo, script, title, autoplay = true, o
   const [step, setStep] = useState(0);            // the action within the scene, for the progress bar
   const [paused, setPaused] = useState(false);
   const [cam, setCam] = useState(camera(null, 1));
+  const [camMs, setCamMs] = useState(CAMERA_MS);
   const pausedRef = useRef(false);
+  const playingRef = useRef(false);
+  // the demo's address in the frame: the server's, or one put together here (null while it is, false: failed)
+  const [src, setSrc] = useState(parts > 1 ? null : demo);
+  const srcRef = useRef(src);
+  srcRef.current = src;
+  useEffect(() => {
+    if (parts <= 1) { setSrc(demo); return undefined; }
+    let alive = true;
+    let made = null;
+    setSrc(null);
+    assemble(demo, parts)
+      .then((u) => { made = u; if (alive) setSrc(u); else URL.revokeObjectURL(u); })
+      .catch((e) => { console.error("[film] demo parts:", e?.message || e); if (alive) setSrc(false); });
+    return () => { alive = false; if (made) URL.revokeObjectURL(made); };
+  }, [demo, parts]);
+  const follow = !check && scale > 0 && scale * W < FOLLOW_BELOW;
+  const followRef = useRef(false);
+  followRef.current = follow;
   const ready = useRef(null);
   const pending = useRef(new Map());
   const token = useRef(0);
@@ -125,6 +171,14 @@ export default function DemoFilm({ demo, logo, script, title, autoplay = true, o
       const m = ev.data;
       if (!m || m.film !== 1 || ev.source !== frame.current?.contentWindow) return;
       if (m.ready) { ready.current?.(); return; }
+      // where the cursor goes: on a phone the camera goes with it
+      if (m.look) {
+        if (followRef.current && playingRef.current) {
+          setCamMs(Math.max(250, Number(m.look.ms) || 0));
+          setCam(camera({ x: Number(m.look.x) || 0, y: Number(m.look.y) || 0, w: 0, h: 0 }, FOLLOW_K));
+        }
+        return;
+      }
       const p = pending.current.get(m.id);
       if (p) { pending.current.delete(m.id); p(m); }
     };
@@ -140,7 +194,8 @@ export default function DemoFilm({ demo, logo, script, title, autoplay = true, o
   }), []);
 
   const waitReady = useCallback(() => new Promise((resolve) => {
-    const limit = setTimeout(() => { ready.current = null; resolve(false); }, 20000);
+    // a large demo takes a while to load (and to be put together)
+    const limit = setTimeout(() => { ready.current = null; resolve(false); }, 45000);
     ready.current = () => { clearTimeout(limit); ready.current = null; resolve(true); };
     // the frame may have loaded before we listened
     frame.current?.contentWindow?.postMessage({ film: 1, hello: true }, "*");
@@ -150,8 +205,11 @@ export default function DemoFilm({ demo, logo, script, title, autoplay = true, o
 
   const play = useCallback(async () => {
     const t = ++token.current;
+    const speed = check ? CHECK_SPEED : SPEED;
     pausedRef.current = false;
+    playingRef.current = false;
     setPaused(false);
+    setCamMs(CAMERA_MS);
     setCam(camera(null, 1));
     setScene(-1);
     setBranded(true);
@@ -159,6 +217,10 @@ export default function DemoFilm({ demo, logo, script, title, autoplay = true, o
     setRun((r) => r + 1);
     await sleep(50);
     const failures = [];
+    // a demo put together here: wait until it is
+    for (let i = 0; i < 1200 && srcRef.current === null && token.current === t; i++) await sleep(100);
+    if (token.current !== t) return;
+    if (!srcRef.current) { setPhase("failed"); onDone?.(["the demo's parts could not be loaded"]); return; }
     // the client's logo goes into the demo while the opening still covers it, so the first frame shows it in place
     const placeLogo = async () => {
       if (!logo) return;
@@ -169,33 +231,60 @@ export default function DemoFilm({ demo, logo, script, title, autoplay = true, o
       setBranded(r.ok);
       if (!r.ok && script?.brand) failures.push(`brand (${label({ do: "logo", ...script.brand })}): ${r.error}`);
     };
-    const [ok] = await Promise.all([waitReady().then(async (v) => { if (v && token.current === t) await placeLogo(); return v; }), sleep(INTRO_MS)]);
+    const [ok] = await Promise.all([waitReady().then(async (v) => { if (v && token.current === t) await placeLogo(); return v; }), sleep(check ? 0 : INTRO_MS)]);
     if (token.current !== t) return;
     if (!ok) { setPhase("failed"); onDone?.(["the demo did not load in the frame"]); return; }
-    await send({ do: "speed", value: SPEED });
+    await send({ do: "speed", value: speed });
     setPhase("playing");
+    playingRef.current = true;
     for (let i = 0; i < scenes.length; i++) {
       setScene(i);
       setStep(0);
+      onProgress?.(i, scenes.length);
+      const shown = Date.now();
+      // following the cursor: each scene opens on the whole screen, then the camera goes in with the cursor
+      if (followRef.current && i > 0) {
+        setCamMs(CAMERA_MS);
+        setCam(camera(null, 1));
+        await sleep(CAMERA_MS + 700);
+      }
       for (let j = 0; j < scenes[i].actions.length; j++) {
         await holdWhilePaused(t);
         setStep(j);
         if (token.current !== t) return;
         const a = scenes[i].actions[j];
-        if (a.do === "zoomOut") { setCam(camera(null, 1)); await sleep(CAMERA_MS); continue; }
+        // following the cursor, the camera is already in
+        if (a.do === "zoomOut") { if (!followRef.current) { setCamMs(CAMERA_MS); setCam(camera(null, 1)); await sleep(CAMERA_MS); } continue; }
         const r = await send(a);
         if (token.current !== t) return;
         if (!r.ok) { failures.push(`scene ${i + 1}, action ${j + 1} (${label(a)}): ${r.error}`); continue; }
-        if (a.do === "zoom" && r.rect) { setCam(camera(r.rect, a.scale || 1.4)); await sleep(CAMERA_MS + 50); }
+        if (a.do === "zoom" && r.rect) {
+          setCamMs(CAMERA_MS);
+          setCam(camera(r.rect, followRef.current ? Math.max(FOLLOW_K, a.scale || 1.4) : a.scale || 1.4));
+          if (!check) await sleep(CAMERA_MS + 50);
+        }
       }
       setStep(scenes[i].actions.length);
-      await sleep((scenes[i].actions.length ? 500 : 2200) / SPEED);
+      if (check) { await sleep(150); continue; }
+      await sleep((scenes[i].actions.length ? 500 : 2200) / speed);
+      // the caption stays until it can be read, however fast the scene's actions were (reading does not
+      // speed up with the demo)
+      const read = readMs(scenes[i].caption);
+      while (Date.now() - shown < read && token.current === t) { await holdWhilePaused(t); await sleep(100); }
+      if (token.current !== t) return;
     }
     if (token.current !== t) return;
+    playingRef.current = false;
+    setCamMs(CAMERA_MS);
     setCam(camera(null, 1));
     setPhase("end");
     onDone?.(failures);
-  }, [scenes, script, logo, send, waitReady, onDone]);
+  }, [scenes, script, logo, check, send, waitReady, onDone, onProgress]);
+
+  // sales' check: at once
+  useEffect(() => {
+    if (check && phase === "poster") play();
+  }, [check]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the client page: start once, when the viewer reaches the film
   useEffect(() => {
@@ -229,24 +318,28 @@ export default function DemoFilm({ demo, logo, script, title, autoplay = true, o
         {/* the stage, scaled to the box; the camera moves inside it */}
         {scale > 0 && phase !== "poster" && (
           <div className="absolute left-0 top-0 origin-top-left" style={{ width: W, height: H, transform: `scale(${scale})` }} dir="ltr">
-            <div className="h-full w-full origin-top-left" style={{ transform: cam, transition: `transform ${CAMERA_MS}ms cubic-bezier(.45,.05,.25,1)` }}>
+            <div className="h-full w-full origin-top-left" style={{ transform: cam, transition: `transform ${camMs}ms cubic-bezier(.45,.05,.25,1)` }}>
               {/* the demo is sandboxed by its own response header (Content-Security-Policy: sandbox allow-scripts,
                   api/_routes/sales/deal-file.js): it runs without an origin. A sandbox attribute here would add
-                  nothing, and some embedded browsers refuse sandboxed frames outright. */}
-              <iframe key={run} ref={frame} src={demo} title={title || t("דמו")} loading="eager"
-                className="block border-0 bg-white" style={{ width: W, height: H }} tabIndex={phase === "free" ? 0 : -1} />
+                  nothing, and some embedded browsers refuse sandboxed frames outright. A demo put together here
+                  (parts > 1) has no response header: the attribute sandboxes it. */}
+              {src && (
+                <iframe key={run} ref={frame} src={src} title={title || t("דמו")} loading="eager" sandbox={parts > 1 ? "allow-scripts" : undefined}
+                  className="block border-0 bg-white" style={{ width: W, height: H }} tabIndex={phase === "free" ? 0 : -1} />
+              )}
             </div>
           </div>
         )}
         {/* while it plays the viewer watches; at the end they may take over */}
         {phase !== "free" && <div className="absolute inset-0" aria-hidden="true" />}
 
-        {(phase === "poster" || phase === "intro") && (
+        {(phase === "poster" || phase === "intro") && !check && (
           <Intro logo={logoInfo?.src || logo} info={logoInfo} title={title} onPlay={phase === "poster" ? play : null} />
         )}
 
+        {/* on a phone the band would cover a third of the frame: there the caption goes under it */}
         {phase === "playing" && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/40 to-transparent px-4 pb-3 pt-10 sm:px-8 sm:pb-6">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden bg-gradient-to-t from-black/75 via-black/40 to-transparent px-4 pb-3 pt-10 sm:block sm:px-8 sm:pb-6">
             <div className="flex items-center justify-center gap-3 sm:gap-4">
               {/* the demo had no place for the logo: it leads the captions, on the same band */}
               {!branded && logoInfo && (
@@ -284,8 +377,17 @@ export default function DemoFilm({ demo, logo, script, title, autoplay = true, o
         )}
       </div>
 
+      <div className="flex min-h-[2.75rem] items-center justify-center gap-2 pt-2 sm:hidden">
+        {phase === "playing" && !branded && logoInfo && (
+          <img src={logoInfo.src} alt="" className="pa-film-cap h-6 max-w-[22%] shrink-0 object-contain" />
+        )}
+        {phase === "playing" && (
+          <p key={scene} className="pa-film-cap text-center text-[15px] font-bold leading-snug" style={{ color: INK }} aria-live="polite">{caption}</p>
+        )}
+      </div>
+
       {/* the scenes as a progress bar, with pause and replay */}
-      <div className="mt-3 flex items-center gap-3">
+      <div className="mt-1 flex items-center gap-3 sm:mt-3">
         <button type="button" disabled={phase !== "playing"} onClick={togglePause} aria-label={paused ? t("המשך") : t("השהיה")}
           className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[#3A2418] shadow ring-1 ring-black/5 disabled:opacity-40">
           {paused || phase !== "playing" ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
@@ -321,7 +423,9 @@ export function VideoFilm({ video, logo, title, className = "" }) {
     if (logo) readLogo(logo).then((v) => { if (alive) setInfo(v); }).catch(() => {});
     return () => { alive = false; };
   }, [logo]);
-  useEffect(() => { setOpening(true); }, [video]);
+  // the browser could not play the file (a codec it does not have, such as HEVC from a phone)
+  const [broken, setBroken] = useState(false);
+  useEffect(() => { setOpening(true); setBroken(false); }, [video]);
   useEffect(() => {
     const el = ref.current;
     if (!el || !opening) return undefined;
@@ -339,8 +443,12 @@ export function VideoFilm({ video, logo, title, className = "" }) {
   }, [video]);
   return (
     <div className={`relative w-full overflow-hidden rounded-2xl bg-[#0f0e2a] shadow-[0_24px_60px_-20px_rgba(28,26,79,.55)] ring-1 ring-black/10 ${className}`}>
-      <video ref={ref} src={video} controls muted playsInline preload="metadata" className="block aspect-video w-full bg-black" aria-label={title || t("סרטון הדמו")} />
-      {logo && (
+      <video ref={ref} src={video} controls muted playsInline preload="metadata" className="block aspect-video w-full bg-black" aria-label={title || t("סרטון הדמו")}
+        onError={() => { setBroken(true); setOpening(false); }} />
+      {broken && (
+        <p className="pointer-events-none absolute inset-0 grid place-items-center p-4 text-center text-sm text-white/80">{t("הדפדפן לא מצליח לנגן את הסרטון הזה")}</p>
+      )}
+      {logo && !broken && (
         <div className={`pointer-events-none absolute inset-0 transition-opacity duration-700 ${opening ? "opacity-100" : "opacity-0"}`} aria-hidden="true">
           <Intro logo={info?.src || logo} info={info} title={title} onPlay={null} />
         </div>

@@ -11,11 +11,13 @@ import { Card, LoadError, Spinner, run, useApi } from "./AdminUi.jsx";
 import { t } from "@/i18n";
 
 // The demo film on the client's order page (api/_routes/sales/deal-film.js): sales uploads the demo HTML and
-// the client's logo, Claude writes the script, sales watches it here, fixes what did not play, edits the
-// captions and publishes it. Until it is published the client sees nothing.
+// the client's logo, Claude writes the script, the film is checked here at once (played fast) and Claude fixes
+// what did not play, sales watches it, writes Claude notes on what to change, edits the captions and publishes
+// it. Until it is published the client sees nothing.
 
-const MAX_GZ = 3.2 * 1024 * 1024;
 // as in api/_lib/demo-film.js
+const DEMO_PART = 3 * 1024 * 1024;
+const DEMO_MAX = 200 * 1024 * 1024;
 const VIDEO_PART = 2.5 * 1024 * 1024;
 const VIDEO_MAX = 60 * 1024 * 1024;
 const VIDEO_TYPES = { mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", mov: "video/quicktime" };
@@ -27,11 +29,11 @@ const toBase64 = (buf) => {
   return btoa(bin);
 };
 
-// the demo HTML, gzipped in the browser (a 3.6MB demo is about 2.6MB), as base64 for JSON
-async function gzBase64(file) {
-  const buf = await new Response(file.stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
-  return buf.byteLength > MAX_GZ ? null : toBase64(buf);
-}
+// the demo HTML, gzipped in the browser (text shrinks to a third or less; embedded images barely)
+const gzip = (file) => new Response(file.stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+
+// after a new script the film is checked, and what failed goes back to Claude this many times by itself
+const AUTO_FIXES = 2;
 
 function FilePick({ accept, label, busy, onFile }) {
   return (
@@ -43,6 +45,23 @@ function FilePick({ accept, label, busy, onFile }) {
 }
 
 const n = (v) => Number(v || 0).toLocaleString("he-IL");
+
+// Can this browser show the file's first frame? A phone's HEVC or a MOV in a codec Chrome lacks would upload
+// fine and then show black, here and on the client's page. -> true | false | null (no answer in time: let it go)
+function playable(file) {
+  return new Promise((resolve) => {
+    const v = document.createElement("video");
+    const url = URL.createObjectURL(file);
+    let timer = null;
+    const done = (ok) => { clearTimeout(timer); v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); resolve(ok); };
+    timer = setTimeout(() => done(null), 10000);
+    v.muted = true;
+    v.preload = "auto";
+    v.onloadeddata = () => done(v.videoWidth > 0);
+    v.onerror = () => done(false);
+    v.src = url;
+  });
+}
 
 // while Claude writes the script (up to about two minutes): what it is doing now, a bar that fills slowly
 // towards the end and never claims to be done, and the time so far
@@ -123,7 +142,7 @@ export default function DealFilm({ id, draft, onDraft, project, summary, onFilm 
   const path = `sales/deal-film?${id ? `id=${id}` : `draft=${draft || "new"}`}`;
   const { data, setData } = useApi(path);
   const call = (body) => api(`sales/deal-film?${where()}`, { method: "POST", body: id ? body : { ...body, project, summary, crmClientId: crmPrefill().crmClientId || undefined } }).then((r) => {
-    if (body.action !== "video_part" || body.index === body.total - 1) tellCrm("updated", "film", id || r?.draft);
+    if (!/_part$/.test(body.action) || body.index === body.total - 1) tellCrm("updated", "film", id || r?.draft);
     if (!id && r?.draft && r.draft !== draftRef.current) { draftRef.current = r.draft; onDraft?.(r.draft); }
     return r;
   });
@@ -133,7 +152,13 @@ export default function DealFilm({ id, draft, onDraft, project, summary, onFilm 
   const [json, setJson] = useState(null);          // editing the whole script
   const [watch, setWatch] = useState(0);           // remounts the preview
   const [sent, setSent] = useState(null);          // the video upload: parts sent of total
+  const [demoSent, setDemoSent] = useState(null);  // the same for a large demo
+  const [notes, setNotes] = useState("");          // what sales asks Claude to change
+  // the check after a new script: { round (automatic fixes so far), at: [scene, scenes] }
+  const [checking, setChecking] = useState(null);
   const film = data?.film;
+  const filmRef = useRef(film);
+  filmRef.current = film;
   useEffect(() => { if (data) onFilm?.(data.film || null); }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setCaptions(null); setJson(null); setFailures(null); }, [film?.scriptAt, film?.demoV]);
 
@@ -145,13 +170,24 @@ export default function DealFilm({ id, draft, onDraft, project, summary, onFilm 
     return r;
   };
 
+  // in parts of DEMO_PART (a request takes up to 4.5MB), one after the other; most demos are one part
   const uploadDemo = async (file) => {
     if (!/\.html?$/i.test(file.name)) return run(() => Promise.reject({ code: "unsupported_file_type" }));
     setBusy("demo");
-    const gz = await gzBase64(file).catch(() => null);
+    const gz = await gzip(file).catch(() => null);
+    if (!gz || gz.byteLength > DEMO_MAX) { setBusy(""); return run(() => Promise.reject({ code: gz ? "too_large" : "bad_demo" })); }
+    const total = Math.max(1, Math.ceil(gz.byteLength / DEMO_PART));
+    let r = null;
+    for (let i = 0; i < total; i++) {
+      if (total > 1) setDemoSent([i, total]);
+      const part = toBase64(gz.slice(i * DEMO_PART, Math.min(gz.byteLength, (i + 1) * DEMO_PART)));
+      r = await run(() => call({ action: "demo_part", index: i, total, size: gz.byteLength, name: file.name, data: part }), i === total - 1 ? t("הדמו הועלה") : null);
+      if (!r) break;
+    }
+    setDemoSent(null);
     setBusy("");
-    if (!gz) return run(() => Promise.reject({ code: "too_large" }));
-    return post({ action: "demo", name: file.name, gz }, t("הדמו הועלה"), "demo");
+    if (r) setData(r);
+    return r;
   };
 
   // the demo that is already on the client's card, and the film from it in the same click
@@ -183,6 +219,7 @@ export default function DealFilm({ id, draft, onDraft, project, summary, onFilm 
     if (file.size > VIDEO_MAX) return run(() => Promise.reject({ code: "video_too_large" }));
     const total = Math.ceil(file.size / VIDEO_PART);
     setBusy("video");
+    if (await playable(file) === false) { setBusy(""); return run(() => Promise.reject({ code: "video_unplayable" })); }
     let r = null;
     for (let i = 0; i < total; i++) {
       setSent([i, total]);
@@ -195,17 +232,32 @@ export default function DealFilm({ id, draft, onDraft, project, summary, onFilm 
     if (r) setData(r);
   };
 
+  // Claude writes the script, or fixes it (fix: { failures, notes }); then the film is checked (onChecked)
   const [writingFix, setWritingFix] = useState(false);
-  const generate = (fix) => {
+  const generate = async (fix, round = 0) => {
     setWritingFix(Boolean(fix));
-    return post(fix ? { action: "generate", failures: fix, script: film.script } : { action: "generate" },
-      fix ? t("התסריט תוקן") : t("התסריט נכתב"), "generate").then((r) => { if (r) setWatch((w) => w + 1); });
+    setChecking(null);
+    const cur = filmRef.current;
+    const r = await post(fix ? { action: "generate", failures: fix.failures || [], notes: fix.notes || undefined, script: cur.script } : { action: "generate" }, null, "generate");
+    if (!r) return;
+    if (fix?.notes) setNotes("");
+    setFailures(null);
+    if (r.film?.script) setChecking({ round, at: null });
+  };
+  // the check ran: what failed goes back to Claude, up to AUTO_FIXES times, and is checked again
+  const onChecked = (fails) => {
+    const round = checking?.round || 0;
+    if (fails.length && round < AUTO_FIXES) { generate({ failures: fails }, round + 1); return; }
+    setChecking(null);
+    setFailures(fails);
+    setWatch((w) => w + 1);
   };
 
   if (!data) return <Card title={t("סרטון דמו")}><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></Card>;
 
   const fileUrl = (kind, v) => withTicket(`/api/sales/deal-file?${where()}&kind=${kind}&v=${v}`);
   const demoUrl = film?.hasDemo ? fileUrl("demo", film.demoV) : null;
+  const parts = film?.demoParts || 1;
   const logoUrl = film?.hasLogo ? fileUrl("logo", film.logoV) : null;
   const scenes = film?.script?.scenes || [];
   const videoUrl = film?.hasVideo ? fileUrl("video", film.videoV) : null;
@@ -218,7 +270,7 @@ export default function DealFilm({ id, draft, onDraft, project, summary, onFilm 
       </label>
     )}>
       <p className="mb-3 text-sm text-muted-foreground">
-        {t("מעלים את קובץ ה-HTML של הדמו ואת הלוגו של הלקוח. Claude קורא את קוד הדמו וכותב תסריט: איפה ללחוץ, מה להקליד וכיתוב לכל סצנה. בעמוד ההזמנה הדמו האמיתי רץ לבד עם סמן וכיתובים, ומתחתיו הלוגואים של הלקוחות שלנו. אם המתכנת כבר הקליט סרטון, אפשר להעלות אותו במקום, והוא מוצג במקום הסרטון של Claude.")}
+        {t("מעלים את קובץ ה-HTML של הדמו ואת הלוגו של הלקוח. Claude כותב תסריט שעובר על כל מסכי הדמו, הסרטון נבדק כאן מיד ומה שלא רץ חוזר ל-Claude לתיקון. אחרי הצפייה אפשר לכתוב ל-Claude הערות על מה לשנות. בעמוד ההזמנה הדמו האמיתי רץ לבד עם סמן וכיתובים. אם המתכנת כבר הקליט סרטון, אפשר להעלות אותו במקום, והוא מוצג במקום הסרטון של Claude.")}
         {!id && t(" הסרטון נשמר עם העסקה, והלקוח רואה אותו כבר בכניסה הראשונה לקישור.")}
       </p>
       {!data.configured && <p className="mb-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">{t("ANTHROPIC_API_KEY לא מוגדר בשרת, ולכן אי אפשר לכתוב תסריט.")}</p>}
@@ -256,22 +308,43 @@ export default function DealFilm({ id, draft, onDraft, project, summary, onFilm 
           </>
         )}
       </div>
-      {film?.hasDemo && <p className="mt-2 text-xs text-muted-foreground">{film.demoName}{film.demoSize ? ` · ${Math.round(film.demoSize / 1024)}KB` : ""}</p>}
+      {demoSent && <p className="mt-2 text-sm text-muted-foreground">{t("מעלה את הדמו… חלק {i} מתוך {total}", { i: demoSent[0] + 1, total: demoSent[1] })}</p>}
+      {film?.hasDemo && <p className="mt-2 text-xs text-muted-foreground">{film.demoName}{film.demoSize ? ` · ${film.demoSize >= 1024 * 1024 ? `${Math.round(film.demoSize / 1024 / 1024 * 10) / 10}MB` : `${Math.round(film.demoSize / 1024)}KB`}` : ""}</p>}
       {film?.usage?.length > 0 && <Usage rows={film.usage} />}
       {busy === "generate" && <Writing fix={writingFix} />}
 
-      {demoUrl && film.script && (
+      {demoUrl && film.script && busy !== "generate" && (
         <div className="mt-5">
-          <DemoFilm key={`${watch}-${film.scriptAt}`} demo={demoUrl} logo={logoUrl} script={film.script} title={project} autoplay={false} onDone={setFailures} className="max-w-3xl" />
-          {failures && (failures.length ? (
+          {checking ? (
+            <>
+              <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground" role="status" aria-live="polite">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {checking.round ? t("Claude תיקן את מה שלא רץ. בודקים שוב") : t("בודקים שכל פעולה בסרטון רצה")}
+                {checking.at && t(" · סצנה {i} מתוך {n}", { i: checking.at[0] + 1, n: checking.at[1] })}
+              </div>
+              <DemoFilm key={`check-${film.scriptAt}`} check demo={demoUrl} parts={parts} logo={logoUrl} script={film.script} title={project}
+                onProgress={(i, n) => setChecking((c) => c && { ...c, at: [i, n] })} onDone={onChecked} className="max-w-3xl" />
+            </>
+          ) : (
+            <DemoFilm key={`${watch}-${film.scriptAt}`} demo={demoUrl} parts={parts} logo={logoUrl} script={film.script} title={project} autoplay={false} onDone={setFailures} className="max-w-3xl" />
+          )}
+          {!checking && failures && (failures.length ? (
             <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
-              <p className="font-medium text-amber-900">{failures.length === 1 ? t("פעולה אחת לא רצה בצפייה הזו") : t("{n} פעולות לא רצו בצפייה הזו", { n: failures.length })}</p>
+              <p className="font-medium text-amber-900">{failures.length === 1 ? t("פעולה אחת לא רצה") : t("{n} פעולות לא רצו", { n: failures.length })}</p>
               <ul className="mt-1 list-inside list-disc text-xs text-amber-900/80" dir="ltr">{failures.slice(0, 8).map((f) => <li key={f}>{f}</li>)}</ul>
-              <Button size="sm" className="mt-2" disabled={!data.configured || Boolean(busy)} onClick={() => generate(failures)}>
-                {busy === "generate" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}{t("תיקון עם Claude")}
+            </div>
+          ) : <p className="mt-3 text-sm text-emerald-700">{t("כל הפעולות בסרטון רצו.")}</p>)}
+          {!checking && (
+            <div className="mt-3 max-w-3xl space-y-2">
+              <label htmlFor="film-notes" className="text-sm font-medium">{t("הערות ל-Claude")}</label>
+              <Textarea id="film-notes" rows={3} value={notes} maxLength={3000} onChange={(e) => setNotes(e.target.value)}
+                placeholder={t("מה לשנות בסרטון. למשל: להראות גם את לשונית הדוחות, או שהכיתוב בסצנה 4 לא מתאים למה שמוצג")} />
+              <Button size="sm" disabled={!data.configured || Boolean(busy) || !(notes.trim() || failures?.length)}
+                onClick={() => generate({ failures: failures || [], notes: notes.trim() })}>
+                <Wand2 className="h-4 w-4" />{t("תיקון עם Claude")}
               </Button>
             </div>
-          ) : <p className="mt-3 text-sm text-emerald-700">{t("כל הפעולות רצו.")}</p>)}
+          )}
         </div>
       )}
 

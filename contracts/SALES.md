@@ -89,16 +89,33 @@ when the deal is created: a new deal's film is a draft (`sales.film_drafts`, `?d
 into it before the invite goes out, shown to the client from the start (drafts left behind are deleted after 14
 days). Sales can also make the film before there is a deal, on the client's card in the CRM (`/sales/film`): that
 draft knows its client (`film.crmClientId`), is kept, and moves into the client's next deal. It stays on the deal screen for later changes. Sales uploads the demo (one
-HTML file, gzipped in the browser, up to 3.2MB gzipped) and the client's logo. "יצירת הסרטון" sends the demo's
-source (embedded images and long data runs replaced by markers, up to 900k characters) to Claude, which writes
-a script of 5 to 9 scenes: a caption each, and clicks, typing, drags, highlights and camera zooms by CSS
-selector (`api/_lib/demo-film.js`, 25 to 45 seconds; a 550KB demo is about 175k input tokens, about $0.90 the first time and about $0.10 for a correction within 5 minutes, which reads the source from Claude's cache; the deal screen shows each request's tokens and cost). The film plays at 1.5x: the demo's own clock (timers, animation frames, CSS animations) runs faster inside the frame, so its animations and the script stay in step; "לנסות בעצמכם" sets it back to 1. The client page plays the real demo in a
-frame with a driver script added when it is served (`/api/sales/deal-file?kind=demo`, sandboxed by its
-`Content-Security-Policy: sandbox allow-scripts` header): a cursor moves and acts, the caption shows under it,
-then the client can watch again or try the demo. Sales watches it on the deal screen first; actions that did
-not play are listed, and "תיקון עם Claude" sends them back for a corrected script. Captions and the full script
-are editable. A ready video (MP4/WebM/MOV, up to 60MB, uploaded and served in 2.5MB parts because Vercel takes
-4.5MB per request) replaces the film when there is one, and shows at once. Otherwise nothing shows until "מוצג ללקוח" is on. Under it: the
+HTML file of any practical size: gzipped in the browser and sent, stored and served in 3MB parts, up to 200MB
+gzipped) and the client's logo. "יצירת הסרטון" sends the demo's source to Claude (embedded images and long data
+runs replaced by markers; a source still over about 850k tokens loses long strings and style sheets, then the
+middle of its longest scripts, each marked, and is never refused). Claude maps every screen, tab and step of the
+demo and writes a script that goes through all of them to the final screen, usually 6 to 16 scenes: a caption
+each, and clicks, typing, drags, highlights and camera zooms by CSS selector (`api/_lib/demo-film.js`; a 550KB
+demo is about 175k input tokens, about $0.90 the first time and about $0.10 for a correction within 5 minutes,
+which reads the source from Claude's cache; the deal screen shows each request's tokens and cost). Captions name
+what the scene shows and nothing more ("הפקת כתב כמויות בצורה אוטומטית"): no assumptions about the client's staff
+or way of working, no comparisons, benefits or praise. Right after Claude writes it, the film is checked on the
+screen: it plays at 3x without the opening or the reading pauses, and the actions that failed go back to Claude
+by themselves, up to twice, then it is checked again. Sales can also write Claude notes on what to change
+("הערות ל-Claude"); they go with the script and any failures in the same correction. The film plays at 1.5x: the demo's own clock (timers, animation frames, CSS animations) runs faster inside the frame, so its animations and the script stay in step; "לנסות בעצמכם" sets it back to 1. The client page plays the real demo in a
+frame with a driver script added when it is served (`/api/sales/deal-file?kind=demo`, gzipped, sandboxed by its
+`Content-Security-Policy: sandbox allow-scripts` header). A demo stored in more than one part cannot come in one
+answer: the page fetches its parts (`&part=0..n-1`, and `&part=scripts` for the shim and the driver), puts it
+together, and plays it from memory in a frame sandboxed by its attribute. A cursor moves and acts, the caption
+shows under it, then the client can watch again or try the demo. On a phone (a player under 700px wide) the
+camera follows the cursor at 2x, and each scene opens on the whole screen. Sales watches it on the deal screen
+first; actions that did not play are listed with the notes box. Captions and the full script are editable. A ready video (MP4/WebM/MOV, up to 60MB, uploaded and served in 2.5MB parts because Vercel takes
+4.5MB per request) replaces the film when there is one, and shows at once. Before it uploads, the screen checks that
+the browser can show its first frame: a phone's HEVC or a MOV in a codec Chrome lacks is stopped with a note to
+export it again as H.264 (it would upload and then play black for the client too). The page preview of a new deal
+shows the film made in the form (`filmDraft` with `?preview=page`; its files are read with the sales person's
+ticket, as the client's link does not exist yet). Each caption stays at least as long as it takes to read (about 18
+characters a second, never under 2.4 seconds), whatever the scene's actions took; on a phone the caption sits
+under the frame instead of over it. Otherwise nothing shows until "מוצג ללקוח" is on. Under it: the
 client logos the site shows (`assets/img/clients`) and "הצטרפו ללקוחות שלנו / ובואו נהפוך את החלום למציאות".
 The client's logo is part of the demo, not a sticker: Claude also picks where a logo sits in the demo (script
 `brand`: the header or sidebar logo, or the product name it stands before), and the player puts the client's
