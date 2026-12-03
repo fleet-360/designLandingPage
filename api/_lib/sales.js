@@ -134,7 +134,7 @@ async function tellCrm(entity, id, type, detail) {
       number: deal ? r.number : null,
       at: new Date().toISOString(),
       by: detail?.by || null,
-      meetingStart: !deal && r.meeting_start && r.booking_status !== "held" ? new Date(r.meeting_start).toISOString() : null,
+      meetingStart: !deal && r.meeting_start && r.booking_status !== "held" ? new Date(r.meeting_start).toISOString() : null,
     }, type === "viewed" ? 2500 : 5000);   // the client is waiting for the page on "viewed"
     if (!sent.ok) {
       console.warn(`[sales] CRM not told about ${event} ${id}: ${sent.error}`);
