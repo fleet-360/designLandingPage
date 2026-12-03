@@ -319,11 +319,11 @@ export function discoveryInviteMail(d, settings, url) {
     replyTo: settings.officeEmail,
     subject: `${settings.discovery.title} · ${d.company_name || d.client_name}`,
     html: passMail({
-      preheader: p.list ? `הטבה: ${nis(p.price)} במקום ${nis(p.list)}. דמו עובד של המערכת שלכם.` : "רואים את המערכת לפני שמפתחים אותה",
+      preheader: p.list && !noPayment(d) ? `הטבה: ${nis(p.price)} במקום ${nis(p.list)}. דמו עובד של המערכת שלכם.` : "רואים את המערכת לפני שמפתחים אותה",
       title: `${esc(d.client_name)}, רואים את המערכת לפני שמפתחים אותה`,
       text: `${d.pitch && (d.pitch.headline || d.pitch.lines?.length) ? pitchHtml(d.pitch) : "פגישה אחת עם מומחה תוכנה, ובסופה דמו עובד של המערכת שלכם."}${manual ? `<br><strong>פגישת הפתיחה נקבעה ל${esc(israelDateTime(d.meeting_start))}</strong> (${d.meeting_minutes} דקות).` : ""}`,
       footer: footerOf(settings),
-      rows: benefitRow(d) + clientsRow() + passRow(fields, dealStub(d))
+      rows: (noPayment(d) ? "" : benefitRow(d)) + clientsRow() + passRow(fields, noPayment(d) ? noPayPill : dealStub(d))
         + `<tr><td style="background:${PV.tk};padding:4px 24px 6px;border-top:2px dashed ${PV.line};">${tbl(gets, "margin-top:8px;")}</td></tr>
 <tr><td style="background:${PV.tk};padding:10px 24px 26px;color:${PV.ink};border-radius:0 0 18px 18px;">
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:6px;"><tr><td style="background:${PV.acc};border-radius:14px;"><a href="${esc(url)}" style="display:inline-block;padding:16px 30px;font-size:19px;font-weight:900;color:#FFFFFF;text-decoration:none;">${label}</a></td></tr></table>
@@ -382,7 +382,7 @@ export function discoveryBookedMail(d, settings, { calendarInvited = false, manu
 <div style="font-size:12px;color:${PV.muted};font-weight:700;margin-top:12px;">שולם, כולל מע"מ</div><div style="font-size:24px;font-weight:900;color:${PV.ink};white-space:nowrap;">${nis(withVatOf(d))}</div>
 ${d.paid_via === "grow" ? `<div style="font-size:12.5px;color:${PV.muted};margin-top:2px;">חשבונית נשלחת בנפרד</div>` : ""}`
     : `<div style="display:inline-block;background:${PV.ok};color:#FFFFFF;font-weight:900;font-size:15px;border-radius:10px;padding:5px 12px;">✓ מאושר</div>
-${manual || noPayment(d) ? `<div style="font-size:12px;color:${PV.muted};font-weight:700;margin-top:12px;">המחיר</div><div style="font-size:22px;font-weight:900;color:${PV.ink};white-space:nowrap;">${nis(d.price)}</div><div style="font-size:12.5px;color:${PV.muted};font-weight:700;">+ מע"מ</div>` : ""}
+${manual && !noPayment(d) ? `<div style="font-size:12px;color:${PV.muted};font-weight:700;margin-top:12px;">המחיר</div><div style="font-size:22px;font-weight:900;color:${PV.ink};white-space:nowrap;">${nis(d.price)}</div><div style="font-size:12.5px;color:${PV.muted};font-weight:700;">+ מע"מ</div>` : ""}
 ${noPayment(d) ? noPayPill : ""}`;
   const prep = [["שיחה יום לפני", `יום לפני הפגישה${lead ? `, ${lead}, ראש הצוות שלכם,` : " ראש הצוות שלכם"} יתקשר אליכם לשיחה קצרה. נחדד יחד את הפרטים ונוודא שהמטרה של האיפיון מוגדרת.`],
     ["דוגמאות מהעבודה היום", "הכינו דוגמאות מהעבודה היום: קבצים, טפסים, צילומי מסך או דוחות שאתם עובדים איתם."],
@@ -442,7 +442,7 @@ export function discoveryOrderSms(d, settings, url) {
   const hi = firstName(d.client_name);
   const pay = d.paid_at ? "שולם" : noPayment(d) ? "ללא תשלום" : "טרם שולם";
   return `${hi ? `${hi} שלום, ` : "שלום, "}כאן פרו אלגוריתם. סיכום ההזמנה: ${settings.discovery.title}, ${israelDateTime(d.meeting_start)}, ${d.meeting_minutes} דקות.`
-    + `${d.meet_url ? ` Meet: ${d.meet_url}` : ""} מחיר: ${nis(d.price)} + מע"מ (${pay}). פרטים: ${url}`;
+    + `${d.meet_url ? ` Meet: ${d.meet_url}` : ""} ${noPayment(d) ? "ללא תשלום" : `מחיר: ${nis(d.price)} + מע"מ (${pay})`}. פרטים: ${url}`;
 }
 
 export function dealInviteSms(deal, settings, url) {

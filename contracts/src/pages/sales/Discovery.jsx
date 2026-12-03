@@ -264,7 +264,7 @@ export function DiscoveryList() {
                 return (
                   <tr key={x.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/50">
                     <td className="p-3"><Link to={`/sales/discovery/${x.id}`} className="font-medium hover:underline">{x.clientName}</Link>{x.companyName && <div className="text-xs text-muted-foreground">{x.companyName}</div>}</td>
-                    <td className="p-3 tabular-nums">{x.listPrice && <s className="me-1.5 text-xs text-muted-foreground">{nis(x.listPrice)}</s>}{nis(x.price)}</td>
+                    <td className="p-3 tabular-nums">{x.noPayment ? "—" : <>{x.listPrice && <s className="me-1.5 text-xs text-muted-foreground">{nis(x.listPrice)}</s>}{nis(x.price)}</>}</td>
                     <td className="p-3"><Pill tone={tone}>{label}</Pill></td>
                     <td className="p-3 text-xs">{x.meetingStart ? meetingTime(x.meetingStart) : "—"}</td>
                     <td className="p-3 text-xs text-muted-foreground tabular-nums">{dateTime(x.createdAt)}</td>
@@ -364,7 +364,7 @@ export function DiscoveryNew() {
     roiError(roi) && [roiError(roi), 1, !pre.roi?.url],
     meetingError(manual) && [meetingError(manual), 2],
     f.taxId.trim() && !taxIdIL(f.taxId) && [FIELD_ERRORS.taxId, 3, true],
-    listPrice.trim() && !(Number(listPrice) > price) && [t("המחיר לפני הנחה צריך להיות גבוה מהמחיר"), 3, true],
+    payKind(manual) !== "none" && listPrice.trim() && !(Number(listPrice) > price) && [t("המחיר לפני הנחה צריך להיות גבוה מהמחיר"), 3, true],
     paymentError(manual) && [paymentError(manual), 3],
   ].filter(Boolean);
   // what the form holds, checked: the body for the API, or the first thing to fix
@@ -373,7 +373,7 @@ export function DiscoveryNew() {
     if (first) return { error: first[0], step: first[1], more: first[2] };
     const to = sending ? sendBody(send, { email: f.email, phone: f.phone, mail: f.sendEmail, smsReady, myEmail: me?.crm ? me.email : "" }) : {};
     if (to.error) return { error: to.error, step: 0 };
-    return { body: { ...f, ...to, contacts: undefined, ...contacts, price: f.price || undefined, listPrice: listPrice.trim(), meetingMinutes: f.meetingMinutes || undefined, pitch: pitchBody(pitch), roi: roiBody(roi), crmClientId: pre.crmClientId || undefined, ...manualBody(manual) } };
+    return { body: { ...f, ...to, contacts: undefined, ...contacts, price: f.price || undefined, listPrice: payKind(manual) === "none" ? "" : listPrice.trim(), meetingMinutes: f.meetingMinutes || undefined, pitch: pitchBody(pitch), roi: roiBody(roi), crmClientId: pre.crmClientId || undefined, ...manualBody(manual) } };
   };
   const showError = (b) => { if (b.more) setMore(true); if (view === "steps") setStep(b.step ?? 0); setError(b.error); };
 
@@ -407,10 +407,11 @@ export function DiscoveryNew() {
   // what the closed "show more" line says: the values the request goes out with unless they are changed
   const minutes = f.meetingMinutes || def?.meetingMinutes || 60;
   const priceText = listPrice.trim() && Number(listPrice) > price ? t('מחיר {price} + מע"מ, במקום {list}', { price: nis(price), list: nis(Number(listPrice)) }) : t('מחיר {price} + מע"מ', { price: nis(price) });
-  const moreSummary = [priceText, t("פגישה של {n} דקות", { n: minutes })].join(" · ");
+  const kind = payKind(manual);
+  // "no payment": no price is shown anywhere, so none is asked for
+  const moreSummary = [kind !== "none" && priceText, t("פגישה של {n} דקות", { n: minutes })].filter(Boolean).join(" · ");
   // the plan's link came with the client from the CRM: it is part of what goes out, so it stays in view
   const roiGiven = Boolean(pre.roi?.url);
-  const kind = payKind(manual);
 
   // ---- the parts of the form, shared by both layouts ----
   const clientPart = (<>
@@ -456,7 +457,7 @@ export function DiscoveryNew() {
       <Input value={listPrice} onChange={set("listPrice")} inputMode="decimal" dir="ltr" />
     </FieldRow>
   </>);
-  const taxPart = <FieldRow label={t("ח.פ / ע.מ")} hint={t("לחשבונית; הלקוח יכול לשנות בתשלום")}><Input value={f.taxId} onChange={set("taxId")} dir="ltr" /></FieldRow>;
+  const taxPart = <FieldRow label={t("ח.פ / ע.מ")} hint={kind === "link" ? t("לחשבונית; הלקוח יכול לשנות בתשלום") : t("לחשבונית")}><Input value={f.taxId} onChange={set("taxId")} dir="ltr" /></FieldRow>;
   const meetingPart = <MeetingFields m={manual} onChange={setManual} minutesHint={String(minutes)} />;
   const paymentPart = <PaymentFields m={manual} onChange={setManual} />;
   const contactsPart = (
@@ -502,7 +503,7 @@ export function DiscoveryNew() {
     [1, t("איפיון ROI"), roi.url.trim() ? (roi.show ? t("מצורף לעמוד של הלקוח") : t("לא מוצג ללקוח")) : t("בלי")],
     [2, t("פגישה"), meetingText],
     [2, t("קישור לפגישה"), !manual.showBooking && manual.meetUrl.trim() ? <span dir="ltr">{manual.meetUrl}</span> : null],
-    [3, t("מחיר"), priceText],
+    [3, t("מחיר"), kind !== "none" && priceText],
     [3, t("תשלום"), payText],
     [4, t("ראש צוות"), contacts.leadName],
   ].filter(([, , v]) => v);
@@ -511,7 +512,7 @@ export function DiscoveryNew() {
     <>{roiPart}{pitchPart}{notePart}</>,
     // a meeting sales sets has its own length field
     <>{manual.showBooking && minutesPart}{meetingPart}</>,
-    <><div className="grid gap-4 sm:grid-cols-2">{pricePart}{taxPart}</div>{paymentPart}</>,
+    <><div className="grid gap-4 sm:grid-cols-2">{kind !== "none" && pricePart}{taxPart}</div>{paymentPart}</>,
     contactsPart,
     <>
       <dl className="divide-y divide-border text-sm">
@@ -529,8 +530,10 @@ export function DiscoveryNew() {
   ];
   const last = STEPS.length - 1;
 
+  // full screen in the CRM: a wider page, the parts side by side
+  const cols = full ? "grid items-start gap-x-8 gap-y-5 lg:grid-cols-2 [&>*]:min-w-0" : "space-y-4";
   return (
-    <div className="max-w-2xl">
+    <div className={full ? "mx-auto max-w-6xl" : "max-w-2xl"}>
       {!inCrm && <Link to="/sales/discovery" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4 ltr:-scale-x-100" />{t("בקשות איפיון")}</Link>}
       <PageHeader title={t("בקשת איפיון חדשה")} subtitle={t("הלקוח יקבל קישור לעמוד הספרינט.")}>
         <div className="flex flex-wrap items-center gap-2">
@@ -565,7 +568,7 @@ export function DiscoveryNew() {
             })}
           </ol>
           <h2 className="text-base font-semibold">{STEPS[step]}</h2>
-          <div className="space-y-4">{stepContent[step]}</div>
+          <div className={step === last ? "space-y-4" : cols}>{stepContent[step]}</div>
           {errorBox}
           <div className="flex flex-wrap items-center justify-between gap-2">
             {step === last ? submit : <Button type="submit">{t("המשך")}</Button>}
@@ -574,14 +577,20 @@ export function DiscoveryNew() {
         </form>
       ) : (
         <form onSubmit={save} className="space-y-5 rounded-2xl border border-border bg-card p-5">
-          {clientPart}
-          {roiGiven && roiPart}
-          {pitchPart}
-          {/* who sets the meeting and how the client pays: always in view */}
-          {meetingPart}
-          {paymentPart}
+          <div className={full ? "grid items-start gap-8 lg:grid-cols-2 [&>*]:min-w-0" : "space-y-5"}>
+            <div className="space-y-5">
+              {clientPart}
+              {roiGiven && roiPart}
+              {pitchPart}
+            </div>
+            {/* who sets the meeting and how the client pays: always in view */}
+            <div className="space-y-5">
+              {meetingPart}
+              {paymentPart}
+            </div>
+          </div>
           <MoreFields open={more} onToggle={() => setMore((v) => !v)} summary={moreSummary}>
-            <div className="grid gap-4 sm:grid-cols-2">{pricePart}{minutesPart}{taxPart}</div>
+            <div className="grid gap-4 sm:grid-cols-2">{kind !== "none" && pricePart}{minutesPart}{taxPart}</div>
             {notePart}
             {!roiGiven && roiPart}
             {contactsPart}
@@ -651,8 +660,8 @@ export function DiscoveryDetail() {
               [t("אימייל"), x.email && <span dir="ltr">{x.email}</span>],
               [t("טלפון"), x.phone && <span dir="ltr">{x.phone}</span>],
               [t("ח.פ"), x.taxId],
-              [t("מחיר"), t('{price} + מע"מ ({total})', { price: nis(x.price), total: nis(x.total) })],
-              x.listPrice && [t("לפני הנחה"), <s className="text-muted-foreground">{nis(x.listPrice)}</s>],
+              !x.noPayment && [t("מחיר"), t('{price} + מע"מ ({total})', { price: nis(x.price), total: nis(x.total) })],
+              !x.noPayment && x.listPrice && [t("לפני הנחה"), <s className="text-muted-foreground">{nis(x.listPrice)}</s>],
               [t("אורך פגישה"), t("{n} דקות", { n: x.meetingMinutes })],
               [t("ראש צוות"), x.contacts?.lead?.name && `${x.contacts.lead.name}${x.contacts.lead.phone ? ` · ${x.contacts.lead.phone}` : ""}`],
               [t("איש מכירות"), x.contacts?.sales?.name && `${x.contacts.sales.name}${x.contacts.sales.phone ? ` · ${x.contacts.sales.phone}` : ""}`],

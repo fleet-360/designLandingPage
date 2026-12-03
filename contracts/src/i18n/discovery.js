@@ -76,6 +76,7 @@ export default {
   "טלפון": "Phone",
   "ח.פ / ע.מ": "Company / business ID",
   "לחשבונית; הלקוח יכול לשנות בתשלום": "For the invoice; the client can change it when paying",
+  "לחשבונית": "For the invoice",
   "מחיר לפני מע\"מ": "Price before VAT",
   "{amount} כולל מע\"מ": "{amount} incl. VAT",
   "מחיר לפני הנחה": "Price before discount",
