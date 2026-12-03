@@ -530,8 +530,10 @@ export function DiscoveryNew() {
   ];
   const last = STEPS.length - 1;
 
+  // full screen in the CRM: a wider page, the parts side by side
+  const cols = full ? "grid items-start gap-x-8 gap-y-5 lg:grid-cols-2 [&>*]:min-w-0" : "space-y-4";
   return (
-    <div className="max-w-2xl">
+    <div className={full ? "mx-auto max-w-6xl" : "max-w-2xl"}>
       {!inCrm && <Link to="/sales/discovery" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4 ltr:-scale-x-100" />{t("בקשות איפיון")}</Link>}
       <PageHeader title={t("בקשת איפיון חדשה")} subtitle={t("הלקוח יקבל קישור לעמוד הספרינט.")}>
         <div className="flex flex-wrap items-center gap-2">
@@ -566,7 +568,7 @@ export function DiscoveryNew() {
             })}
           </ol>
           <h2 className="text-base font-semibold">{STEPS[step]}</h2>
-          <div className="space-y-4">{stepContent[step]}</div>
+          <div className={step === last ? "space-y-4" : cols}>{stepContent[step]}</div>
           {errorBox}
           <div className="flex flex-wrap items-center justify-between gap-2">
             {step === last ? submit : <Button type="submit">{t("המשך")}</Button>}
@@ -575,12 +577,18 @@ export function DiscoveryNew() {
         </form>
       ) : (
         <form onSubmit={save} className="space-y-5 rounded-2xl border border-border bg-card p-5">
-          {clientPart}
-          {roiGiven && roiPart}
-          {pitchPart}
-          {/* who sets the meeting and how the client pays: always in view */}
-          {meetingPart}
-          {paymentPart}
+          <div className={full ? "grid items-start gap-8 lg:grid-cols-2 [&>*]:min-w-0" : "space-y-5"}>
+            <div className="space-y-5">
+              {clientPart}
+              {roiGiven && roiPart}
+              {pitchPart}
+            </div>
+            {/* who sets the meeting and how the client pays: always in view */}
+            <div className="space-y-5">
+              {meetingPart}
+              {paymentPart}
+            </div>
+          </div>
           <MoreFields open={more} onToggle={() => setMore((v) => !v)} summary={moreSummary}>
             <div className="grid gap-4 sm:grid-cols-2">{kind !== "none" && pricePart}{minutesPart}{taxPart}</div>
             {notePart}
