@@ -557,7 +557,12 @@ export function DealForm() {
     if (!f.data.project.name.trim()) return setError(t("יש להזין שם לפרויקט"));
     if (!(Number(f.data.price.amount) > 0)) return setError(t("יש להזין מחיר"));
     setLooking(true);
-    try { setPage((await api("sales/deals?preview=page", { method: "POST", body: { ...f, ...(id ? { id } : { pitch: pitchBody(pitch) }) } })).view); } catch (e) { setError(errorText(e)); }
+    try {
+      const { view } = await api("sales/deals?preview=page", { method: "POST", body: { ...f, ...(id ? { id } : { pitch: pitchBody(pitch), filmDraft: filmDraft || undefined }) } });
+      // a new deal's film is read with the sales person's ticket (the client's link does not exist yet)
+      if (view.film && !id) view.film = { ...view.film, video: withTicket(view.film.video), demo: withTicket(view.film.demo), logo: withTicket(view.film.logo) };
+      setPage(view);
+    } catch (e) { setError(errorText(e)); }
     setLooking(false);
   };
 

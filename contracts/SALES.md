@@ -86,7 +86,13 @@ frame with a driver script added when it is served (`/api/sales/deal-file?kind=d
 then the client can watch again or try the demo. Sales watches it on the deal screen first; actions that did
 not play are listed, and "תיקון עם Claude" sends them back for a corrected script. Captions and the full script
 are editable. A ready video (MP4/WebM/MOV, up to 60MB, uploaded and served in 2.5MB parts because Vercel takes
-4.5MB per request) replaces the film when there is one, and shows at once. Otherwise nothing shows until "מוצג ללקוח" is on. Under it: the
+4.5MB per request) replaces the film when there is one, and shows at once. Before it uploads, the screen checks that
+the browser can show its first frame: a phone's HEVC or a MOV in a codec Chrome lacks is stopped with a note to
+export it again as H.264 (it would upload and then play black for the client too). The page preview of a new deal
+shows the film made in the form (`filmDraft` with `?preview=page`; its files are read with the sales person's
+ticket, as the client's link does not exist yet). Each caption stays at least as long as it takes to read (about 18
+characters a second, never under 2.4 seconds), whatever the scene's actions took; on a phone the caption sits
+under the frame instead of over it. Otherwise nothing shows until "מוצג ללקוח" is on. Under it: the
 client logos the site shows (`assets/img/clients`) and "הצטרפו ללקוחות שלנו / ובואו נהפוך את החלום למציאות".
 The client's logo is part of the demo, not a sticker: Claude also picks where a logo sits in the demo (script
 `brand`: the header or sidebar logo, or the product name it stands before), and the player puts the client's

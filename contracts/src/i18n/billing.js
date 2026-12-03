@@ -59,6 +59,7 @@ export default {
   "אין עדיין תסריט לסרטון": "No video script yet",
   "התסריט לא תקין": "The script isn't valid",
   "הסרטון גדול מ-60MB. אפשר לכווץ אותו (למשל ב-HandBrake) ולהעלות שוב": "The video is over 60MB. Compress it (e.g. with HandBrake) and upload again",
+  "הדפדפן לא מצליח לנגן את הקובץ הזה, וגם הלקוח לא יוכל. צריך MP4 בקידוד H.264: ייצוא מחדש ב-HandBrake (Fast 1080p30) פותר את זה": "The browser cannot play this file, and neither will the client's. It needs to be an H.264 MP4: exporting it again in HandBrake (Fast 1080p30) fixes this",
   "ההעלאה נקטעה. העלו את הסרטון שוב": "The upload was interrupted. Upload the video again",
   "מספר המסמך הזה כבר רשום בתשלום אחר": "This document number is already on another payment",
   "המסמך הזה מכספית כבר מקושר לתשלום אחר": "This Kaspit document is already linked to another payment",

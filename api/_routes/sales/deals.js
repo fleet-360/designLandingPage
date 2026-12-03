@@ -37,7 +37,7 @@ import { ccOf, clientFilm, events, getSettings, isEmail, logEvent, mailsFor, new
 import { buildOrder, cleanAgreementEdits, cleanClient, cleanDealData } from "../../_lib/deal.js";
 import { dealInviteMail, dealInviteSms, dealOrderMail, firstChargeDateMail } from "../../_lib/sales-mail.js";
 import { phonesOf, sendSms, smsConfigured, smsFor } from "../../_lib/sms.js";
-import { dealView } from "./deal-public.js";
+import { dealView, filmView } from "./deal-public.js";
 import { addMonths, billingDayOnOrAfter, israelDate } from "../../_lib/sales-calc.js";
 import { createDealSubscription, firstCharge, subscriptionRow } from "../../_lib/billing.js";
 import { dealDepositPaid, syncSignedDeal } from "../../_lib/collections.js";
@@ -194,7 +194,13 @@ export default route(["GET", "POST", "PATCH"], async (req, res) => {
         pitch: b.pitch === undefined ? cur?.pitch || null : pitch ? JSON.parse(pitch) : null,
         order_status: "sent", agreement_status: "pending", deposit_status: "pending", card_status: data.standingOrder.enabled ? "pending" : "not_required",
       };
-      return json(res, 200, { view: { ...(await dealView(draft, settings, base)), preview: true } });
+      const view = await dealView(draft, settings, base);
+      // a new deal's film is still a draft (sales/deal-film?draft=): the preview shows it as the client will
+      if (!cur && b.filmDraft) {
+        const fd = (await query("SELECT id, film FROM sales.film_drafts WHERE id = $1", [uuidParam(b.filmDraft)])).rows[0];
+        view.film = fd ? filmView(fd.film, base, `draft=${fd.id}`) : null;
+      }
+      return json(res, 200, { view: { ...view, preview: true } });
     }
     if (q.get("preview")) return json(res, 200, { order: buildOrder({ number: 0, data, client }, settings) });
     const manual = b.signMode === "manual";

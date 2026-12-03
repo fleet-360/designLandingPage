@@ -44,6 +44,23 @@ function FilePick({ accept, label, busy, onFile }) {
 
 const n = (v) => Number(v || 0).toLocaleString("he-IL");
 
+// Can this browser show the file's first frame? A phone's HEVC or a MOV in a codec Chrome lacks would upload
+// fine and then show black, here and on the client's page. -> true | false | null (no answer in time: let it go)
+function playable(file) {
+  return new Promise((resolve) => {
+    const v = document.createElement("video");
+    const url = URL.createObjectURL(file);
+    let timer = null;
+    const done = (ok) => { clearTimeout(timer); v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); resolve(ok); };
+    timer = setTimeout(() => done(null), 10000);
+    v.muted = true;
+    v.preload = "auto";
+    v.onloadeddata = () => done(v.videoWidth > 0);
+    v.onerror = () => done(false);
+    v.src = url;
+  });
+}
+
 // while Claude writes the script (up to about two minutes): what it is doing now, a bar that fills slowly
 // towards the end and never claims to be done, and the time so far
 const STEPS = [
@@ -183,6 +200,7 @@ export default function DealFilm({ id, draft, onDraft, project, summary, onFilm 
     if (file.size > VIDEO_MAX) return run(() => Promise.reject({ code: "video_too_large" }));
     const total = Math.ceil(file.size / VIDEO_PART);
     setBusy("video");
+    if (await playable(file) === false) { setBusy(""); return run(() => Promise.reject({ code: "video_unplayable" })); }
     let r = null;
     for (let i = 0; i < total; i++) {
       setSent([i, total]);

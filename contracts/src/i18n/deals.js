@@ -36,6 +36,7 @@ export default {
   "תיקון עם Claude": "Fix with Claude",
   "הסרת הדמו": "Remove demo",
   "סרטון מוכן": "Ready-made video",
+  "הדפדפן לא מצליח לנגן את הסרטון הזה": "This browser cannot play the video",
   "הסרת הסרטון": "Remove video",
   "כל הפעולות רצו.": "All actions ran.",
   "עריכה": "Edit",

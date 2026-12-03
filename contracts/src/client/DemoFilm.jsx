@@ -17,6 +17,8 @@ const INTRO_MS = 2600 / SPEED;
 const CAMERA_MS = Math.round(900 / SPEED);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// how long a caption must show to be read: about 18 Hebrew characters a second, and never under 2.4 seconds
+const readMs = (caption) => Math.max(2400, 55 * String(caption || "").length);
 const label = (a) => `${a.do}${a.selector ? ` ${a.selector}` : ""}${a.text ? ` "${a.text}"` : ""}`;
 
 // the camera: moves in on rect (frame pixels) by k, keeping the frame covered
@@ -177,6 +179,7 @@ export default function DemoFilm({ demo, logo, script, title, autoplay = true, o
     for (let i = 0; i < scenes.length; i++) {
       setScene(i);
       setStep(0);
+      const shown = Date.now();
       for (let j = 0; j < scenes[i].actions.length; j++) {
         await holdWhilePaused(t);
         setStep(j);
@@ -190,6 +193,11 @@ export default function DemoFilm({ demo, logo, script, title, autoplay = true, o
       }
       setStep(scenes[i].actions.length);
       await sleep((scenes[i].actions.length ? 500 : 2200) / SPEED);
+      // the caption stays until it can be read, however fast the scene's actions were (reading does not
+      // speed up with the demo)
+      const read = readMs(scenes[i].caption);
+      while (Date.now() - shown < read && token.current === t) { await holdWhilePaused(t); await sleep(100); }
+      if (token.current !== t) return;
     }
     if (token.current !== t) return;
     setCam(camera(null, 1));
@@ -245,8 +253,9 @@ export default function DemoFilm({ demo, logo, script, title, autoplay = true, o
           <Intro logo={logoInfo?.src || logo} info={logoInfo} title={title} onPlay={phase === "poster" ? play : null} />
         )}
 
+        {/* on a phone the band would cover a third of the frame: there the caption goes under it */}
         {phase === "playing" && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/40 to-transparent px-4 pb-3 pt-10 sm:px-8 sm:pb-6">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden bg-gradient-to-t from-black/75 via-black/40 to-transparent px-4 pb-3 pt-10 sm:block sm:px-8 sm:pb-6">
             <div className="flex items-center justify-center gap-3 sm:gap-4">
               {/* the demo had no place for the logo: it leads the captions, on the same band */}
               {!branded && logoInfo && (
@@ -284,8 +293,17 @@ export default function DemoFilm({ demo, logo, script, title, autoplay = true, o
         )}
       </div>
 
+      <div className="flex min-h-[2.75rem] items-center justify-center gap-2 pt-2 sm:hidden">
+        {phase === "playing" && !branded && logoInfo && (
+          <img src={logoInfo.src} alt="" className="pa-film-cap h-6 max-w-[22%] shrink-0 object-contain" />
+        )}
+        {phase === "playing" && (
+          <p key={scene} className="pa-film-cap text-center text-[15px] font-bold leading-snug" style={{ color: INK }} aria-live="polite">{caption}</p>
+        )}
+      </div>
+
       {/* the scenes as a progress bar, with pause and replay */}
-      <div className="mt-3 flex items-center gap-3">
+      <div className="mt-1 flex items-center gap-3 sm:mt-3">
         <button type="button" disabled={phase !== "playing"} onClick={togglePause} aria-label={paused ? t("המשך") : t("השהיה")}
           className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[#3A2418] shadow ring-1 ring-black/5 disabled:opacity-40">
           {paused || phase !== "playing" ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
@@ -321,7 +339,9 @@ export function VideoFilm({ video, logo, title, className = "" }) {
     if (logo) readLogo(logo).then((v) => { if (alive) setInfo(v); }).catch(() => {});
     return () => { alive = false; };
   }, [logo]);
-  useEffect(() => { setOpening(true); }, [video]);
+  // the browser could not play the file (a codec it does not have, such as HEVC from a phone)
+  const [broken, setBroken] = useState(false);
+  useEffect(() => { setOpening(true); setBroken(false); }, [video]);
   useEffect(() => {
     const el = ref.current;
     if (!el || !opening) return undefined;
@@ -339,8 +359,12 @@ export function VideoFilm({ video, logo, title, className = "" }) {
   }, [video]);
   return (
     <div className={`relative w-full overflow-hidden rounded-2xl bg-[#0f0e2a] shadow-[0_24px_60px_-20px_rgba(28,26,79,.55)] ring-1 ring-black/10 ${className}`}>
-      <video ref={ref} src={video} controls muted playsInline preload="metadata" className="block aspect-video w-full bg-black" aria-label={title || t("סרטון הדמו")} />
-      {logo && (
+      <video ref={ref} src={video} controls muted playsInline preload="metadata" className="block aspect-video w-full bg-black" aria-label={title || t("סרטון הדמו")}
+        onError={() => { setBroken(true); setOpening(false); }} />
+      {broken && (
+        <p className="pointer-events-none absolute inset-0 grid place-items-center p-4 text-center text-sm text-white/80">{t("הדפדפן לא מצליח לנגן את הסרטון הזה")}</p>
+      )}
+      {logo && !broken && (
         <div className={`pointer-events-none absolute inset-0 transition-opacity duration-700 ${opening ? "opacity-100" : "opacity-0"}`} aria-hidden="true">
           <Intro logo={info?.src || logo} info={info} title={title} onPlay={null} />
         </div>

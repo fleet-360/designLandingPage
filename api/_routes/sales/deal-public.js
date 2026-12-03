@@ -32,6 +32,20 @@ async function load(token) {
 
 export const dealView = (d, settings, base) => view(d, settings, base);
 
+// The demo film for the page, once sales published it; a ready video, when one was uploaded, takes the
+// film's place. key: how deal-file finds it, `token=` for the client, `draft=` for sales previewing a film
+// made in the new-deal form (deals.js ?preview=page; the screen adds the CRM ticket).
+export function filmView(film, base, key) {
+  if (!film?.published || !(film.video || (film.script && film.demoFileId))) return null;
+  const at = (kind, fileId) => `${base}/api/sales/deal-file?${key}&kind=${kind}&v=${encodeURIComponent(fileId.slice(0, 8))}`;
+  return {
+    video: film.video ? at("video", film.video.parts[0]) : null,
+    demo: film.video ? null : at("demo", film.demoFileId),
+    logo: film.logoFileId ? at("logo", film.logoFileId) : null,
+    script: film.video ? null : film.script,
+  };
+}
+
 async function view(d, settings, base) {
   const order = d.snapshot?.order || buildOrder(d, settings);
   const agreement = d.snapshot?.agreement || buildAgreement(d, settings);
@@ -57,12 +71,7 @@ async function view(d, settings, base) {
     },
     // the demo film above the price (api/_lib/demo-film.js), once sales published it
     // a ready video, when one was uploaded, takes the film's place
-    film: d.token && d.film?.published && (d.film.video || (d.film.script && d.film.demoFileId)) ? {
-      video: d.film.video ? `${base}/api/sales/deal-file?token=${d.token}&kind=video&v=${encodeURIComponent(d.film.video.parts[0].slice(0, 8))}` : null,
-      demo: d.film.video ? null : `${base}/api/sales/deal-file?token=${d.token}&kind=demo&v=${encodeURIComponent(d.film.demoFileId.slice(0, 8))}`,
-      logo: d.film.logoFileId ? `${base}/api/sales/deal-file?token=${d.token}&kind=logo&v=${encodeURIComponent(d.film.logoFileId.slice(0, 8))}` : null,
-      script: d.film.video ? null : d.film.script,
-    } : null,
+    film: d.token ? filmView(d.film, base, `token=${d.token}`) : null,
     // the key lines sales chose for this client (written with Claude from the client's problem)
     pitch: d.pitch && (d.pitch.headline || d.pitch.lines?.length) ? { headline: d.pitch.headline || "", lines: d.pitch.lines || [] } : null,
     company: { name: settings.company.name, phone: settings.company.phone, email: settings.officeEmail },
