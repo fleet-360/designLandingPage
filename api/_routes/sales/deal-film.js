@@ -6,9 +6,14 @@
 //                               -> { configured, film, id, draft }: go on with ?id= or ?draft=, or, when both are
 //                               null, with ?draft=new and crmClientId in the body.
 //   GET                                            -> { configured, film }
-//   POST { action: "demo", name, gz }              the demo HTML, gzipped in the browser, base64 (up to 3.2MB gzipped)
+//   POST { action: "demo_part", index, total, size, name, data }
+//                                                  the demo HTML, gzipped in the browser, in parts of DEMO_PART bytes
+//                                                  (base64) sent in order, up to DEMO_MAX in all
+//   POST { action: "demo", name, gz }              the same in one part (up to 3.2MB gzipped), for an open old page
 //   POST { action: "logo", fileId }                the client's logo, uploaded first through sales/upload
-//   POST { action: "generate", failures?, script? } Claude writes the script (or corrects `script` after `failures`);
+//   POST { action: "generate", failures?, notes?, script? }
+//                                                  Claude writes the script, or corrects `script` after the actions
+//                                                  that failed when it played and/or sales' notes on what to change;
 //                                                  for a draft also { project, summary }, from the form
 //   POST { action: "video_part", index, total, size, name, type, data }
 //                                                  a ready video (MP4/WebM/MOV) instead of the film, in parts of
@@ -23,7 +28,7 @@ import { query } from "../../_lib/db.js";
 import { requireSales } from "../../_lib/auth.js";
 import { uuidParam } from "../../_lib/sign.js";
 import { clientFilm, logEvent, str } from "../../_lib/sales.js";
-import { cleanScript, demoHtml, demoSource, filmConfigured, VIDEO_MAX, VIDEO_PART, VIDEO_TYPES, writeFilm } from "../../_lib/demo-film.js";
+import { cleanScript, DEMO_MAX, DEMO_PART, demoHtml, filmConfigured, VIDEO_MAX, VIDEO_PART, VIDEO_TYPES, writeFilm } from "../../_lib/demo-film.js";
 
 const MAX_GZ = 3.2 * 1024 * 1024;
 
@@ -33,8 +38,21 @@ const dropParts = async (ids) => {
   if (list.length) await query("DELETE FROM sign.files WHERE id = ANY($1::uuid[])", [list]);
 };
 
+// the demo's files: its parts in order (a demo from before parts is one file)
+export const demoParts = (film) => film?.demoParts || (film?.demoFileId ? [film.demoFileId] : []);
+
+// the demo's HTML, from all its parts
+export async function readDemo(film) {
+  const ids = demoParts(film);
+  if (!ids.length) return null;
+  const rows = (await query("SELECT id, data FROM sign.files WHERE id = ANY($1::uuid[])", [ids])).rows;
+  const by = new Map(rows.map((r) => [r.id, r.data]));
+  if (ids.some((x) => !by.has(x))) return null;
+  return demoHtml(Buffer.concat(ids.map((x) => by.get(x))));
+}
+
 // every file a film points at
-const filmFiles = (film) => [film?.demoFileId, film?.logoFileId, ...(film?.video?.parts || []), ...(film?.videoUpload?.parts || [])];
+const filmFiles = (film) => [...demoParts(film), ...(film?.demoUpload?.parts || []), film?.logoFileId, ...(film?.video?.parts || []), ...(film?.videoUpload?.parts || [])];
 
 // drafts of forms that were closed without creating the deal, with their files. A draft made for a client in the
 // CRM waits for their deal however long it takes.
@@ -50,6 +68,8 @@ const out = (film) => film && {
   logoV: film.logoFileId ? film.logoFileId.slice(0, 8) : null,
   demoName: film.demoName || null,
   demoSize: film.demoSize || null,
+  // more than one: the page puts the demo together from its parts (DemoFilm parts=)
+  demoParts: demoParts(film).length,
   hasLogo: Boolean(film.logoFileId),
   hasVideo: Boolean(film.video),
   videoV: film.video ? film.video.parts[0].slice(0, 8) : null,
@@ -105,19 +125,50 @@ export default route(["GET", "POST"], async (req, res) => {
     }
   }
   const id = d.id;
+  // the demo, complete: checked, and in place of the old one
+  const newDemo = async (parts, gz, name) => {
+    let html;
+    try { html = gunzipSync(gz).toString("utf8"); } catch { await dropParts(parts); throw new HttpError(400, "bad_demo"); }
+    if (!/<(html|body|script)\b/i.test(html)) { await dropParts(parts); throw new HttpError(400, "bad_demo"); }
+    await dropParts(demoParts(film));
+    // a new demo: the old script points at elements that may be gone
+    film = { ...film, demoFileId: parts[0], demoParts: parts, demoUpload: null, demoName: name, demoSize: html.length, script: null, scriptAt: null, published: Boolean(film.video && film.published) };
+  };
   switch (b.action) {
     case "demo": {
       const gz = Buffer.from(String(b.gz || ""), "base64");
       if (!gz.length || gz.length > MAX_GZ) throw new HttpError(413, "too_large");
-      let html;
-      try { html = gunzipSync(gz).toString("utf8"); } catch { throw new HttpError(400, "bad_file"); }
-      if (!/<(html|body|script)\b/i.test(html)) throw new HttpError(400, "bad_file");
-      demoSource(html); // refuses a demo too big for Claude now, not when the script is asked for
+      const name = str(b.name, 200) || "demo.html";
       const f = await query(
         "INSERT INTO sign.files (is_public, name, content_type, size, data) VALUES (false, $1, 'application/gzip', $2, $3) RETURNING id",
-        [str(b.name, 200) || "demo.html", gz.length, gz]);
-      // a new demo: the old script points at elements that may be gone
-      film = { ...film, demoFileId: f.rows[0].id, demoName: str(b.name, 200) || "demo.html", demoSize: html.length, script: null, scriptAt: null, published: Boolean(film.video && film.published) };
+        [name, gz.length, gz]);
+      await newDemo([f.rows[0].id], gz, name);
+      break;
+    }
+    case "demo_part": {
+      const size = Math.trunc(Number(b.size));
+      const total = Math.ceil(size / DEMO_PART);
+      const index = Math.trunc(Number(b.index));
+      if (!(size > 0) || size > DEMO_MAX) throw new HttpError(413, "too_large");
+      if (Number(b.total) !== total || !(index >= 0 && index < total)) throw new HttpError(400, "bad_part");
+      const bytes = Buffer.from(String(b.data || ""), "base64");
+      if (bytes.length !== (index < total - 1 ? DEMO_PART : size - DEMO_PART * (total - 1))) throw new HttpError(400, "bad_part");
+      let up = film.demoUpload;
+      if (index === 0) { await dropParts(up?.parts); up = { name: str(b.name, 200) || "demo.html", size, parts: [] }; }
+      else if (!up || up.size !== size || up.parts.length !== index) throw new HttpError(409, "bad_part");
+      const f = await query(
+        "INSERT INTO sign.files (is_public, name, content_type, size, data) VALUES (false, $1, 'application/gzip', $2, $3) RETURNING id",
+        [total > 1 ? `${up.name} (${index + 1}/${total})` : up.name, bytes.length, bytes]);
+      up = { ...up, parts: [...up.parts, f.rows[0].id] };
+      if (up.parts.length < total) { film = { ...film, demoUpload: up }; break; }
+      let gz = bytes;
+      if (total > 1) {
+        const rows = (await query("SELECT id, data FROM sign.files WHERE id = ANY($1::uuid[])", [up.parts])).rows;
+        const by = new Map(rows.map((r) => [r.id, r.data]));
+        gz = Buffer.concat(up.parts.map((x) => by.get(x) || Buffer.alloc(0)));
+        if (gz.length !== size) { await dropParts(up.parts); film = { ...film, demoUpload: null }; await save(id, film, isDraft); throw new HttpError(409, "bad_part"); }
+      }
+      await newDemo(up.parts, gz, up.name);
       break;
     }
     case "logo": {
@@ -128,17 +179,17 @@ export default route(["GET", "POST"], async (req, res) => {
       break;
     }
     case "generate": {
-      if (!film.demoFileId) throw new HttpError(400, "no_demo");
-      const f = (await query("SELECT data FROM sign.files WHERE id = $1", [film.demoFileId])).rows[0];
-      if (!f) throw new HttpError(400, "no_demo");
+      const html = await readDemo(film);
+      if (!html) throw new HttpError(400, "no_demo");
       const failures = Array.isArray(b.failures) ? b.failures.map((x) => str(x, 300)).filter(Boolean) : [];
-      const fix = failures.length && b.script ? { script: cleanScript(b.script), failures } : null;
-      const { script, usage } = await writeFilm(demoHtml(f.data), { project: d.data.project?.name, summary: d.data.project?.summary, fix });
+      const notes = str(b.notes, 3000);
+      const fix = (failures.length || notes) && b.script ? { script: cleanScript(b.script), failures, notes } : null;
+      const { script, usage } = await writeFilm(html, { project: d.data.project?.name, summary: d.data.project?.summary, fix });
       const at = new Date().toISOString();
       // made with the deal, the first film is shown to the client from the start (sales can switch it off)
       const first = isDraft && !film.script && !film.video;
       film = { ...film, script, scriptAt: at, ...(first && { published: true }), usage: [...(film.usage || []), { at, fix: Boolean(fix), ...usage }].slice(-30) };
-      if (!isDraft) await logEvent("deal", id, fix ? "film_fixed" : "film_written", { by: user, scenes: script.scenes.length, usage });
+      if (!isDraft) await logEvent("deal", id, fix ? "film_fixed" : "film_written", { by: user, scenes: script.scenes.length, usage, ...(fix?.notes && { notes: fix.notes }) });
       break;
     }
     case "save": {
@@ -175,7 +226,7 @@ export default route(["GET", "POST"], async (req, res) => {
     case "remove": {
       if (b.what === "logo") film = { ...film, logoFileId: null };
       else if (b.what === "video") { await dropParts(film.video?.parts); film = { ...film, video: null }; }
-      else film = { ...film, demoFileId: null, demoName: null, demoSize: null, script: null, scriptAt: null };
+      else { await dropParts(demoParts(film)); film = { ...film, demoFileId: null, demoParts: null, demoName: null, demoSize: null, script: null, scriptAt: null }; }
       // nothing left to show
       if (!film.video && !(film.demoFileId && film.script)) film.published = false;
       break;

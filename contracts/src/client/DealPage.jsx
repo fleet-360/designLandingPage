@@ -537,7 +537,7 @@ function FilmBand({ film, order }) {
       <Container wide>
         {film.video
           ? <VideoFilm video={film.video} logo={film.logo} title={order.project.name} />
-          : <DemoFilm demo={film.demo} logo={film.logo} script={film.script} title={order.project.name} />}
+          : <DemoFilm demo={film.demo} parts={film.demoParts || 1} logo={film.logo} script={film.script} title={order.project.name} />}
       </Container>
       <ClientsStrip />
       <Container className="pb-6 text-center">

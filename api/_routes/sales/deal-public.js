@@ -41,6 +41,8 @@ export function filmView(film, base, key) {
   return {
     video: film.video ? at("video", film.video.parts[0]) : null,
     demo: film.video ? null : at("demo", film.demoFileId),
+    // more than one: the page puts the demo together from its parts (DemoFilm parts=)
+    ...(!film.video && film.demoParts?.length > 1 && { demoParts: film.demoParts.length }),
     logo: film.logoFileId ? at("logo", film.logoFileId) : null,
     script: film.video ? null : film.script,
   };
