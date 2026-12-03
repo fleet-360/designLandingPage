@@ -192,6 +192,5 @@ export default {
   "מטרה אחת ממוקדת": "One focused goal",
   "הדבר שהכי חשוב לכם שהמערכת תפתור.": "The one thing you most want the system to solve.",
   "הצוות שלכם": "Your team",
-  "ללא תשלום": "No payment",
   "{price} + מע\"מ": "{price} + VAT",
 };

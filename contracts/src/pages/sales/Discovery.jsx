@@ -18,16 +18,14 @@ export const discoveryStatus = (x) => {
   if (x.status === "canceled") return ["gray", t("בוטל")];
   if (x.heldUntil && !x.paidAt) return new Date(x.heldUntil) > new Date() ? ["amber", t("בחר מועד, ממתין לתשלום")] : ["amber", t("בחר מועד ולא שילם")];
   // a meeting with no payment yet happens only when the payment is handled outside the page
-  // "no payment" stays in the status until it is marked paid
-  if (x.meetingStart && !x.heldUntil) return x.paidAt ? ["green", t("נקבעה פגישה")] : x.noPayment ? ["amber", t("נקבעה פגישה · ללא תשלום")] : ["amber", t("נקבעה פגישה, טרם שולם")];
+  if (x.meetingStart && !x.heldUntil) return x.paidAt ? ["green", t("נקבעה פגישה")] : ["amber", t("נקבעה פגישה, טרם שולם")];
   if (x.paidAt) return x.showBooking ? ["blue", t("שולם, ממתין לקביעת מועד")] : ["blue", t("שולם, ממתין להזנת מועד")];
-  if (x.noPayment) return ["amber", x.viewedAt ? t("נצפה · ללא תשלום") : t("נשלח · ללא תשלום")];
   if (x.viewedAt) return ["amber", t("נצפה")];
   return ["gray", t("נשלח")];
 };
 
 export const PAY_METHODS = [["transfer", t("העברה בנקאית")], ["bit", t("ביט / פייבוקס")], ["card", t("כרטיס אשראי (מחוץ לעמוד)")], ["check", t("שיק")], ["cash", t("מזומן")], ["other", t("אחר")]];
-export const payMethodLabel = (k) => (k === "none" ? t("ללא תשלום") : Object.fromEntries(PAY_METHODS)[k] || k);
+export const payMethodLabel = (k) => Object.fromEntries(PAY_METHODS)[k] || k;
 const todayIL = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jerusalem" });
 // ISO -> ["YYYY-MM-DD", "HH:MM"] in Israel time
 const israelParts = (iso) => (iso ? new Date(iso).toLocaleString("sv-SE", { timeZone: "Asia/Jerusalem" }).slice(0, 16).split(" ") : ["", ""]);
@@ -52,12 +50,12 @@ export const meetingError = (m) => {
 };
 export const paymentError = (m) => (!m.showPayment && !m.paymentMethod ? t("יש לבחור אמצעי תשלום") : "");
 export const manualError = (m) => meetingError(m) || paymentError(m);
-// how the client pays: through the link, outside it (sales types how), or not at all ("no payment" marker)
-export const payKind = (m) => (m.showPayment ? "link" : m.paymentMethod === "none" ? "none" : "outside");
+// how the client pays: through the link, or outside it (sales types how)
+export const payKind = (m) => (m.showPayment ? "link" : "outside");
 export const manualBody = (m) => ({
   showBooking: m.showBooking, showPayment: m.showPayment,
   ...(!m.showBooking && { meetingStart: `${m.meetingDate}T${m.meetingTime}`, meetingMinutes: m.meetingMinutes || undefined, meetUrl: m.meetUrl.trim(), sendSummary: m.sendSummary }),
-  ...(!m.showPayment && { paymentMethod: m.paymentMethod, paymentStatus: m.paymentMethod === "none" ? "pending" : m.paymentStatus, paidOn: m.paymentStatus === "paid" && m.paymentMethod !== "none" ? m.paidOn : undefined }),
+  ...(!m.showPayment && { paymentMethod: m.paymentMethod, paymentStatus: m.paymentStatus, paidOn: m.paymentStatus === "paid" ? m.paidOn : undefined }),
   paymentNote: m.paymentNote,
 });
 
@@ -105,26 +103,18 @@ export function MeetingFields({ m, onChange, minutesHint, locked = false, summar
   );
 }
 
-// how the client pays: through the link, outside it, or not at all ("no payment": a marker that it is not paid)
+// how the client pays: through the link, or outside it
 export function PaymentFields({ m, onChange, locked = false }) {
   const set = (k) => (e) => onChange({ ...m, [k]: e.target.value });
   const kind = payKind(m);
   const paid = m.paymentStatus === "paid";
-  const pick = (v) => onChange(v === "link" ? { ...m, showPayment: true }
-    : v === "none" ? { ...m, showPayment: false, paymentMethod: "none", paymentStatus: "pending" }
-      : { ...m, showPayment: false, paymentMethod: m.paymentMethod === "none" ? "transfer" : m.paymentMethod });
+  const pick = (v) => onChange({ ...m, showPayment: v === "link" });
   return (
     <div className="space-y-3 rounded-xl bg-secondary/60 p-3">
       <p className="text-sm font-medium">{t("תשלום")}</p>
       <Choice label={t("תשלום")} value={kind} disabled={locked} onChange={pick}
-        options={[["link", t("בכרטיס אשראי בקישור")], ["outside", t("מחוץ לקישור"), t("העברה, ביט, מזומן...")], ["none", t("ללא תשלום"), t("האיפיון מסומן כלא שולם")]]} />
+        options={[["link", t("בכרטיס אשראי בקישור")], ["outside", t("מחוץ לקישור"), t("העברה, ביט, מזומן...")]]} />
       {locked && <p className="text-xs text-muted-foreground">{t("התשלום התקבל דרך הקישור.")}</p>}
-      {kind === "none" && (
-        <div className="space-y-2">
-          <p className="rounded-lg bg-amber-100 px-3 py-2 text-sm text-amber-900">{t("הלקוח לא משלם בקישור. הבקשה מסומנת «ללא תשלום» בכל מקום עד שמסמנים אותה כשולמה.")}</p>
-          <FieldRow label={t("פרטים")} hint={t("למשל: למה ללא תשלום")}><Input value={m.paymentNote} onChange={set("paymentNote")} /></FieldRow>
-        </div>
-      )}
       {kind === "outside" && (
           <div className="grid gap-3 sm:grid-cols-2">
             <FieldRow label={t("איך משלם *")}>
@@ -264,7 +254,7 @@ export function DiscoveryList() {
                 return (
                   <tr key={x.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/50">
                     <td className="p-3"><Link to={`/sales/discovery/${x.id}`} className="font-medium hover:underline">{x.clientName}</Link>{x.companyName && <div className="text-xs text-muted-foreground">{x.companyName}</div>}</td>
-                    <td className="p-3 tabular-nums">{x.noPayment ? "—" : <>{x.listPrice && <s className="me-1.5 text-xs text-muted-foreground">{nis(x.listPrice)}</s>}{nis(x.price)}</>}</td>
+                    <td className="p-3 tabular-nums">{x.listPrice && <s className="me-1.5 text-xs text-muted-foreground">{nis(x.listPrice)}</s>}{nis(x.price)}</td>
                     <td className="p-3"><Pill tone={tone}>{label}</Pill></td>
                     <td className="p-3 text-xs">{x.meetingStart ? meetingTime(x.meetingStart) : "—"}</td>
                     <td className="p-3 text-xs text-muted-foreground tabular-nums">{dateTime(x.createdAt)}</td>
@@ -364,7 +354,7 @@ export function DiscoveryNew() {
     roiError(roi) && [roiError(roi), 1, !pre.roi?.url],
     meetingError(manual) && [meetingError(manual), 2],
     f.taxId.trim() && !taxIdIL(f.taxId) && [FIELD_ERRORS.taxId, 3, true],
-    payKind(manual) !== "none" && listPrice.trim() && !(Number(listPrice) > price) && [t("המחיר לפני הנחה צריך להיות גבוה מהמחיר"), 3, true],
+    listPrice.trim() && !(Number(listPrice) > price) && [t("המחיר לפני הנחה צריך להיות גבוה מהמחיר"), 3, true],
     paymentError(manual) && [paymentError(manual), 3],
   ].filter(Boolean);
   // what the form holds, checked: the body for the API, or the first thing to fix
@@ -373,7 +363,7 @@ export function DiscoveryNew() {
     if (first) return { error: first[0], step: first[1], more: first[2] };
     const to = sending ? sendBody(send, { email: f.email, phone: f.phone, mail: f.sendEmail, smsReady, myEmail: me?.crm ? me.email : "" }) : {};
     if (to.error) return { error: to.error, step: 0 };
-    return { body: { ...f, ...to, contacts: undefined, ...contacts, price: f.price || undefined, listPrice: payKind(manual) === "none" ? "" : listPrice.trim(), meetingMinutes: f.meetingMinutes || undefined, pitch: pitchBody(pitch), roi: roiBody(roi), crmClientId: pre.crmClientId || undefined, ...manualBody(manual) } };
+    return { body: { ...f, ...to, contacts: undefined, ...contacts, price: f.price || undefined, listPrice: listPrice.trim(), meetingMinutes: f.meetingMinutes || undefined, pitch: pitchBody(pitch), roi: roiBody(roi), crmClientId: pre.crmClientId || undefined, ...manualBody(manual) } };
   };
   const showError = (b) => { if (b.more) setMore(true); if (view === "steps") setStep(b.step ?? 0); setError(b.error); };
 
@@ -408,8 +398,7 @@ export function DiscoveryNew() {
   const minutes = f.meetingMinutes || def?.meetingMinutes || 60;
   const priceText = listPrice.trim() && Number(listPrice) > price ? t('מחיר {price} + מע"מ, במקום {list}', { price: nis(price), list: nis(Number(listPrice)) }) : t('מחיר {price} + מע"מ', { price: nis(price) });
   const kind = payKind(manual);
-  // "no payment": no price is shown anywhere, so none is asked for
-  const moreSummary = [kind !== "none" && priceText, t("פגישה של {n} דקות", { n: minutes })].filter(Boolean).join(" · ");
+  const moreSummary = `${priceText} · ${t("פגישה של {n} דקות", { n: minutes })}`;
   // the plan's link came with the client from the CRM: it is part of what goes out, so it stays in view
   const roiGiven = Boolean(pre.roi?.url);
 
@@ -487,14 +476,13 @@ export function DiscoveryNew() {
   // ---- steps: what each step says on the summary, and its dot (error, worth a look, or done) ----
   const meetingText = manual.showBooking ? t("הלקוח קובע דרך הקישור")
     : manual.meetingDate && manual.meetingTime ? t("נקבעה ידנית · {date} {time} · {n} דקות", { date: manual.meetingDate.split("-").reverse().join("."), time: manual.meetingTime, n: manual.meetingMinutes || minutes }) : t("נקבעה ידנית · חסר מועד");
-  const payText = kind === "link" ? t("בכרטיס אשראי בקישור") : kind === "none" ? <Pill tone="amber">{t("ללא תשלום")}</Pill>
-    : `${payMethodLabel(manual.paymentMethod)} · ${manual.paymentStatus === "paid" ? t("שולם") : t("עוד לא שילם")}`;
+  const payText = kind === "link" ? t("בכרטיס אשראי בקישור") : `${payMethodLabel(manual.paymentMethod)} · ${manual.paymentStatus === "paid" ? t("שולם") : t("עוד לא שילם")}`;
   // the numbers the text message goes to, as sendBody picks them
   const smsCount = smsReady ? new Set([...(send.smsMain && mobileIL(f.phone) ? [mobileIL(f.phone)] : []), ...send.phones.filter((x) => x.on).map((x) => x.v)]).size : 0;
   const sendText = [f.sendEmail && f.email ? f.email : t("בלי מייל"), smsCount ? t("SMS ל-{n} מספרים", { n: smsCount }) : null].filter(Boolean).join(" · ");
   const errs = checks();
-  // worth a look: nothing goes out to the client; the request is not paid by choice
-  const warn = [!(f.sendEmail && f.email) && !smsCount ? 0 : null, kind === "none" ? 3 : null];
+  // worth a look: nothing goes out to the client
+  const warn = [!(f.sendEmail && f.email) && !smsCount ? 0 : null];
   const toneOf = (i) => (errs.some((e) => e[1] === i) ? "error" : warn.includes(i) ? "warn" : "ok");
   const summaryRows = [
     [0, t("לקוח"), [f.clientName, f.companyName].filter(Boolean).join(" · ")],
@@ -503,7 +491,7 @@ export function DiscoveryNew() {
     [1, t("איפיון ROI"), roi.url.trim() ? (roi.show ? t("מצורף לעמוד של הלקוח") : t("לא מוצג ללקוח")) : t("בלי")],
     [2, t("פגישה"), meetingText],
     [2, t("קישור לפגישה"), !manual.showBooking && manual.meetUrl.trim() ? <span dir="ltr">{manual.meetUrl}</span> : null],
-    [3, t("מחיר"), kind !== "none" && priceText],
+    [3, t("מחיר"), priceText],
     [3, t("תשלום"), payText],
     [4, t("ראש צוות"), contacts.leadName],
   ].filter(([, , v]) => v);
@@ -512,7 +500,7 @@ export function DiscoveryNew() {
     <>{roiPart}{pitchPart}{notePart}</>,
     // a meeting sales sets has its own length field
     <>{manual.showBooking && minutesPart}{meetingPart}</>,
-    <><div className="grid gap-4 sm:grid-cols-2">{kind !== "none" && pricePart}{taxPart}</div>{paymentPart}</>,
+    <><div className="grid gap-4 sm:grid-cols-2">{pricePart}{taxPart}</div>{paymentPart}</>,
     contactsPart,
     <>
       <dl className="divide-y divide-border text-sm">
@@ -524,7 +512,6 @@ export function DiscoveryNew() {
           </div>
         ))}
       </dl>
-      {kind === "none" && <p className="rounded-lg bg-amber-100 px-3 py-2 text-sm text-amber-900">{t("האיפיון מסומן «ללא תשלום». הלקוח לא יתבקש לשלם בקישור.")}</p>}
       {!manual.showBooking && manual.sendSummary && <p className="text-xs text-muted-foreground">{t("הלקוח יקבל גם סיכום הזמנה במייל וב-SMS: מועד, משך, קישור לפגישה, מחיר ומצב התשלום.")}</p>}
     </>,
   ];
@@ -590,7 +577,7 @@ export function DiscoveryNew() {
             </div>
           </div>
           <MoreFields open={more} onToggle={() => setMore((v) => !v)} summary={moreSummary}>
-            <div className="grid gap-4 sm:grid-cols-2">{kind !== "none" && pricePart}{minutesPart}{taxPart}</div>
+            <div className="grid gap-4 sm:grid-cols-2">{pricePart}{minutesPart}{taxPart}</div>
             {notePart}
             {!roiGiven && roiPart}
             {contactsPart}
@@ -660,8 +647,8 @@ export function DiscoveryDetail() {
               [t("אימייל"), x.email && <span dir="ltr">{x.email}</span>],
               [t("טלפון"), x.phone && <span dir="ltr">{x.phone}</span>],
               [t("ח.פ"), x.taxId],
-              !x.noPayment && [t("מחיר"), t('{price} + מע"מ ({total})', { price: nis(x.price), total: nis(x.total) })],
-              !x.noPayment && x.listPrice && [t("לפני הנחה"), <s className="text-muted-foreground">{nis(x.listPrice)}</s>],
+              [t("מחיר"), t('{price} + מע"מ ({total})', { price: nis(x.price), total: nis(x.total) })],
+              x.listPrice && [t("לפני הנחה"), <s className="text-muted-foreground">{nis(x.listPrice)}</s>],
               [t("אורך פגישה"), t("{n} דקות", { n: x.meetingMinutes })],
               [t("ראש צוות"), x.contacts?.lead?.name && `${x.contacts.lead.name}${x.contacts.lead.phone ? ` · ${x.contacts.lead.phone}` : ""}`],
               [t("איש מכירות"), x.contacts?.sales?.name && `${x.contacts.sales.name}${x.contacts.sales.phone ? ` · ${x.contacts.sales.phone}` : ""}`],
@@ -693,8 +680,7 @@ export function DiscoveryDetail() {
           ) : (<>
           <Info rows={[
             [t("תשלום"), x.paidAt ? `${t("שולם {date}", { date: dateTime(x.paidAt) })}${x.paidVia === "manual" ? ` (${x.paymentMethod ? payMethodLabel(x.paymentMethod) : t("סומן ידנית")})` : ""}`
-              : x.noPayment ? <Pill tone="amber">{t("ללא תשלום")}</Pill>
-                : !x.showPayment ? t("טרם שולם · {method}", { method: payMethodLabel(x.paymentMethod) }) : t("לא שולם")],
+              : !x.showPayment ? t("טרם שולם · {method}", { method: payMethodLabel(x.paymentMethod) }) : t("טרם שולם")],
             x.paymentNote && [t("פרטי תשלום"), x.paymentNote],
             x.paymentRef && [t("אסמכתא"), <span dir="ltr">{x.paymentRef}</span>],
             [t("פגישה"), x.meetingStart ? `${meetingTime(x.meetingStart)}${x.heldUntil ? ` ${t("(נבחר, ממתין לתשלום)")}` : ""}` : x.showBooking ? t("לא נקבעה") : t("לא הוזן מועד")],
@@ -705,7 +691,7 @@ export function DiscoveryDetail() {
           ]} />
           {x.status !== "canceled" && (
             <div className="mt-4 flex flex-wrap gap-2">
-              {!x.paidAt && (x.showPayment || x.noPayment) && <Button size="sm" variant="outline" onClick={() => setConfirm({ title: t("לסמן כשולם?"), description: x.noPayment ? t("האיפיון מסומן «ללא תשלום». אם הלקוח בכל זאת שילם, הוא יסומן כשולם וההיסטוריה תשמור את שני השלבים.") : x.heldUntil ? t("השתמשו בזה כשהתשלום התקבל מחוץ לעמוד (העברה, מזומן). המועד שהלקוח בחר ({time}) ייקבע ביומן והזימון יישלח.", { time: meetingTime(x.meetingStart) }) : t("השתמשו בזה כשהתשלום התקבל מחוץ לעמוד (העברה, מזומן). הלקוח יוכל לקבוע מועד."), onConfirm: () => act({ action: "mark_paid" }, t("סומן כשולם")) })}>{t("סימון כשולם")}</Button>}
+              {!x.paidAt && x.showPayment && <Button size="sm" variant="outline" onClick={() => setConfirm({ title: t("לסמן כשולם?"), description: x.heldUntil ? t("השתמשו בזה כשהתשלום התקבל מחוץ לעמוד (העברה, מזומן). המועד שהלקוח בחר ({time}) ייקבע ביומן והזימון יישלח.", { time: meetingTime(x.meetingStart) }) : t("השתמשו בזה כשהתשלום התקבל מחוץ לעמוד (העברה, מזומן). הלקוח יוכל לקבוע מועד."), onConfirm: () => act({ action: "mark_paid" }, t("סומן כשולם")) })}>{t("סימון כשולם")}</Button>}
               {!x.paidAt && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setConfirm({ title: t("לבטל את הבקשה?"), description: t("הקישור יפסיק לעבוד."), danger: true, onConfirm: () => act({ action: "cancel" }, t("בוטל")) })}>{t("ביטול הבקשה")}</Button>}
             </div>
           )}
