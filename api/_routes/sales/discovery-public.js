@@ -63,8 +63,8 @@ function view(d, settings) {
     },
     company: { name: settings.company.name, phone: settings.company.phone, email: settings.officeEmail },
     contacts: d.contacts || null,   // the responsible salesperson and team lead
-    // the plan written during the sales call, when sales chose to show it
-    roi: d.roi?.show && d.roi.url ? { url: d.roi.url, name: d.roi.name || "" } : null,
+    // the plan written during the sales call stays with the team: it is never shown on the client's page
+    roi: null,
   };
 }
 

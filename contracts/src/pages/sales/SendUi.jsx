@@ -28,6 +28,8 @@ export function useMe() {
 // sales person's own address.
 const ME_KEY = "sales.myEmail";
 const storedMe = () => { try { return localStorage.getItem(ME_KEY) || ""; } catch { return ""; } };
+/** where the sender's copy goes: from the CRM their own address, else the one this browser remembers */
+export const myCopyAddress = (me) => (me?.crm ? me.email || "" : storedMe());
 const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 
 const splitEmails = (v) => cleanText(v).split(/[\s,;]+/).filter(Boolean);
