@@ -34,6 +34,8 @@ export const DEFAULT_SETTINGS = {
   hourlyRates: [{ role: "מתכנת", rate: 360 }, { role: "ראש צוות", rate: 450 }],
   vatRate: 18,
   depositPercent: 30,
+  // a new deal's payment schedule starts as the deposit and this many monthly payments (Deals.jsx)
+  installments: 3,
   discovery: {
     title: "ספרינט תכנון ומיפוי",
     defaultPrice: 999,
@@ -63,6 +65,8 @@ export const DEFAULT_SETTINGS = {
   service: {
     // the options sales picks from for each deal's monthly service
     includes: ["תמיכה ומענה", "הדרכות", "תיקון תקלות", "אירוח ועדכוני אבטחה", "סקירת AI רבעונית ללא עלות"],
+    // a new deal's first monthly charge: the 1st of the month this many months from the day it is made
+    firstChargeMonths: 3,
   },
 };
 
