@@ -456,7 +456,7 @@ export function DiscoveryNew() {
       <Input value={listPrice} onChange={set("listPrice")} inputMode="decimal" dir="ltr" />
     </FieldRow>
   </>);
-  const taxPart = <FieldRow label={t("ח.פ / ע.מ")} hint={t("לחשבונית; הלקוח יכול לשנות בתשלום")}><Input value={f.taxId} onChange={set("taxId")} dir="ltr" /></FieldRow>;
+  const taxPart = <FieldRow label={t("ח.פ / ע.מ")} hint={kind === "link" ? t("לחשבונית; הלקוח יכול לשנות בתשלום") : t("לחשבונית")}><Input value={f.taxId} onChange={set("taxId")} dir="ltr" /></FieldRow>;
   const meetingPart = <MeetingFields m={manual} onChange={setManual} minutesHint={String(minutes)} />;
   const paymentPart = <PaymentFields m={manual} onChange={setManual} />;
   const contactsPart = (
