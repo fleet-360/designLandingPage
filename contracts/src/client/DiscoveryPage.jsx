@@ -251,6 +251,7 @@ function Offer({ d, canBook, canPay, onGo }) {
               <div className="stub">
                 <span className="notch t" /><span className="notch b" />
                 <div className="sbody">
+                  {d.noPayment ? <><div className="yours">{t("תשלום")}</div><div className="nopay">{t("ללא תשלום")}</div></> : <>
                   {p.deal ? (
                     <>
                       <span className="dealb"><Gift className="h-5 w-5" aria-hidden="true" />{t("הטבה")}</span>
@@ -260,8 +261,8 @@ function Offer({ d, canBook, canPay, onGo }) {
                   ) : <div className="yours">{t("המחיר")}</div>}
                   <div className="p999 num" style={{ "--em": priceEm(nis(p.price)) }}>{nis(p.price)}</div>
                   <div className="vat">{t('+ מע"מ')}</div>
-                  {d.noPayment && <div className="nopay">{t("ללא תשלום")}</div>}
                   {p.deal && <div className="svb">{tNum("חוסכים {n}", nis(p.save))}</div>}
+                  </>}
                 </div>
                 <Barcode />
               </div>
@@ -270,7 +271,7 @@ function Offer({ d, canBook, canPay, onGo }) {
         </div>
       </header>
 
-      <section className="benefit" aria-label={p.deal ? t("ההטבה") : t("המחיר")}>
+      {!d.noPayment && <section className="benefit" aria-label={p.deal ? t("ההטבה") : t("המחיר")}>
         <div className="wrap">
           <div className="big hd">{p.deal ? t("הטבה") : t("המחיר")}</div>
           <div className="mid">
@@ -280,7 +281,7 @@ function Offer({ d, canBook, canPay, onGo }) {
           {p.deal ? <div className="circle">{t("חוסכים")}<b className="num">{nis(p.save)}</b></div> : <div />}
           <div className="all"><span>{t("פגישה עם מומחה תוכנה, דמו עובד ומסמך אפיון מלא.")}</span><span>{tNum("כל זה ב-{n} בלבד", nis(p.price))}</span></div>
         </div>
-      </section>
+      </section>}
 
       <Clients />
 
@@ -315,7 +316,7 @@ function Offer({ d, canBook, canPay, onGo }) {
             <div className="cp"><FileText className="ic h-8 w-8" aria-hidden="true" /><h3>{t("מסמך אפיון מלא למערכת מלאה")}</h3><p>{t("כל מה שהמערכת המלאה צריכה לעשות: מסכים, תהליכים, משתמשים ונתונים. מסמך שאפשר לפתח לפיו.")}</p></div>
             <div className="cp"><Presentation className="ic h-8 w-8" aria-hidden="true" /><h3>{t("פגישת הגשת הדמו")}</h3><p>{t("מציגים לכם את הדמו, מסבירים איך הוא עובד ומה הפתרון שאנחנו ממליצים עליו להמשך הפיתוח.")}</p></div>
           </div>
-          <div className="allin"><span>{t("פגישה עם מומחה, דמו עובד, מסמך אפיון מלא ופגישת הגשה.")}</span><b>{tNum("כל זה ב-{n} בלבד", nis(p.price))} <small>{t('+ מע"מ')}</small></b></div>
+          {!d.noPayment && <div className="allin"><span>{t("פגישה עם מומחה, דמו עובד, מסמך אפיון מלא ופגישת הגשה.")}</span><b>{tNum("כל זה ב-{n} בלבד", nis(p.price))} <small>{t('+ מע"מ')}</small></b></div>}
         </div>
       </section>
 
@@ -332,21 +333,23 @@ function Offer({ d, canBook, canPay, onGo }) {
         </div>
       </section>
 
-      <section className="final">
+      {!d.noPayment && <section className="final">
         <div className="wrap">
           <h2 className="hd">{tNum("כל זה ב-{n} בלבד", nis(p.price))}</h2>
           <p>{t('+ מע"מ')}{p.deal && <> · {t("מחיר מלא")} <s className="num">{nis(p.list)}</s> · {tNum("חוסכים {n}", nis(p.save))}</>}</p>
         </div>
-      </section>
+      </section>}
       <p className="foot">{d.company.name}{d.company.phone && <> · <Num>{d.company.phone}</Num></>} · pro-algo.com</p>
 
       {bar && (
         <div className="sbar">
           <div className="wrap">
+            {!d.noPayment && <>
             {p.deal && <span className="db"><Gift className="h-5 w-5" aria-hidden="true" />{t("הטבה")}</span>}
             <div className="pr">{p.deal && <s className="num">{nis(p.list)}</s>}<b className="num">{nis(p.price)}</b><em>{t('+ מע"מ')}</em></div>
             {p.deal && <span className="sv">{tNum("חוסכים {n}", nis(p.save))}</span>}
             <span className="perf" />
+            </>}
             <div className="go">
               <button type="button" className="btn" onClick={onGo}><PlaneTakeoff className="h-6 w-6" aria-hidden="true" />{go}</button>
               <small>{goNote}</small>
@@ -777,7 +780,7 @@ function Booked({ d }) {
           <p className="for"><Ticket className="h-4 w-4" aria-hidden="true" />{d.title} · {[d.clientName, d.companyName].filter(Boolean).join(", ")}</p>
           <h1 className="hd">{m ? t("הפגישה נקבעה") : t("התשלום התקבל")}</h1>
           {m && <p className="sub" style={{ marginTop: 12, fontWeight: 800 }}>{meetingTime(m.start)} · {t("{n} דקות", { n: d.meetingMinutes })}</p>}
-          {d.noPayment && <p className="sub" style={{ marginTop: 6 }}>{t('{price} + מע"מ', { price: nis(d.price) })} <span className="nopay">{t("ללא תשלום")}</span></p>}
+          {d.noPayment && <p className="sub" style={{ marginTop: 6 }}><span className="nopay">{t("ללא תשלום")}</span></p>}
         </div>
       </header>
       <div className="wrap" style={{ paddingBottom: 60 }}>
