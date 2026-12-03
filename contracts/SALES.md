@@ -65,7 +65,19 @@ transfer, check or card; the first is the deposit; a quick split fills the table
 missing or over the price), the day a courier collects the checks, monthly service and standing order, and
 Appendix A. The client page shows each payment with its method, the bank details, and for checks how many to
 prepare, for what amounts including VAT, and the pickup date. The signer may add an ID number (optional). Deals
-made before this keep their deposit % and equal installments counted from the approval date. The client approves the order, which freezes the schedule from that day and emails the
+made before this keep their deposit % and equal installments counted from the approval date.
+
+**The new-deal form shows each part as one line** (client, key lines, project, price and payments, monthly
+service, terms in the agreement) with "ערוך" to open it; only the spec PDF and what is still missing (no client
+email, no price, no monthly price) are open from the start. A new deal starts filled: the client from the CRM card
+and `/api/sales/known`, the payments as the deposit (`depositPercent`) and `installments` monthly payments, the first
+monthly charge on the 1st of the month `service.firstChargeMonths` months ahead, the rates and service components
+from the settings, and the project's name, when left empty, from the client's name. The invite always copies the
+sales person (their CRM address, or the one this browser remembers) and texts only the client's own mobile, with a
+switch. Only what breaks the deal stops it: the client's email, the price, payments that add up to it, the monthly
+price and first charge date when there is a service. A bad mobile, tax id or contact email is left out with a
+warning and the client fills it on their page. Sending asks once only when the client sees neither a spec nor a
+published film. Editing an existing deal opens every part. The client approves the order, which freezes the schedule from that day and emails the
 payment details to their accounting. The client then signs. The PDF is generated and stored with a
 SHA-256 of everything signed, a copy is emailed, and the standing order is created waiting for a card.
 Saving the card is a separate last step, so the signed agreement is kept even if the client stops there.

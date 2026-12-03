@@ -6,10 +6,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/use-toast";
-import { api, dateTime, dmy, errorText, FIELD_ERRORS, fileToDataUrl, isEmail, mobileIL, nis, taxIdIL } from "@/sales/lib";
-import { Card, FieldRow, History, Info, LinkBox, LoadError, MoreFields, PageHeader, Pill, Spinner, run, useApi } from "./AdminUi.jsx";
+import { api, dateTime, dmy, errorText, fileToDataUrl, isEmail, mobileIL, nis, taxIdIL } from "@/sales/lib";
+import { Card, FieldRow, History, Info, LinkBox, LoadError, PageHeader, Pill, Spinner, run, useApi } from "./AdminUi.jsx";
 import { Confirm, EmailOffNote, PitchFields, pitchBody, pitchFrom, sentText, sentToast } from "./Discovery.jsx";
-import { PreviewButton, PreviewDialog, SendDialog, SendFields, blankSend, sendBody, useMe } from "./SendUi.jsx";
+import { PreviewButton, PreviewDialog, SendDialog, SendEmails, blankSend, sendBody, useMe } from "./SendUi.jsx";
 import { DealAgreementEdits } from "./AgreementText.jsx";
 import { crmPrefill, inCrm, tellCrm, withTicket } from "@/sales/embed";
 import { agorot, isoAddMonths, paymentsReady, paymentsSig, soonWorkday, splitDeposit, splitFrom, splitPayments, splitReady, todayIL } from "@/sales/split";
@@ -75,7 +75,8 @@ function withVatRows(amounts, price, vatRate) {
   if (vats.length) vats[vats.length - 1] += vatA - vats.reduce((a, b) => a + b, 0);
   return before.map((b, i) => (b + vats[i]) / 100);
 }
-function PaymentsEditor({ price, vatRate, payments, setPayments, pickupDate, setPickupDate, legacy, saved }) {
+// autoFill: a new deal, whose table starts from the quick split as it is, as soon as there is a price
+function PaymentsEditor({ price, vatRate, payments, setPayments, pickupDate, setPickupDate, legacy, saved, autoFill = false }) {
   const rows = payments || [];
   const [split, setSplitOnly] = useState(() => splitFrom(rows, price, legacy));
   // what the quick split last put in the table: while nobody edited it by hand, a new price splits it again
@@ -89,10 +90,11 @@ function PaymentsEditor({ price, vatRate, payments, setPayments, pickupDate, set
   // every change in the quick split goes straight into the table (and from it to the summary at the side)
   const setSplit = (next) => { setSplitOnly(next); apply(next); };
   const firstPrice = useRef(price);
+  useEffect(() => { if (autoFill && !rows.length) apply(split); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (price === firstPrice.current) return;
     firstPrice.current = null;
-    if (rows.length && paymentsSig(rows) === applied.current) apply(split);
+    if (rows.length ? paymentsSig(rows) === applied.current : autoFill) apply(split);
   }, [price]); // eslint-disable-line react-hooks/exhaustive-deps
   const totals = withVatRows(rows.map((p) => p.amount), price, vatRate);
   const target = agorot(price);
@@ -271,13 +273,14 @@ function PriceFields({ price, setPrice }) {
 const blankManual = () => ({ on: false, signedOn: todayIL(), file: null, sendOrderMail: true, attachContract: true });
 const manualPayload = (m) => ({ signedOn: m.signedOn, fileId: m.file?.fileId || undefined, sendOrderMail: m.sendOrderMail, attachContract: Boolean(m.file) && m.attachContract });
 
-// what a client expects to see with an agreement and is not there yet. film: undefined while it loads
-const dealMissing = (specFileId, film) => [
-  !specFileId && { id: "deal-spec", text: t("אין קובץ אפיון") },
-  film !== undefined && !film?.hasDemo && { id: "deal-film", text: t("אין דמו") },
-  film !== undefined && !film?.script && !film?.hasVideo && { id: "deal-film", text: t("אין סרטון AI") },
-  (film?.script || film?.hasVideo) && !film.published && { id: "deal-film", text: t("הסרטון מוסתר מהלקוח") },
-].filter(Boolean);
+// What the client needs to see what they are buying: the spec, or a film in its place. Either one is enough;
+// with neither, sales is asked once. film: undefined while it loads
+const dealMissing = (specFileId, film) => {
+  if (specFileId || film === undefined) return [];
+  const made = Boolean(film?.script || film?.hasVideo);
+  if (made && film.published) return [];
+  return [{ id: "deal-spec", text: made ? t("אין קובץ אפיון, והסרטון מוסתר מהלקוח") : t("אין קובץ אפיון ואין סרטון") }];
+};
 const missingConfirm = (missing, onConfirm) => ({
   title: t("לשלוח בלי זה?"),
   description: `${missing.map((m) => `• ${m.text}`).join("\n")}\n\n${t("אפשר לחזור ולהשלים, או לשלוח כך.")}`,
@@ -287,7 +290,7 @@ function MissingNote({ missing, onFix }) {
   if (!missing.length) return null;
   return (
     <div role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-      <p className="font-medium">{t("חסר בהסכם:")}</p>
+      <p className="font-medium">{t("הלקוח לא יראה מה הוא קונה:")}</p>
       <ul className="mt-1 space-y-0.5">
         {missing.map((m) => (
           <li key={m.text}>⚠ {m.text}{" · "}<button type="button" className="underline" onClick={() => onFix(m.id)}>{t("השלמה")}</button></li>
@@ -378,9 +381,9 @@ const blankDeal = (s, pre = {}) => {
   },
   data: {
     project: { name: "", summary: "", specName: "", specVersion: "", specDate: "", specFileId: null, specPages: null, specPageCount: null, targetWeeks: "", kickoffNeeds: "" },
-    price: { amount: pre.price ? String(pre.price) : "", vatRate: s?.vatRate ?? 18, depositPercent: s?.depositPercent ?? 30, installments: 3, installmentDay: 1, balanceMethod: "transfer", payments: [], checksPickupDate: "" },
+    price: { amount: pre.price ? String(pre.price) : "", vatRate: s?.vatRate ?? 18, depositPercent: s?.depositPercent ?? 30, installments: s?.installments ?? 3, installmentDay: 1, balanceMethod: "transfer", payments: [], checksPickupDate: "" },
     service: { enabled: true, periods: [{ months: 12, price: pre.monthly ? String(pre.monthly) : "" }, { months: null, price: "" }] },
-    standingOrder: { enabled: true, startDate: "", dayOfMonth: 1 },
+    standingOrder: { enabled: true, startDate: firstChargeDefault(s), dayOfMonth: 1 },
     appendix: {
       notIncluded: "", exclusivity: "", stages: [], testPeriodDays: 14,
       hourlyRates: (s?.hourlyRates || []).map((r) => ({ ...r })),
@@ -397,6 +400,83 @@ const setIn = (obj, path, v) => {
   return Array.isArray(obj) ? Object.assign([...obj], { [k]: setIn(obj[k], rest.join("."), v) }) : { ...obj, [k]: setIn(obj[k], rest.join("."), v) };
 };
 
+// ---- the form's parts: each shows what it holds in a line, and opens for editing with "ערוך" ----
+function Section({ id, title, summary, open, onToggle, lead, children }) {
+  return (
+    <div id={id}>
+      <Card title={title} actions={onToggle && <Button type="button" size="sm" variant={open ? "outline" : "ghost"} onClick={onToggle}>{open ? t("סגירה") : t("ערוך")}</Button>}>
+        {lead}
+        {!open && summary && <div className="text-sm text-muted-foreground">{summary}</div>}
+        {/* kept mounted when closed: the key lines still write themselves and the payment table keeps its split */}
+        <div className={open ? "" : "hidden"}>{children}</div>
+      </Card>
+    </div>
+  );
+}
+const Warn = ({ children }) => <span className="block text-amber-700">⚠ {children}</span>;
+const joinDot = (parts) => parts.filter(Boolean).join(" · ");
+
+// the project's name: what sales typed, or the client's name
+const projectName = (f) => f.data.project.name.trim() || f.client.companyName.trim() || f.client.signerName.trim();
+const withName = (f) => ({ ...f, data: { ...f.data, project: { ...f.data.project, name: projectName(f) } } });
+
+// a new deal's first monthly charge: the 1st of the month, some months from today (settings)
+const firstChargeDefault = (s) => {
+  const today = todayIL();
+  return isoAddMonths(`${today.slice(0, 8)}01`, Math.max(1, Math.trunc(Number(s?.service?.firstChargeMonths ?? 3)) || 3));
+};
+
+function paymentsLine(price) {
+  const amount = Number(price.amount);
+  if (!(amount > 0)) return t("עוד אין מחיר.");
+  const list = Number(price.listAmount);
+  const head = `${nis(amount)} + ${t('מע"מ')}${list > amount ? t(" (במקום {list})", { list: nis(list) }) : ""}`;
+  const rows = price.payments || [];
+  if (!rows.length) return <>{head}<Warn>{t("אין לוח תשלומים")}</Warn></>;
+  const [dep, ...rest] = rows;
+  const by = (m) => (m ? t("ב{m}", { m: methodName(m) }) : "");
+  const restMethod = rest.length && rest.every((p) => p.method === rest[0].method) ? by(rest[0].method) : "";
+  const plan = !rest.length
+    ? t("תשלום אחד {by} ב-{date}", { by: by(dep.method), date: dmy(dep.date) })
+    : `${t("מקדמה {amount} {by} ב-{date}", { amount: nis(dep.amount), by: by(dep.method), date: dmy(dep.date) })}, ${rest.length === 1
+      ? t("ואז תשלום {by} ב-{date}", { by: restMethod, date: dmy(rest[0].date) })
+      : t("ואז {n} תשלומים חודשיים {by} מ-{date}", { n: rest.length, by: restMethod, date: dmy(rest[0].date) })}`;
+  const gap = agorot(price.amount) - rows.reduce((a, p) => a + agorot(p.amount), 0);
+  return <>{head}<span className="block">{plan.replace(/\s+/g, " ")}</span>{gap !== 0 && <Warn>{t("סכום התשלומים לא שווה למחיר")}</Warn>}</>;
+}
+
+function serviceLine(d, settings) {
+  if (!d.service.enabled) return t("ללא שירות חודשי.");
+  const periods = d.service.periods.filter((p) => Number(p.price) > 0);
+  const prices = periods.map((p, i) => (p.months
+    ? t("{m} חודשים ב-{amount}", { m: p.months, amount: nis(p.price) })
+    : i ? t("ואחר כך {amount} לחודש", { amount: nis(p.price) }) : t("{amount} לחודש", { amount: nis(p.price) }))).join(", ");
+  const n = d.appendix.serviceComponents.length;
+  const all = (settings?.service?.includes || []).length;
+  return (
+    <>
+      {prices ? `${prices} ${t('לפני מע"מ')}` : <Warn>{t("אין מחיר לשירות החודשי")}</Warn>}
+      <span className="block">{joinDot([
+        d.standingOrder.startDate ? t("חיוב ראשון ב-{date}", { date: dmy(d.standingOrder.startDate) }) : null,
+        d.standingOrder.enabled ? t("הוראת קבע באשראי") : t("בלי הוראת קבע"),
+        n === all ? t("כל רכיבי השירות") : t("{n} מתוך {all} רכיבי השירות", { n, all }),
+      ])}</span>
+      {!d.standingOrder.startDate && <Warn>{t("אין תאריך חיוב ראשון")}</Warn>}
+    </>
+  );
+}
+
+function termsLine(ap, agreement) {
+  return joinDot([
+    ap.exclusivity ? t("בלעדיות ללקוח") : t("ללא בלעדיות"),
+    ap.hourlyRates.filter((r) => r.role && Number(r.rate) > 0).map((r) => `${r.role} ${nis(r.rate)}`).join(", ") + t(" לשעה"),
+    ap.stages.length ? t("{n} שלבי מסירה", { n: ap.stages.length }) : t("בדיקה מול האפיון"),
+    ap.usersCount ? t("{n} משתמשים", { n: ap.usersCount }) : t("ללא הגבלת משתמשים"),
+    ap.notIncluded.trim() && t("פירוט מה לא כלול"),
+    agreement && t("נוסח מותאם ללקוח"),
+  ]);
+}
+
 export function DealForm() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -408,9 +488,11 @@ export function DealForm() {
   const [pre] = useState(crmPrefill);
   const [sendEmail, setSendEmail] = useState(true);
   const [send, setSend] = useState(() => blankSend(pre));
-  // A new deal opens on what has to be filled; the fields a deal can go out without are under "show more".
-  // An existing deal opens whole: what was filled in them is part of what is being edited.
-  const [more, setMore] = useState(Boolean(id));
+  // which parts are open for editing. A new deal opens them closed, as a line each, except what still needs
+  // filling; an existing deal opens whole: what was filled in them is what is being edited.
+  const [open, setOpen] = useState({});
+  const toggle = (k) => setOpen((o) => ({ ...o, [k]: !o[k] }));
+  const openPart = (k) => { setOpen((o) => ({ ...o, [k]: true })); scrollToId(`deal-${k}`); };
   const [page, setPage] = useState(null);         // the client's page, as a preview
   const [looking, setLooking] = useState(false);
   const [manual, setManual] = useState(blankManual);
@@ -421,6 +503,7 @@ export function DealForm() {
   const [specFile, setSpecFile] = useState(null); // a spec PDF waiting for its pages to be picked
   const [confirm, setConfirm] = useState(null);
   const [film, setFilm] = useState(id ? undefined : null); // for the warning on what is missing
+  const [filmOpen, setFilmOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [saved, setSaved] = useState(false);               // price and payments kept as a draft
   const [filmDraft, setFilmDraft] = useState(null); // the demo film made in this form, before the deal exists
@@ -446,11 +529,18 @@ export function DealForm() {
           },
         },
       });
+      setOpen({ client: true, project: true, price: true, service: true, terms: true });
     }
     else if (!id && settings.data) {
       const b = blankDeal(settings.data.settings, pre);
       const kept = readDraft(pre);
       setF(kept ? { ...b, data: { ...b.data, price: { ...b.data.price, ...kept } } } : b);
+      // opened at once: only what is still missing
+      setOpen({
+        client: !isEmail(b.client.email),
+        price: !(Number(b.data.price.amount) > 0),
+        service: !b.data.service.periods.some((p) => Number(p.price) > 0),
+      });
     }
   }, [id, existing.data, settings.data, f]);
 
@@ -538,6 +628,7 @@ export function DealForm() {
   const v = (path) => path.split(".").reduce((o, k) => o?.[k], f) ?? "";
   const bind = (path, extra = {}) => ({ value: v(path), onChange: (e) => setF((s) => setIn(s, path, e.target.value)), ...extra });
   const ap = f.data.appendix;
+  const st = settings.data?.settings;
 
   // the spec: sales picks its pages (SpecPagePicker), and only those are uploaded as Appendix B
   const specPicked = (file, r) => {
@@ -550,48 +641,69 @@ export function DealForm() {
 
   const smsReady = Boolean(settings.data?.sms);
   const approved = Boolean(id && existing.data?.item.approvedAt);
+  // the copy of the invite always goes to the sales person: from the CRM, their own address; in the admin, the
+  // one this browser remembers. Without either, no copy, and nobody is asked.
+  const copyTo = me?.crm ? me.email || "" : send.me;
+  const mobile = mobileIL(f.client.phone);
+
+  // what a client can go out without, and says so: a bad phone, tax id or contact email is left out of the
+  // deal and the client fills it on their page
+  const cleanClient = () => {
+    const c = f.client;
+    const ac = c.authorizedContact || emptyContact;
+    return {
+      ...c,
+      phone: c.phone.trim() && !mobile ? "" : c.phone,
+      taxId: taxIdIL(c.taxId || "") ? c.taxId : "",
+      accountingEmail: isEmail(c.accountingEmail || "") ? c.accountingEmail : "",
+      authorizedContact: { ...ac, email: isEmail(ac.email || "") ? ac.email : "" },
+    };
+  };
+  const clientWarnings = [
+    f.client.phone.trim() && !mobile && t("הנייד לא תקין: לא יישלח SMS, והלקוח ישלים אותו בעמוד שלו"),
+    f.client.taxId?.trim() && !taxIdIL(f.client.taxId) && t("ח.פ לא תקין: לא יישמר, הלקוח ישלים אותו"),
+    f.client.accountingEmail?.trim() && !isEmail(f.client.accountingEmail) && t("אימייל הנהלת החשבונות לא תקין: לא יישמר"),
+    f.client.authorizedContact?.email?.trim() && !isEmail(f.client.authorizedContact.email) && t("אימייל איש הקשר המוסמך לא תקין: לא יישמר"),
+  ].filter(Boolean);
 
   // the client's page from what is in the form now
   const look = async () => {
     setError("");
-    if (!f.data.project.name.trim()) return setError(t("יש להזין שם לפרויקט"));
-    if (!(Number(f.data.price.amount) > 0)) return setError(t("יש להזין מחיר"));
+    if (!projectName(f)) { openPart("project"); return setError(t("יש להזין שם לפרויקט")); }
+    if (!(Number(f.data.price.amount) > 0)) { openPart("price"); return setError(t("יש להזין מחיר")); }
     setLooking(true);
-    try { setPage((await api("sales/deals?preview=page", { method: "POST", body: { ...f, ...(id ? { id } : { pitch: pitchBody(pitch) }) } })).view); } catch (e) { setError(errorText(e)); }
+    try { setPage((await api("sales/deals?preview=page", { method: "POST", body: { ...withName(f), client: cleanClient(), ...(id ? { id } : { pitch: pitchBody(pitch) }) } })).view); } catch (e) { setError(errorText(e)); }
     setLooking(false);
   };
 
   const missing = manual.on || existing.data?.item.signedAt ? [] : dealMissing(sp.specFileId, film);
-  const fix = (target) => { setMore(true); scrollToId(target); };
+  const fix = () => { openPart("project"); };
 
   const save = async ({ reopen, incomplete } = {}) => {
     setError("");
-    if (!f.data.project.name.trim()) return setError(t("יש להזין שם לפרויקט"));
-    if (!(Number(f.data.price.amount) > 0)) return setError(t("יש להזין מחיר"));
-    if (!f.client.companyName.trim() && !f.client.signerName.trim()) return setError(t("יש להזין שם חברה או שם החותם"));
+    // only what breaks the agreement stops it; the rest is shown as a warning and left out
+    if (!f.client.companyName.trim() && !f.client.signerName.trim()) { openPart("client"); return setError(t("יש להזין שם חברה או שם החותם")); }
     // a deal signed outside the link needs the email only for the order confirmation
-    if ((!manual.on || manual.sendOrderMail || f.client.email.trim()) && !isEmail(f.client.email)) return setError(t("יש להזין אימייל תקין של הלקוח"));
-    // the client can still correct them on the page, but Grow (invoices, card) refuses invalid ones
-    if (f.client.phone.trim() && !mobileIL(f.client.phone)) return setError(t("טלפון הלקוח: {e}", { e: FIELD_ERRORS.phone }));
-    // the form asks for these two only when the client will not fill them on their page; a bad one the card
-    // came with is dropped and left to the client
-    const client = manual.on ? f.client : {
-      ...f.client,
-      taxId: taxIdIL(f.client.taxId || "") ? f.client.taxId : "",
-      accountingEmail: isEmail(f.client.accountingEmail || "") ? f.client.accountingEmail : "",
-    };
-    if (client.taxId.trim() && !taxIdIL(client.taxId)) { return setError(t("ח.פ הלקוח: {e}", { e: FIELD_ERRORS.taxId })); }
-    if (f.client.authorizedContact?.email && !isEmail(f.client.authorizedContact.email)) { setMore(true); setContactOpen(true); return setError(t("איש הקשר המוסמך: {e}", { e: FIELD_ERRORS.email })); }
+    if ((!manual.on || manual.sendOrderMail || f.client.email.trim()) && !isEmail(f.client.email)) { openPart("client"); return setError(t("יש להזין אימייל תקין של הלקוח")); }
+    if (!(Number(f.data.price.amount) > 0)) { openPart("price"); return setError(t("יש להזין מחיר")); }
     const pays = f.data.price.payments;
-    if (!pays.length) return setError(t("יש להזין את לוח התשלומים (אפשר בחלוקה המהירה)"));
-    if (pays.some((p) => !p.date)) return setError(t("יש להזין תאריך לכל תשלום"));
-    if (pays.some((p) => !(Number(p.amount) > 0))) return setError(t("יש להזין סכום לכל תשלום"));
-    if (pays.some((p) => !p.method)) return setError(t("יש לבחור אמצעי תשלום לכל תשלום, כולל המקדמה"));
+    const payError = !pays.length ? t("יש להזין את לוח התשלומים (אפשר בחלוקה המהירה)")
+      : pays.some((p) => !p.date) ? t("יש להזין תאריך לכל תשלום")
+      : pays.some((p) => !(Number(p.amount) > 0)) ? t("יש להזין סכום לכל תשלום")
+      : pays.some((p) => !p.method) ? t("יש לבחור אמצעי תשלום לכל תשלום, כולל המקדמה") : "";
+    if (payError) { openPart("price"); return setError(payError); }
     const gap = agorot(f.data.price.amount) - pays.reduce((a, p) => a + agorot(p.amount), 0);
-    if (gap) return setError(t('סכום התשלומים לא שווה למחיר: {diff} {amount} לפני מע"מ', { diff: gap > 0 ? t("חסרים") : t("עודף של"), amount: nis(Math.abs(gap) / 100) }));
-    if (f.data.service.enabled && !f.data.standingOrder.startDate) return setError(t("יש לבחור את תאריך החיוב הראשון של השירות החודשי"));
-    const to = !id && !manual.on ? sendBody(send, { email: f.client.email, phone: f.client.phone, mail: sendEmail, smsReady, myEmail: me?.crm ? me.email : "" }) : {};
-    if (to.error) return setError(to.error);
+    if (gap) { openPart("price"); return setError(t('סכום התשלומים לא שווה למחיר: {diff} {amount} לפני מע"מ', { diff: gap > 0 ? t("חסרים") : t("עודף של"), amount: nis(Math.abs(gap) / 100) })); }
+    if (f.data.service.enabled && !f.data.service.periods.some((p) => Number(p.price) > 0)) { openPart("service"); return setError(t("יש להזין מחיר לשירות החודשי, או לכבות אותו")); }
+    if (f.data.service.enabled && !f.data.standingOrder.startDate) { openPart("service"); return setError(t("יש לבחור את תאריך החיוב הראשון של השירות החודשי")); }
+    const client = cleanClient();
+    // one mobile, the client's; a copy to the sales person whenever their address is known
+    const to = !id && !manual.on ? sendBody(
+      { ...send, self: isEmail(copyTo), me: copyTo, phones: send.phones.map((x) => ({ ...x, on: false })) },
+      { email: f.client.email, phone: mobile || "", mail: sendEmail, smsReady, myEmail: me?.crm && isEmail(me.email) ? me.email : "" },
+    ) : {};
+    if (to.error) { setOpen((o) => ({ ...o, send: true })); return setError(to.error); }
+    if (!id && !manual.on && !sendEmail && !to.sms?.length) { setOpen((o) => ({ ...o, send: true })); return setError(t("המייל כבוי ואין SMS: הקישור לא יגיע ללקוח")); }
     // the client already approved this order: saving takes the approval back, so ask first
     if (approved && !reopen) {
       return setConfirm({
@@ -600,18 +712,19 @@ export function DealForm() {
         onConfirm: () => save({ reopen: true }),
       });
     }
-    // it goes out to the client now: say what is not in it
+    // it goes out to the client now with neither a spec nor a film: say so once
     if (!id && missing.length && !incomplete) return setConfirm(missingConfirm(missing, () => save({ incomplete: true })));
     setBusy(true);
     leaving.current = true;
     await saving.current;
+    const body = withName(f);
     try {
       if (id) {
-        await api(`sales/deals?id=${id}`, { method: "PATCH", body: { action: "update", ...f, client, ...(approved && { reopen: true }) } });
+        await api(`sales/deals?id=${id}`, { method: "PATCH", body: { action: "update", ...body, client, ...(approved && { reopen: true }) } });
         tellCrm("updated", "deal", id);
         navigate(`/sales/deals/${id}`);
       } else {
-        const r = await api("sales/deals", { method: "POST", body: { ...f, client, sendEmail, ...to, crmClientId: pre.crmClientId || undefined, paymentNote, pitch: pitchBody(pitch), ...(filmDraft && { filmDraft }), ...(manual.on && { signMode: "manual", ...manualPayload(manual) }) } });
+        const r = await api("sales/deals", { method: "POST", body: { ...body, client, sendEmail, ...to, crmClientId: pre.crmClientId || undefined, paymentNote, pitch: pitchBody(pitch), ...(filmDraft && { filmDraft }), ...(manual.on && { signMode: "manual", ...manualPayload(manual) }) } });
         writeDraft(pre, null);
         if (!manual.on) sentToast(r);
         tellCrm("created", "deal", r.item.id);
@@ -624,47 +737,50 @@ export function DealForm() {
     add: () => setF((s) => setIn(s, path, [...v(path), item])),
     remove: (i) => setF((s) => setIn(s, path, v(path).filter((_, j) => j !== i))),
   });
-  // what the closed "show more" line names: the parts a deal can go out without
-  const moreSummary = [t("סרטון דמו"), t("יעד פיתוח"), t("רכיבי השירות"), t("שלבים ותעריפי שעה בהסכם"), ...(me?.manager ? [t("התאמת ההסכם")] : []), t("עסקה שנחתמה מחוץ לקישור")].join(" · ");
   const stages = list("data.appendix.stages", { name: "", deliverable: "", testFiles: "", criteria: "", target: "" });
   const rates = list("data.appendix.hourlyRates", { role: "", rate: "" });
   const periods = list("data.service.periods", { months: null, price: "" });
+  const pitchShown = pitch.headline.trim() || pitch.lines.some((l) => l.trim());
 
   return (
     <div>
       {(id || !inCrm) && <Link to={id ? `/sales/deals/${id}` : "/sales/deals"} className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowRight className="h-4 w-4 ltr:-scale-x-100" />{id ? t("חזרה לעסקה") : t("עסקאות")}</Link>}
       <PageHeader title={id ? t("עריכת עסקה {n}", { n: existing.data?.item.number || "" }) : t("עסקה חדשה")}
-        subtitle={manual.on ? t("הלקוח כבר חתם: מזינים את פרטי ההזמנה, מעלים את החוזה החתום ושולחים לו אישור הזמנה") : t("הלקוח יקבל קישור: סיכום ההזמנה, ההסכם לחתימה, ואז כרטיס להוראת קבע")} />
+        subtitle={manual.on ? t("הלקוח כבר חתם: מזינים את פרטי ההזמנה, מעלים את החוזה החתום ושולחים לו אישור הזמנה") : id ? t("הלקוח יקבל קישור: סיכום ההזמנה, ההסכם לחתימה, ואז כרטיס להוראת קבע") : t("הכול כבר ממולא מהכרטיס ומההגדרות. מצרפים את האפיון, בודקים ושולחים. לשינוי: \"ערוך\" ליד כל חלק.")} />
       {approved && <p className="mb-5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">{t("הלקוח כבר אישר את ההזמנה הזו ועוד לא חתם. אם תשמרו שינויים, ההזמנה תחזור אליו לאישור מחדש.")}</p>}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-5">
-          {!id && <MoreFields open={more} onToggle={() => setMore((v) => !v)} summary={moreSummary} />}
-          {!id && (more || manual.on) && (
-            <Card title={t("איך נסגרת העסקה")}>
+          {!id && manual.on && (
+            <Card title={t("העסקה נחתמה מחוץ לקישור")}>
               <label className="flex items-center gap-3 text-sm font-medium">
-                <Switch checked={!manual.on} onCheckedChange={(v) => setManual((m) => ({ ...m, on: !v }))} />{t("הלקוח מאשר את ההזמנה וחותם על ההסכם דרך הקישור")}
+                <Switch checked={!manual.on} onCheckedChange={(x) => setManual((m) => ({ ...m, on: !x }))} />{t("הלקוח מאשר את ההזמנה וחותם על ההסכם דרך הקישור")}
               </label>
-              {manual.on && (
-                <div className="mt-4 space-y-3">
-                  <p className="text-sm text-muted-foreground">{t("תהליך מקוצר: ההזמנה נשמרת כמאושרת וחתומה, בלי פרטי ההזמנה שבהסכם ובלי מסך החתימה. אם יש הוראת קבע, הלקוח יגדיר כרטיס דרך הקישור שבאישור ההזמנה.")}</p>
-                  <ManualClose m={manual} setM={setManual} />
-                </div>
-              )}
+              <div className="mt-4 space-y-3">
+                <p className="text-sm text-muted-foreground">{t("תהליך מקוצר: ההזמנה נשמרת כמאושרת וחתומה, בלי פרטי ההזמנה שבהסכם ובלי מסך החתימה. אם יש הוראת קבע, הלקוח יגדיר כרטיס דרך הקישור שבאישור ההזמנה.")}</p>
+                <ManualClose m={manual} setM={setManual} />
+              </div>
             </Card>
           )}
-          <Card title={t("הלקוח")}>
+
+          <Section id="deal-client" title={t("הלקוח")} open={open.client} onToggle={() => toggle("client")}
+            summary={<>
+              {joinDot([f.client.companyName, f.client.signerName, f.client.email, f.client.phone]) || t("אין עדיין פרטים")}
+              {!isEmail(f.client.email) && <Warn>{t("אין אימייל תקין: לשם נשלח הקישור")}</Warn>}
+              {clientWarnings.map((w) => <Warn key={w}>{w}</Warn>)}
+            </>}>
             <div className="grid gap-3 sm:grid-cols-2">
               <FieldRow label={t("שם החברה")}><Input {...bind("client.companyName")} /></FieldRow>
               <FieldRow label={t("שם החותם")} hint={t("הלקוח יראה ויוכל לשנות לפני החתימה")}><Input {...bind("client.signerName")} /></FieldRow>
               <FieldRow label={t("אימייל (לשם יישלח הקישור) *")}><Input {...bind("client.email")} type="email" dir="ltr" /></FieldRow>
               <FieldRow label={t("טלפון נייד")} hint={t("אפשר להשאיר ריק. הלקוח ימלא באישור")}><Input {...bind("client.phone")} dir="ltr" /></FieldRow>
-              {more && <FieldRow label={t("תפקיד החותם")}><Input {...bind("client.signerRole")} /></FieldRow>}
+              <FieldRow label={t("תפקיד החותם")}><Input {...bind("client.signerRole")} /></FieldRow>
               {manual.on && <FieldRow label={t("ח.פ / ע.מ")}><Input {...bind("client.taxId")} dir="ltr" /></FieldRow>}
               {manual.on && <FieldRow label={t("אימייל הנהלת חשבונות")}><Input {...bind("client.accountingEmail")} type="email" dir="ltr" /></FieldRow>}
             </div>
+            {clientWarnings.length > 0 && <p className="mt-2 text-xs text-amber-700">{clientWarnings.join(". ")}.</p>}
             {known?.from && <p className="mt-3 text-xs text-muted-foreground">{known.from.deal ? t("שדות שהיו ריקים מולאו מהזמנה מס' {n} של הלקוח. אפשר לשנות.", { n: known.from.deal }) : t("שדות שהיו ריקים מולאו מבקשת האיפיון של הלקוח. אפשר לשנות.")}</p>}
             {!manual.on && <p className="mt-3 text-xs text-muted-foreground">{t("ח.פ, כתובת, הנהלת חשבונות ואיש קשר מוסמך: הלקוח משלים אותם בעמוד שלו לפני האישור.")}</p>}
-            <details className={more ? "mt-4 border-t border-border pt-4" : "hidden"} open={contactOpen} onToggle={(e) => setContactOpen(e.currentTarget.open)}>
+            <details className="mt-4 border-t border-border pt-4" open={contactOpen} onToggle={(e) => setContactOpen(e.currentTarget.open)}>
               <summary className="cursor-pointer text-sm font-medium">{t("איש קשר מוסמך לשינויים ולבקשות פיתוח")}</summary>
               <p className="mb-2 mt-2 text-xs text-muted-foreground">{t("מי שמעביר אלינו שינויים ובקשות פיתוח ומאשר אותם בשם הלקוח. אפשר להשאיר ריק, הלקוח ימלא באישור.")}</p>
               <div className="grid gap-3 sm:grid-cols-4">
@@ -674,62 +790,76 @@ export function DealForm() {
                 <Input {...bind("client.authorizedContact.email")} placeholder={t("אימייל")} dir="ltr" />
               </div>
             </details>
-          </Card>
+          </Section>
 
           {!id && !manual.on && (
-            <Card title={t("משפטי מפתח בראש העמוד של הלקוח")}>
+            <Section id="deal-pitch" title={t("משפטי מפתח בראש העמוד של הלקוח")} open={open.pitch} onToggle={() => toggle("pitch")}
+              summary={pitchShown ? (
+                <div className="space-y-0.5 text-foreground/80">
+                  {pitch.headline && <p className="font-medium">{pitch.headline}</p>}
+                  {pitch.lines.filter((l) => l.trim()).map((l) => <p key={l}>{l}</p>)}
+                </div>
+              ) : pre.roi?.url ? t("נכתבים מתוכנית ה-ROI. אפשר להשאיר ריק: העמוד ייפתח בתיאור הפרויקט.") : t("אין משפטים. אפשר להשאיר ריק: העמוד ייפתח בתיאור הפרויקט.")}>
               <p className="mb-3 text-sm text-muted-foreground">{t("מופיעים בראש הזמנת העבודה ובמייל ההזמנה, במקום תיאור הפרויקט. אפשר להשאיר ריק.")}</p>
               <PitchFields p={pitch} onChange={setPitch} stage="deal" roiUrl={pre.roi?.url || ""} auto />
-            </Card>
+            </Section>
           )}
-          <Card title={t("הפרויקט")}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <FieldRow label={t("שם הפרויקט *")} className="sm:col-span-2"><Input {...bind("data.project.name")} /></FieldRow>
-              <FieldRow label={t("מה מפתחים (בשתי-שלוש שורות)")} className="sm:col-span-2" hint={t("מופיע בראש העמוד של הלקוח")}><Textarea {...bind("data.project.summary")} rows={3} /></FieldRow>
-              <div className="sm:col-span-2" id="deal-spec">
+
+          <Section id="deal-project" title={t("הפרויקט")} open={open.project} onToggle={() => toggle("project")}
+            lead={
+              <div className="mb-3 space-y-1" id="deal-spec">
                 <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-sm hover:bg-secondary">
                   <Upload className="h-4 w-4" />{sp.specFileId ? t("האפיון מצורף{name} · החלפה", { name: sp.specName ? ` (${sp.specName})` : "" }) : t("צירוף קובץ האפיון (PDF)")}
                   <input type="file" accept="application/pdf" className="hidden" onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ""; if (x) setSpecFile(x); }} />
                 </label>
-                {sp.specFileId && (
-                  <p className="mt-1 text-sm">
+                {sp.specFileId ? (
+                  <p className="text-sm">
                     {sp.specPages?.length
                       ? t("נספח ב' בהסכם: {pages} {list}{of}.", { pages: sp.specPages.length === 1 ? t("עמוד") : t("עמודים"), list: sp.specPages.join(", "), of: sp.specPageCount ? t(" מתוך {n}", { n: sp.specPageCount }) : "" })
                       : t("נספח ב' בהסכם: כל הקובץ שצורף.")}
                     {id && <> <a href={withTicket(`/api/sales/deal-file?id=${id}&kind=spec`)} target="_blank" rel="noreferrer" className="text-primary underline">{t("תצוגה כפי שהלקוח יראה")}</a></>}
                   </p>
-                )}
-                <p className="mt-1 text-xs text-muted-foreground">{t("קובץ ה-PDF של האפיון מ-Canva. אחרי הבחירה בוחרים אילו עמודים ממנו מצורפים להסכם כנספח ב'. כדי לשנות את העמודים, מצרפים את הקובץ שוב.")}</p>
+                ) : <p className="text-xs text-muted-foreground">{t("ה-PDF של האפיון מ-Canva. אחרי הבחירה בוחרים אילו עמודים ממנו נכנסים להסכם כנספח ב'.")}</p>}
                 {specFile && <SpecPagePicker file={specFile} onClose={() => setSpecFile(null)} onSave={(r) => specPicked(specFile, r)} />}
+                {!id && !manual.on && !filmDraft && !filmOpen && (
+                  <button type="button" className="text-sm text-primary underline" onClick={() => setFilmOpen(true)}>{t("הוספת סרטון דמו לעמוד ההזמנה")}</button>
+                )}
               </div>
-              {more && <FieldRow label={t("יעד פיתוח משוער (שבועות)")}><Input {...bind("data.project.targetWeeks")} inputMode="numeric" dir="ltr" /></FieldRow>}
-              {more && <FieldRow label={t("מה נצטרך מהלקוח לפתיחה")} className="sm:col-span-2"><Textarea {...bind("data.project.kickoffNeeds")} rows={2} /></FieldRow>}
+            }
+            summary={joinDot([projectName(f) ? `${t("שם")}: ${projectName(f)}` : null, sp.summary.trim() && (sp.summary.length > 90 ? `${sp.summary.slice(0, 90)}…` : sp.summary)])}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FieldRow label={t("שם הפרויקט")} className="sm:col-span-2" hint={sp.name.trim() ? "" : t("ריק: שם הלקוח ({name})", { name: projectName(f) || "-" })}><Input {...bind("data.project.name")} placeholder={projectName(f)} /></FieldRow>
+              <FieldRow label={t("מה מפתחים (בשתי-שלוש שורות)")} className="sm:col-span-2" hint={t("מופיע בראש העמוד של הלקוח")}><Textarea {...bind("data.project.summary")} rows={3} /></FieldRow>
+              <FieldRow label={t("יעד פיתוח משוער (שבועות)")}><Input {...bind("data.project.targetWeeks")} inputMode="numeric" dir="ltr" /></FieldRow>
+              <FieldRow label={t("מה נצטרך מהלקוח לפתיחה")} className="sm:col-span-2"><Textarea {...bind("data.project.kickoffNeeds")} rows={2} /></FieldRow>
             </div>
-          </Card>
+          </Section>
 
-          {!manual.on && (more || filmDraft) && <div id="deal-film">{id
+          {!manual.on && (id || filmDraft || filmOpen) && <div id="deal-film">{id
             ? <DealFilm id={id} project={sp.name} onFilm={setFilm} />
-            : <DealFilm draft={filmDraft} onDraft={setFilmDraft} project={sp.name} summary={sp.summary} onFilm={setFilm} />}</div>}
-          <Card title={t("מחיר ותשלומים")}>
+            : <DealFilm draft={filmDraft} onDraft={setFilmDraft} project={projectName(f)} summary={sp.summary} onFilm={setFilm} />}</div>}
+
+          <Section id="deal-price" title={t("מחיר ותשלומים")} open={open.price} onToggle={() => toggle("price")} summary={paymentsLine(f.data.price)}>
             <div className="grid gap-3 sm:grid-cols-3">
               <PriceFields price={f.data.price} setPrice={(p) => setF((s) => setIn(s, "data.price", p))} />
-              {more && <FieldRow label={t('מע"מ %')}><Input {...bind("data.price.vatRate")} inputMode="decimal" dir="ltr" /></FieldRow>}
+              <FieldRow label={t('מע"מ %')}><Input {...bind("data.price.vatRate")} inputMode="decimal" dir="ltr" /></FieldRow>
               <div className="sm:col-span-3">
-                <p className="text-sm font-medium">{t("לוח התשלומים *")}</p>
+                <p className="text-sm font-medium">{t("לוח התשלומים")}</p>
                 <p className="mb-3 text-xs text-muted-foreground">{t("כל תשלום עם התאריך המדויק, הסכום ואמצעי התשלום. הראשון הוא המקדמה. הלקוח רואה את הטבלה כמו שהיא.")}</p>
-                <PaymentsEditor price={f.data.price.amount} vatRate={f.data.price.vatRate} legacy={f.data.price}
+                <PaymentsEditor price={f.data.price.amount} vatRate={f.data.price.vatRate} legacy={f.data.price} autoFill={!id}
                   payments={f.data.price.payments} setPayments={(p) => setF((s) => setIn(s, "data.price.payments", p))}
                   pickupDate={f.data.price.checksPickupDate} setPickupDate={(d) => setF((s) => setIn(s, "data.price.checksPickupDate", d))} saved={saved} />
               </div>
-              {!id && (more || !f.data.standingOrder.enabled) && (
-                <FieldRow label={t("איך הלקוח משלם או שילם (פנימי)")} className="sm:col-span-3" hint={t("למשל: המקדמה הועברה ב-12/11, השירות החודשי בהעברה. אפשר לעדכן בהמשך במסך העסקה")}>
+              {!id && (
+                <FieldRow label={t("איך הלקוח משלם או שילם (פנימי)")} className="sm:col-span-3" hint={t("אפשר להשאיר ריק ולעדכן בהמשך במסך העסקה")}>
                   <Textarea value={paymentNote} onChange={(e) => setPaymentNote(e.target.value)} rows={2} />
                 </FieldRow>
               )}
             </div>
-          </Card>
+          </Section>
 
-          <Card title={t("שירות חודשי והוראת קבע")} actions={<label className="flex items-center gap-2 text-sm"><Switch checked={f.data.service.enabled} onCheckedChange={(x) => setF((s) => setIn(s, "data.service.enabled", x))} />{t("שירות חודשי")}</label>}>
+          <Section id="deal-service" title={t("שירות חודשי והוראת קבע")} open={open.service} onToggle={() => toggle("service")} summary={serviceLine(f.data, st)}>
+            <label className="mb-4 flex items-center gap-2 text-sm font-medium"><Switch checked={f.data.service.enabled} onCheckedChange={(x) => setF((s) => setIn(s, "data.service.enabled", x))} />{t("שירות חודשי")}</label>
             {f.data.service.enabled ? (
               <div className="space-y-4">
                 <div className="space-y-2">
@@ -748,9 +878,9 @@ export function DealForm() {
                 <FieldRow label={t("תאריך החיוב הראשון *")} hint={f.data.standingOrder.startDate ? t("עד אז השירות כלול במחיר הפרויקט. החיובים הבאים ב-{day} בכל חודש. התאריך נכתב בהסכם.", { day: Number(f.data.standingOrder.startDate.slice(8, 10)) }) : t("עד התאריך הזה השירות כלול במחיר הפרויקט. התאריך נכתב בהסכם.")}>
                   <Input {...bind("data.standingOrder.startDate")} type="date" className="max-w-48" />
                 </FieldRow>
-                {more && <FieldRow label={t("מה השירות החודשי כולל")}>
+                <FieldRow label={t("מה השירות החודשי כולל")}>
                   <div className="grid gap-1.5 sm:grid-cols-2">
-                    {(settings.data?.settings?.service?.includes || []).map((x) => {
+                    {(st?.service?.includes || []).map((x) => {
                       const on = ap.serviceComponents.includes(x);
                       return (
                         <label key={x} className="flex items-center gap-2 text-sm">
@@ -759,72 +889,75 @@ export function DealForm() {
                       );
                     })}
                   </div>
-                </FieldRow>}
-                {(more || !f.data.standingOrder.enabled) && <label className="flex items-center gap-2 text-sm"><Switch checked={f.data.standingOrder.enabled} onCheckedChange={(x) => setF((s) => setIn(s, "data.standingOrder.enabled", x))} />{t("גבייה בהוראת קבע בכרטיס אשראי (הלקוח מגדיר כרטיס דרך הקישור)")}</label>}
-                {!more && f.data.standingOrder.enabled && <p className="text-xs text-muted-foreground">{t("הגבייה בהוראת קבע בכרטיס אשראי, והשירות כולל את הרכיבים הרגילים. לשינוי: \"הצג עוד\".")}</p>}
-                {!f.data.standingOrder.enabled && <p className="text-xs text-muted-foreground">{id ? t("בלי הוראת קבע בכרטיס. את אופן התשלום על השירות רושמים במסך העסקה.") : t("בלי הוראת קבע בכרטיס. כתבו למעלה, באופן התשלום, איך ישולם השירות החודשי.")}</p>}
+                </FieldRow>
+                <label className="flex items-center gap-2 text-sm"><Switch checked={f.data.standingOrder.enabled} onCheckedChange={(x) => setF((s) => setIn(s, "data.standingOrder.enabled", x))} />{t("גבייה בהוראת קבע בכרטיס אשראי (הלקוח מגדיר כרטיס דרך הקישור)")}</label>
+                {!f.data.standingOrder.enabled && <p className="text-xs text-muted-foreground">{id ? t("בלי הוראת קבע בכרטיס. את אופן התשלום על השירות רושמים במסך העסקה.") : t("בלי הוראת קבע בכרטיס. כתבו ב\"מחיר ותשלומים\", באופן התשלום, איך ישולם השירות החודשי.")}</p>}
               </div>
             ) : <p className="text-sm text-muted-foreground">{t("ללא שירות חודשי.")}</p>}
-          </Card>
+          </Section>
 
-          {!manual.on && more && <Card title={t("פרטי ההזמנה בהסכם")}>
-            <div className="space-y-5">
-              <FieldRow label={t("לא כלול")} hint={t("מה לא כלול בפרויקט, מעבר למה שלא מופיע באפיון")}><Textarea {...bind("data.appendix.notIncluded")} rows={2} /></FieldRow>
-              <div>
-                <label className="flex items-center gap-2 text-sm font-medium">
-                  <Switch checked={Boolean(ap.exclusivity)} onCheckedChange={(x) => {
-                    if (!x) return setF((s) => setIn(s, "data.appendix.exclusivity", ""));
-                    setConfirm({
-                      title: t("לתת ללקוח בלעדיות?"),
-                      description: t("ברירת המחדל בהסכם היא ללא בלעדיות: אנחנו רשאים לעבוד גם עם מתחרים של הלקוח. בלעדיות מגבילה אותנו. להמשיך רק אם זה סוכם במפורש."),
-                      onConfirm: () => setF((s) => setIn(s, "data.appendix.exclusivity", "בלעדי")),
-                    });
-                  }} />{t("בלעדיות ללקוח")}
-                </label>
-                {ap.exclusivity ? (
-                  <FieldRow label={t("מה בדיוק הבלעדיות")} className="mt-2" hint={t("למשל: לא נפתח מערכת דומה למתחרה ישיר באזור X במשך שנה")}><Textarea {...bind("data.appendix.exclusivity")} rows={2} /></FieldRow>
-                ) : <p className="mt-1 text-xs text-muted-foreground">{t("ללא בלעדיות (ברירת המחדל)")}</p>}
-              </div>
-              <div className="space-y-2">
-                <p className="text-sm font-medium">{t("מה ייחשב כהשלמה מוצלחת של הפיתוח")}</p>
-                <p className="text-xs text-muted-foreground">{t("לכל שלב: מה נמסר, על מה בודקים ומה צריך לצאת. לפי זה הלקוח מאשר שהעבודה הושלמה. אפשר להשאיר ריק, ואז הבדיקה היא מול האפיון.")}</p>
-                {ap.stages.map((s, i) => (
-                  <div key={i} className="grid gap-2 rounded-xl border border-border p-3 sm:grid-cols-2">
-                    <Input {...bind(`data.appendix.stages.${i}.deliverable`)} placeholder={t("מה נמסר (למשל: הפקת גיליון בודד)")} />
-                    <Input {...bind(`data.appendix.stages.${i}.target`)} placeholder={t("מתי בערך (למשל: שבוע 3)")} />
-                    <Input {...bind(`data.appendix.stages.${i}.testFiles`)} placeholder={t("על אילו קבצים בודקים")} />
-                    <div className="flex gap-2"><Input {...bind(`data.appendix.stages.${i}.criteria`)} placeholder={t("מה צריך לצאת כדי שזה ייחשב תקין")} /><Button type="button" size="icon" variant="ghost" onClick={() => stages.remove(i)} aria-label={t("הסרת שלב")}><Trash2 className="h-4 w-4" /></Button></div>
+          {!manual.on && (
+            <Section id="deal-terms" title={t("תנאים בהסכם")} open={open.terms} onToggle={() => toggle("terms")} summary={termsLine(ap, f.data.agreement)}>
+              <div className="space-y-5">
+                <FieldRow label={t("לא כלול")} hint={t("מה לא כלול בפרויקט, מעבר למה שלא מופיע באפיון")}><Textarea {...bind("data.appendix.notIncluded")} rows={2} /></FieldRow>
+                <div>
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <Switch checked={Boolean(ap.exclusivity)} onCheckedChange={(x) => {
+                      if (!x) return setF((s) => setIn(s, "data.appendix.exclusivity", ""));
+                      setConfirm({
+                        title: t("לתת ללקוח בלעדיות?"),
+                        description: t("ברירת המחדל בהסכם היא ללא בלעדיות: אנחנו רשאים לעבוד גם עם מתחרים של הלקוח. בלעדיות מגבילה אותנו. להמשיך רק אם זה סוכם במפורש."),
+                        onConfirm: () => setF((s) => setIn(s, "data.appendix.exclusivity", "בלעדי")),
+                      });
+                    }} />{t("בלעדיות ללקוח")}
+                  </label>
+                  {ap.exclusivity ? (
+                    <FieldRow label={t("מה בדיוק הבלעדיות")} className="mt-2" hint={t("למשל: לא נפתח מערכת דומה למתחרה ישיר באזור X במשך שנה")}><Textarea {...bind("data.appendix.exclusivity")} rows={2} /></FieldRow>
+                  ) : <p className="mt-1 text-xs text-muted-foreground">{t("ללא בלעדיות (ברירת המחדל)")}</p>}
+                </div>
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">{t("מה ייחשב כהשלמה מוצלחת של הפיתוח")}</p>
+                  <p className="text-xs text-muted-foreground">{t("לכל שלב: מה נמסר, על מה בודקים ומה צריך לצאת. לפי זה הלקוח מאשר שהעבודה הושלמה. אפשר להשאיר ריק, ואז הבדיקה היא מול האפיון.")}</p>
+                  {ap.stages.map((s, i) => (
+                    <div key={i} className="grid gap-2 rounded-xl border border-border p-3 sm:grid-cols-2">
+                      <Input {...bind(`data.appendix.stages.${i}.deliverable`)} placeholder={t("מה נמסר (למשל: הפקת גיליון בודד)")} />
+                      <Input {...bind(`data.appendix.stages.${i}.target`)} placeholder={t("מתי בערך (למשל: שבוע 3)")} />
+                      <Input {...bind(`data.appendix.stages.${i}.testFiles`)} placeholder={t("על אילו קבצים בודקים")} />
+                      <div className="flex gap-2"><Input {...bind(`data.appendix.stages.${i}.criteria`)} placeholder={t("מה צריך לצאת כדי שזה ייחשב תקין")} /><Button type="button" size="icon" variant="ghost" onClick={() => stages.remove(i)} aria-label={t("הסרת שלב")}><Trash2 className="h-4 w-4" /></Button></div>
+                    </div>
+                  ))}
+                  <Button type="button" size="sm" variant="outline" onClick={stages.add}><Plus className="ms-1 h-4 w-4" />{t("שלב")}</Button>
+                </div>
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">{t('תעריפי שעה (לפני מע"מ)')}</p>
+                  <p className="text-xs text-muted-foreground">{t("לתמחור שינויים ולחישוב אם הלקוח מבטל באמצע. ברירת המחדל מההגדרות.")}</p>
+                  {ap.hourlyRates.map((r, i) => (
+                    <div key={i} className="flex items-center gap-2">
+                      <Input {...bind(`data.appendix.hourlyRates.${i}.role`)} placeholder={t("תפקיד")} className="w-40" />
+                      <Input {...bind(`data.appendix.hourlyRates.${i}.rate`)} placeholder={t("₪ לשעה")} inputMode="decimal" dir="ltr" className="w-28" />
+                      <Button type="button" size="icon" variant="ghost" onClick={() => rates.remove(i)} aria-label={t("הסרה")}><Trash2 className="h-4 w-4" /></Button>
+                    </div>
+                  ))}
+                  <Button type="button" size="sm" variant="outline" onClick={rates.add}><Plus className="ms-1 h-4 w-4" />{t("תפקיד")}</Button>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <FieldRow label={t("מספר משתמשים / תחנות")} hint={t("ריק: ללא הגבלה")}><Input {...bind("data.appendix.usersCount")} /></FieldRow>
+                </div>
+                {me?.manager ? (
+                  <div className="border-t border-border pt-4">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-medium">{t("התאמת ההסכם ללקוח הזה")}</p>
+                      <Button size="sm" variant="ghost" asChild><Link to="/sales/agreement">{t("הנוסח הכללי לכל ההסכמים")}</Link></Button>
+                    </div>
+                    <p className="mb-4 text-xs text-muted-foreground">{t("רק מנהל רואה את החלק הזה. מה שמשנים כאן חל על ההסכם של הלקוח הזה בלבד.")}</p>
+                    <DealAgreementEdits value={f.data.agreement || null} onChange={(a) => setF((s) => setIn(s, "data.agreement", a))} />
                   </div>
-                ))}
-                <Button type="button" size="sm" variant="outline" onClick={stages.add}><Plus className="ms-1 h-4 w-4" />{t("שלב")}</Button>
+                ) : f.data.agreement ? (
+                  <p className="border-t border-border pt-4 text-sm text-muted-foreground">{t("מנהל התאים את נוסח ההסכם לעסקה הזו. ההתאמות נשמרות גם אחרי העריכה שלכם.")}</p>
+                ) : null}
               </div>
-              <div className="space-y-2">
-                <p className="text-sm font-medium">{t('תעריפי שעה (לפני מע"מ)')}</p>
-                <p className="text-xs text-muted-foreground">{t("לתמחור שינויים ולחישוב אם הלקוח מבטל באמצע. ברירת המחדל מההגדרות.")}</p>
-                {ap.hourlyRates.map((r, i) => (
-                  <div key={i} className="flex items-center gap-2">
-                    <Input {...bind(`data.appendix.hourlyRates.${i}.role`)} placeholder={t("תפקיד")} className="w-40" />
-                    <Input {...bind(`data.appendix.hourlyRates.${i}.rate`)} placeholder={t("₪ לשעה")} inputMode="decimal" dir="ltr" className="w-28" />
-                    <Button type="button" size="icon" variant="ghost" onClick={() => rates.remove(i)} aria-label={t("הסרה")}><Trash2 className="h-4 w-4" /></Button>
-                  </div>
-                ))}
-                <Button type="button" size="sm" variant="outline" onClick={rates.add}><Plus className="ms-1 h-4 w-4" />{t("תפקיד")}</Button>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FieldRow label={t("מספר משתמשים / תחנות")} hint={t("ריק: ללא הגבלה")}><Input {...bind("data.appendix.usersCount")} /></FieldRow>
-              </div>
-            </div>
-          </Card>}
-
-          {!manual.on && (more || f.data.agreement) && (me?.manager ? (
-            <Card title={t("התאמת ההסכם ללקוח הזה")} actions={<Button size="sm" variant="ghost" asChild><Link to="/sales/agreement">{t("הנוסח הכללי לכל ההסכמים")}</Link></Button>}>
-              <p className="mb-4 text-sm text-muted-foreground">{t("רק מנהל רואה את החלק הזה. מה שמשנים כאן חל על ההסכם של הלקוח הזה בלבד.")}</p>
-              <DealAgreementEdits value={f.data.agreement || null} onChange={(a) => setF((s) => setIn(s, "data.agreement", a))} />
-            </Card>
-          ) : f.data.agreement ? (
-            <Card title={t("התאמת ההסכם ללקוח הזה")}><p className="text-sm text-muted-foreground">{t("מנהל התאים את נוסח ההסכם לעסקה הזו. ההתאמות נשמרות גם אחרי העריכה שלכם.")}</p></Card>
-          ) : null)}
-          {!id && <MoreFields open={more} onToggle={() => setMore((v) => !v)} summary={moreSummary} />}
+            </Section>
+          )}
         </div>
 
         <aside className="min-w-0 space-y-4 lg:sticky lg:top-20 lg:self-start">
@@ -854,15 +987,44 @@ export function DealForm() {
             )}
           </Card>
           <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
-            {!id && !manual.on && <p className="text-sm font-semibold">{t("שליחה ללקוח")}</p>}
-            {!id && !manual.on && <label className="flex items-center gap-2 text-sm"><Switch checked={sendEmail} onCheckedChange={setSendEmail} />{t("לשלוח ללקוח מייל עם הקישור")}</label>}
-            {!id && !manual.on && <EmailOffNote on={sendEmail} email={f.client.email} />}
-            {!id && !manual.on && <SendFields s={send} onChange={setSend} email={f.client.email} phone={f.client.phone} mail={sendEmail} smsReady={smsReady} me={me} />}
+            {!id && !manual.on && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold">{t("שליחה ללקוח")}</p>
+                  <Button type="button" size="sm" variant={open.send ? "outline" : "ghost"} onClick={() => toggle("send")}>{open.send ? t("סגירה") : t("ערוך")}</Button>
+                </div>
+                {!open.send && (
+                  <p className="text-sm text-muted-foreground">
+                    {!sendEmail ? t("בלי מייל") : isEmail(f.client.email) || send.more.some((x) => x.on)
+                      ? <>{t("מייל ל-")}<span dir="ltr">{[...(send.main && isEmail(f.client.email) ? [f.client.email] : []), ...send.more.filter((x) => x.on && x.v !== f.client.email).map((x) => x.v)].join(", ")}</span></>
+                      : <Warn>{t("אין לאן לשלוח מייל")}</Warn>}
+                  </p>
+                )}
+                {open.send && (
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2 text-sm"><Switch checked={sendEmail} onCheckedChange={setSendEmail} />{t("לשלוח ללקוח מייל עם הקישור")}</label>
+                    <EmailOffNote on={sendEmail} email={f.client.email} />
+                    {sendEmail && <SendEmails s={send} onChange={setSend} email={f.client.email} me={me} askSelf={false} />}
+                  </div>
+                )}
+                {smsReady && (mobile
+                  ? <label className="flex items-center gap-2 text-sm"><Switch checked={send.smsMain} onCheckedChange={(x) => setSend((s) => ({ ...s, smsMain: x }))} />{t("SMS עם הקישור ל-")}<span dir="ltr">{mobile}</span></label>
+                  : <p className="text-xs text-muted-foreground">{t("אין ללקוח נייד תקין, לכן לא יישלח SMS.")}</p>)}
+                <p className="text-xs text-muted-foreground">
+                  {isEmail(copyTo) ? <>{t("עותק אליך: ")}<span dir="ltr">{copyTo}</span></> : me?.crm ? t("ב-CRM לא שמור לך אימייל, לכן לא יישלח אליך עותק.") : null}
+                </p>
+              </div>
+            )}
             {!id && manual.on && <OrderMailOptions m={manual} setM={setManual} hasFile={Boolean(manual.file)} />}
             <MissingNote missing={missing} onFix={fix} />
             {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
             {!manual.on && <PreviewButton className="w-full" onClick={look} busy={looking} />}
             <Button className="w-full" disabled={busy} onClick={() => save()}>{busy ? t("שומר...") : id ? t("שמירת השינויים") : manual.on ? t("שמירת העסקה החתומה") : t("יצירת העסקה ושליחה")}</Button>
+            {!id && !manual.on && (
+              <button type="button" className="block w-full text-center text-xs text-muted-foreground underline hover:text-foreground" onClick={() => { setManual((m) => ({ ...m, on: true })); setOpen((o) => ({ ...o, client: true })); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                {t("הלקוח כבר חתם מחוץ לקישור?")}
+              </button>
+            )}
           </div>
         </aside>
       </div>
