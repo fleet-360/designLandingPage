@@ -12,6 +12,7 @@ import { salesIdentity } from "../../_lib/session.js";
 import { withVat } from "../../_lib/sales-calc.js";
 import { availableSlots } from "../../_lib/slots.js";
 import { reserveSlot, sendInvites } from "../../_lib/discovery-book.js";
+import { noPayment } from "../../_lib/sales-mail.js";
 
 const iso = (d) => (d ? new Date(d).toISOString() : null);
 
@@ -43,6 +44,7 @@ function view(d, settings) {
     paidOnline: d.paid_via === "grow",   // Toro sent an invoice
     showBooking: d.show_booking !== false,
     showPayment: d.show_payment !== false,
+    noPayment: noPayment(d),   // sales chose "no payment": shown as such, never as paid
     booked: Boolean(d.meeting_start) && d.booking_status !== "held",
     // the time the client picked, kept for them while they pay
     hold: d.booking_status === "held" && d.held_until > new Date()

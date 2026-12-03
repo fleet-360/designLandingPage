@@ -10,6 +10,7 @@ import { json, readJson, route } from "../../_lib/http.js";
 import { query } from "../../_lib/db.js";
 import { requireCrmServer } from "../../_lib/crm.js";
 import { clientFilm, getSettings, isEmail, siteUrl, str } from "../../_lib/sales.js";
+import { noPayment } from "../../_lib/sales-mail.js";
 
 const iso = (d) => (d ? new Date(d).toISOString() : null);
 
@@ -42,6 +43,7 @@ export default route(["POST"], async (req, res) => {
       url: `${base}/discovery/${r.token}`,
       createdAt: iso(r.created_at), createdBy: r.created_by, price: Number(r.price),
       viewedAt: iso(r.viewed_at), paidAt: iso(r.paid_at),
+      noPayment: noPayment(r),   // sales chose "no payment" (ללא תשלום): not paid, by choice
       meetingStart: r.meeting_start && r.booking_status !== "held" ? iso(r.meeting_start) : null,
       number: null, approvedAt: null, signedAt: null, canceled: Boolean(r.canceled_at),
     })),

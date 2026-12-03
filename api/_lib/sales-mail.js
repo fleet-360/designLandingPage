@@ -295,7 +295,11 @@ function dealStub(d) {
 const GETS = ["פגישת איפיון עם מומחה תוכנה", "דמו עובד של המערכת שלכם", "מסמך אפיון מלא", "פגישת הצגת הדמו"];
 
 // how a payment sales entered by hand was made
-export const PAY_METHOD_LABELS = { transfer: "העברה בנקאית", bit: "ביט / פייבוקס", card: "כרטיס אשראי (מחוץ לעמוד)", check: "שיק", cash: "מזומן", other: "אחר" };
+export const PAY_METHOD_LABELS = { transfer: "העברה בנקאית", bit: "ביט / פייבוקס", card: "כרטיס אשראי (מחוץ לעמוד)", check: "שיק", cash: "מזומן", other: "אחר", none: "ללא תשלום" };
+
+// sales chose "no payment": a marker that the spec request is not paid (not paid, nor free)
+export const noPayment = (d) => d.show_payment === false && d.payment_method === "none" && !d.paid_at;
+const noPayPill = `<div style="display:inline-block;background:#FDE9C8;color:#7A4A05;font-weight:900;font-size:14px;border-radius:10px;padding:4px 10px;margin-top:8px;">ללא תשלום</div>`;
 
 export function discoveryInviteMail(d, settings, url) {
   // what the page still asks of the client: sales may have left the booking or the payment off it
@@ -306,7 +310,8 @@ export function discoveryInviteMail(d, settings, url) {
   const manual = d.booking_status === "manual" && d.meeting_start;
   const p = dealOf(d);
   const fields = [["על שם", esc(d.client_name)], ...(d.company_name ? [["חברה", esc(d.company_name)]] : []), ["עם", "מומחה תוכנה"],
-    ["שער", "Google Meet"], ["משך", `${d.meeting_minutes} דקות`], ["מועד", meeting ? esc(israelDateTime(d.meeting_start)) : "בוחרים בעמוד"]];
+    ["שער", "Google Meet"], ["משך", `${d.meeting_minutes} דקות`], ["מועד", meeting ? esc(israelDateTime(d.meeting_start)) : "בוחרים בעמוד"],
+    ...(noPayment(d) ? [["תשלום", "ללא תשלום"]] : [])];
   const label = book ? "שריינו את הדמו שלכם" : pay ? "לפרטים ולתשלום" : "לפרטי הספרינט";
   const gets = GETS.map((b) => `<tr><td width="28" style="vertical-align:top;padding:5px 0;color:${PV.acc};font-size:17px;font-weight:900;">✓</td><td style="padding:5px 0;font-size:15.5px;line-height:1.5;font-weight:700;color:${PV.ink};">${b}</td></tr>`).join("");
   return {
@@ -359,8 +364,10 @@ export function discoveryUnderpaidMail(d, settings, paid, due) {
   };
 }
 
-// the booking confirmation: the meeting on the pass, what to prepare, and the people responsible for the request
-export function discoveryBookedMail(d, settings, { calendarInvited }) {
+// the booking confirmation: the meeting on the pass, what to prepare, and the people responsible for the request.
+// manual: the order summary of a meeting sales set by hand (no calendar invite): the time, the Meet link when
+// sales gave one, the price and whether it is paid; url: the client's page
+export function discoveryBookedMail(d, settings, { calendarInvited = false, manual = false, url = "" } = {}) {
   const tz = { timeZone: "Asia/Jerusalem" };
   const at = new Date(d.meeting_start);
   const when = israelDateTime(d.meeting_start);
@@ -374,7 +381,9 @@ export function discoveryBookedMail(d, settings, { calendarInvited }) {
     ? `<div style="display:inline-block;background:${PV.ok};color:#FFFFFF;font-weight:900;font-size:15px;border-radius:10px;padding:5px 12px;">✓ שולם · מאושר</div>
 <div style="font-size:12px;color:${PV.muted};font-weight:700;margin-top:12px;">שולם, כולל מע"מ</div><div style="font-size:24px;font-weight:900;color:${PV.ink};white-space:nowrap;">${nis(withVatOf(d))}</div>
 ${d.paid_via === "grow" ? `<div style="font-size:12.5px;color:${PV.muted};margin-top:2px;">חשבונית נשלחת בנפרד</div>` : ""}`
-    : `<div style="display:inline-block;background:${PV.ok};color:#FFFFFF;font-weight:900;font-size:15px;border-radius:10px;padding:5px 12px;">✓ מאושר</div>`;
+    : `<div style="display:inline-block;background:${PV.ok};color:#FFFFFF;font-weight:900;font-size:15px;border-radius:10px;padding:5px 12px;">✓ מאושר</div>
+${manual || noPayment(d) ? `<div style="font-size:12px;color:${PV.muted};font-weight:700;margin-top:12px;">המחיר</div><div style="font-size:22px;font-weight:900;color:${PV.ink};white-space:nowrap;">${nis(d.price)}</div><div style="font-size:12.5px;color:${PV.muted};font-weight:700;">+ מע"מ</div>` : ""}
+${noPayment(d) ? noPayPill : ""}`;
   const prep = [["שיחה יום לפני", `יום לפני הפגישה${lead ? `, ${lead}, ראש הצוות שלכם,` : " ראש הצוות שלכם"} יתקשר אליכם לשיחה קצרה. נחדד יחד את הפרטים ונוודא שהמטרה של האיפיון מוגדרת.`],
     ["דוגמאות מהעבודה היום", "הכינו דוגמאות מהעבודה היום: קבצים, טפסים, צילומי מסך או דוחות שאתם עובדים איתם."],
     ["מטרה אחת ממוקדת", "הגיעו עם מטרה אחת ממוקדת: הדבר שהכי חשוב לכם שהמערכת תפתור."]];
@@ -386,16 +395,18 @@ ${d.paid_via === "grow" ? `<div style="font-size:12.5px;color:${PV.muted};margin
 <td style="padding:12px 0;${i < prep.length - 1 ? `border-bottom:1px solid ${PV.line};` : ""}"><div style="font-size:16px;font-weight:900;color:${PV.ink};">${b}</div><div style="font-size:14.5px;line-height:1.65;color:${PV.ink};margin-top:2px;">${t}</div></td></tr>`).join("");
   const sentTo = others.length ? ` ואל ${others.map((a) => `<span dir="ltr">${esc(a)}</span>`).join(", ")}` : "";
   return {
-    to: [d.email, ...(d.attendees || [])],
-    cc: [settings.officeEmail, ...(settings.calendar.invitees || []), settings.calendar.user],
+    to: manual ? [d.email] : [d.email, ...(d.attendees || [])],
+    cc: manual ? [settings.officeEmail] : [settings.officeEmail, ...(settings.calendar.invitees || []), settings.calendar.user],
     replyTo: settings.officeEmail,
-    subject: `נקבעה פגישת פתיחה · ${settings.discovery.title}`,
+    subject: manual ? `סיכום ההזמנה · ${settings.discovery.title}` : `נקבעה פגישת פתיחה · ${settings.discovery.title}`,
     html: passMail({
-      preheader: `הפגישה נקבעה ל${when}`,
-      title: `הפגישה נקבעה. נתראה ב-${esc(dateOnly)}`,
-      text: `${d.paid_at ? "התשלום התקבל. " : ""}${calendarInvited ? `זימון ליומן${d.meet_url ? " עם קישור ל-Meet" : ""} נשלח אליכם${sentTo}.` : "מצורף זימון ליומן (קובץ ics). פתחו אותו כדי להוסיף את הפגישה ליומן."}`,
+      preheader: `הפגישה נקבעה ל${when}${noPayment(d) ? " · ללא תשלום" : ""}`,
+      title: manual ? `סיכום ההזמנה. נתראה ב-${esc(dateOnly)}` : `הפגישה נקבעה. נתראה ב-${esc(dateOnly)}`,
+      text: `${d.paid_at ? "התשלום התקבל. " : ""}${manual ? "זה המועד שתיאמנו איתכם."
+        : calendarInvited ? `זימון ליומן${d.meet_url ? " עם קישור ל-Meet" : ""} נשלח אליכם${sentTo}.` : "מצורף זימון ליומן (קובץ ics). פתחו אותו כדי להוסיף את הפגישה ליומן."}${url ? ` <a href="${esc(url)}" style="color:${PV.ink};font-weight:800;">לעמוד ההזמנה</a>` : ""}`,
       footer: footerOf(settings),
-      rows: passRow([["מועד", esc(day)], ["שעה", `<span dir="ltr">${esc(time)}</span>`], ["משך", `${d.meeting_minutes} דקות`], ["שער", "Google Meet"], ["עם", "מומחה תוכנה"], ["זימון", calendarInvited ? "נשלח ליומן" : "מצורף למייל"]], paidStub)
+      rows: passRow([["מועד", esc(day)], ["שעה", `<span dir="ltr">${esc(time)}</span>`], ["משך", `${d.meeting_minutes} דקות`], ["שער", "Google Meet"], ["עם", "מומחה תוכנה"],
+        ...(manual ? [["תשלום", d.paid_at ? "שולם" : noPayment(d) ? "ללא תשלום" : "טרם שולם"]] : [["זימון", calendarInvited ? "נשלח ליומן" : "מצורף למייל"]])], paidStub)
         + (d.meet_url ? `<tr><td style="background:${PV.tk};padding:0 24px 16px;color:${PV.ink};font-size:14.5px;">קישור לפגישה: <a href="${esc(d.meet_url)}" dir="ltr" style="color:${PV.ink};font-weight:800;">${esc(String(d.meet_url).replace(/^https?:\/\//, ""))}</a></td></tr>` : "")
         + `<tr><td style="background:${PV.tk};padding:20px 24px 6px;border-top:2px dashed ${PV.line};"><div style="font-size:21px;font-weight:900;color:${PV.ink};">עד הפגישה</div>${tbl(prepRows)}</td></tr>
 <tr><td style="background:${PV.tk};padding:10px 24px 26px;border-radius:0 0 18px 18px;">${team.length ? `<div style="font-size:17px;font-weight:900;color:${PV.ink};margin-bottom:10px;">הצוות שלכם</div>${tbl(`<tr>${teamCells}</tr>`)}` : ""}</td></tr>`,
@@ -424,6 +435,14 @@ const firstName = (name) => String(name || "").trim().split(/\s+/)[0] || "";
 export function discoveryInviteSms(d, settings, url) {
   const hi = firstName(d.client_name);
   return `${hi ? `${hi} שלום, ` : "שלום, "}כאן פרו אלגוריתם. הכנו לכם את פרטי ${settings.discovery.title}: ${url}`;
+}
+
+// the order summary of a meeting sales set: the time, the length, the Meet link, the price and the payment
+export function discoveryOrderSms(d, settings, url) {
+  const hi = firstName(d.client_name);
+  const pay = d.paid_at ? "שולם" : noPayment(d) ? "ללא תשלום" : "טרם שולם";
+  return `${hi ? `${hi} שלום, ` : "שלום, "}כאן פרו אלגוריתם. סיכום ההזמנה: ${settings.discovery.title}, ${israelDateTime(d.meeting_start)}, ${d.meeting_minutes} דקות.`
+    + `${d.meet_url ? ` Meet: ${d.meet_url}` : ""} מחיר: ${nis(d.price)} + מע"מ (${pay}). פרטים: ${url}`;
 }
 
 export function dealInviteSms(deal, settings, url) {
