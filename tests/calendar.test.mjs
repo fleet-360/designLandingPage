@@ -5,7 +5,7 @@ import { createVerify, generateKeyPairSync } from "node:crypto";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const KEY = privateKey.export({ type: "pkcs8", format: "pem" });
-const settings = { calendar: { user: "developers@pro-algo.com", invitees: ["sharon@pro-algo.com", "yariv@pro-algo.com", "sales@pro-algo.com"] }, discovery: { title: "ספרינט תכנון ומיפוי" }, officeEmail: "sales@pro-algorithm.co.il" };
+const settings = { calendar: { user: "developers@pro-algo.com", invitees: ["sharon@pro-algo.com", "yariv@pro-algo.com", "sales@pro-algo.com"] }, discovery: { title: "ספרינט תכנון ומיפוי" }, officeEmail: "sales@pro-algo.com" };
 const calls = [];
 
 globalThis.fetch = async (url, opts = {}) => {

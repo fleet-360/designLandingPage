@@ -20,16 +20,16 @@ export const DEFAULT_SETTINGS = {
     website: "pro-algo.com",
   },
   // copies of the spec request emails (payment, meeting)
-  officeEmail: "sales@pro-algorithm.co.il",
+  officeEmail: "sales@pro-algo.com",
   // copies of the deal emails (the payment schedule, the signed agreement, the order confirmation)
   // and of the standing order emails
-  dealsEmail: "office@pro-algorithm.co.il",
-  accountingContact: { name: "", phone: "053-9462842", email: "sales@pro-algorithm.co.il" },
+  dealsEmail: "office@pro-algo.com",
+  accountingContact: { name: "", phone: "053-9462842", email: "sales@pro-algo.com" },
   bank: { beneficiary: 'פרו אלגוריתם בע"מ', bank: "", branch: "", account: "" },
   checks: { payee: 'פרו אלגוריתם בע"מ', pickupDays: 7 },
   signer: { name: "", role: "", signatureFileId: null },
   // our contact in Appendix A of every deal
-  companyContact: { name: "ליאת", role: "", phone: "053-946-2842", email: "accounts@pro-algorithm.co.il" },
+  companyContact: { name: "ליאת", role: "", phone: "053-946-2842", email: "accounts@pro-algo.com" },
   // hourly rates by role (Appendix A; clauses 8 and 9.2), before VAT; each deal starts from these
   hourlyRates: [{ role: "מתכנת", rate: 360 }, { role: "ראש צוות", rate: 450 }],
   vatRate: 18,
