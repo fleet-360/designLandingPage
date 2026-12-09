@@ -698,7 +698,7 @@ export function DiscoveryDetail() {
             x.paymentNote && [t("פרטי תשלום"), x.paymentNote],
             x.paymentRef && [t("אסמכתא"), <span dir="ltr">{x.paymentRef}</span>],
             [t("פגישה"), x.meetingStart ? `${meetingTime(x.meetingStart)}${x.heldUntil ? ` ${t("(נבחר, ממתין לתשלום)")}` : ""}` : x.showBooking ? t("לא נקבעה") : t("לא הוזן מועד")],
-            x.meetingStart && !x.heldUntil && [t("ביומן"), x.bookingStatus === "manual" ? t("הוזן ידנית, בלי זימון") : x.bookingStatus === "confirmed" ? t("נקבע ביומן developers@") : x.bookingStatus === "invited" ? t("נשלח זימון במייל (היומן לא היה זמין)") : x.bookingStatus],
+            x.meetingStart && !x.heldUntil && [t("ביומן"), x.bookingStatus === "manual" ? t("הוזן ידנית, בלי זימון") : x.bookingStatus === "confirmed" ? t("נקבע ביומן office@") : x.bookingStatus === "invited" ? t("נשלח זימון במייל (היומן לא היה זמין)") : x.bookingStatus],
             x.attendees?.length > 0 && [t("משתתפים"), <span dir="ltr">{x.attendees.join(", ")}</span>],
             x.meetUrl && [t("קישור"), <a href={x.meetUrl} className="text-primary underline" target="_blank" rel="noreferrer" dir="ltr">{x.meetUrl}</a>],
             x.bookingError && [t("שגיאת יומן"), <span className="text-destructive">{x.bookingError}</span>],

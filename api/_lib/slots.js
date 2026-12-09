@@ -1,5 +1,5 @@
 // Meeting slots for a spec request: working days and hours from settings.calendar, minus what is busy
-// in the developers@pro-algo.com calendar and meetings booked (or held for a client who is paying) here.
+// in the office@pro-algo.com calendar and meetings booked (or held for a client who is paying) here.
 // A small spread is offered (at most two a day) so the client is not faced with a wall of times.
 import { query } from "./db.js";
 import { calendarBusy } from "./calendar.js";

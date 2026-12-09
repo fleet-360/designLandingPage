@@ -5,7 +5,7 @@ Clients get personal links, with no sign-in (the token in the link is the key):
 
 | Link | Page | What the client does |
 |---|---|---|
-| `/discovery/<token>` | `src/client/DiscoveryPage.jsx` | Reads the "ספרינט תכנון ומיפוי" page, picks a meeting time from the `developers@` calendar and adds participants, then pays (Grow widget, through Toro) |
+| `/discovery/<token>` | `src/client/DiscoveryPage.jsx` | Reads the "ספרינט תכנון ומיפוי" page, picks a meeting time from the `office@` calendar and adds participants, then pays (Grow widget, through Toro) |
 | `/deal/<token>` | `src/client/DealPage.jsx` | 1. approves the work order and payment schedule (can correct company details) 2. reads and signs the agreement 3. saves a card for the standing order (can skip and come back) |
 | `/card/<token>` | `src/client/CardPage.jsx` | Saves or replaces the card of a standing order |
 
@@ -216,7 +216,7 @@ The site trusts Toro's calls by its IP (`api/_lib/toro.js`), the same as `/api/p
   3. In Vercel (landing-page-build → Settings → Environment Variables): `GOOGLE_CALENDAR_CREDENTIALS` =
      the whole JSON file. Redeploy.
 
-  The calendar that organizes the meetings is the one on the settings screen (`developers@pro-algo.com`);
+  The calendar that organizes the meetings is the one on the settings screen (`office@pro-algo.com`);
   free/busy is read from "בדיקת זמינות מול" (`yariv@pro-algo.com`), each calendar as its own user. Its
   "בדיקת חיבור ליומן" button shows whether it works. Until then booking works with `.ics` invites.
 - **Key lines and spec pages (Claude):** in Vercel (landing-page-build → Settings → Environment Variables):

@@ -1,11 +1,11 @@
-// The developers@pro-algo.com calendar: free/busy times and booking meetings (with a Meet link and
+// The office@pro-algo.com calendar: free/busy times and booking meetings (with a Meet link and
 // invitations sent by Google).
 //
 // Directly from the site when GOOGLE_CALENDAR_CREDENTIALS is set in Vercel: the JSON key (the whole
 // downloaded file) of a service account in Pro Algo's own Google Cloud project. In the pro-algo.com
 // Google Workspace admin console (Security > API controls > Domain-wide delegation) that service
 // account's client id needs the scope https://www.googleapis.com/auth/calendar; it then acts as
-// the calendar set on the settings screen (developers@pro-algo.com by default), which organizes the
+// the calendar set on the settings screen (office@pro-algo.com by default), which organizes the
 // meetings. Free/busy is read from the availability calendars (yariv@pro-algo.com by default).
 // Without the key, the same calls go through Toro (proAlgoSales /calendar/*) as before.
 import { createSign } from "node:crypto";
@@ -15,7 +15,7 @@ const SCOPE = "https://www.googleapis.com/auth/calendar";
 const API = "https://www.googleapis.com/calendar/v3";
 const TZ = "Asia/Jerusalem";
 
-export const calendarUser = (settings) => settings?.calendar?.user || "developers@pro-algo.com";
+export const calendarUser = (settings) => settings?.calendar?.user || "office@pro-algo.com";
 
 /** The calendars checked for free/busy (settings.calendar.availability), else the calendar user itself */
 export function availabilityUsers(settings) {
