@@ -49,7 +49,7 @@ export const DEFAULT_SETTINGS = {
     },
   },
   calendar: {
-    user: "developers@pro-algo.com",
+    user: "office@pro-algo.com",
     // the calendars whose busy times block meeting slots (empty = the calendar user above)
     availability: ["yariv@pro-algo.com"],
     // our team on every spec meeting invitation, next to the client, the client's guests and the calendar user

@@ -1,5 +1,5 @@
 // GET /api/sales/booking?id=<discovery id>   Toro only (proAlgoSales /calendar/book)
-// -> the calendar event to create in developers@pro-algo.com: { start, end, summary, description, attendees }
+// -> the calendar event to create in office@pro-algo.com: { start, end, summary, description, attendees }
 // Used only while the calendar goes through Toro (see api/_lib/calendar.js).
 import { HttpError, json, route } from "../../_lib/http.js";
 import { query } from "../../_lib/db.js";

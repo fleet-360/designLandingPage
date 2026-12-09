@@ -12,7 +12,7 @@ import { Confirm, EmailOffNote, PitchFields, pitchBody, pitchFrom, sentText, sen
 import { PreviewButton, PreviewDialog, SendDialog, SendEmails, blankSend, sendBody, useMe } from "./SendUi.jsx";
 import { DealAgreementEdits } from "./AgreementText.jsx";
 import { crmPrefill, inCrm, tellCrm, withTicket } from "@/sales/embed";
-import { agorot, isoAddMonths, paymentsReady, paymentsSig, soonWorkday, splitDeposit, splitFrom, splitPayments, splitReady, todayIL } from "@/sales/split";
+import { agorot, isTier, isoAddMonths, paymentsReady, paymentsSig, soonWorkday, splitDeposit, splitFrom, splitPayments, splitReady, tierFor, todayIL } from "@/sales/split";
 import { accountingContact, fillEmpty, knownClient } from "@/sales/known";
 import { t } from "@/i18n";
 import SpecPagePicker from "./SpecPagePicker.jsx";
@@ -75,7 +75,7 @@ function withVatRows(amounts, price, vatRate) {
   if (vats.length) vats[vats.length - 1] += vatA - vats.reduce((a, b) => a + b, 0);
   return before.map((b, i) => (b + vats[i]) / 100);
 }
-// autoFill: a new deal, whose table starts from the quick split as it is, as soon as there is a price
+// autoFill: a new deal, whose table starts from the default terms of its price (split.js) as soon as there is one
 function PaymentsEditor({ price, vatRate, payments, setPayments, pickupDate, setPickupDate, legacy, saved, autoFill = false }) {
   const rows = payments || [];
   const [split, setSplitOnly] = useState(() => splitFrom(rows, price, legacy));
@@ -87,14 +87,24 @@ function PaymentsEditor({ price, vatRate, payments, setPayments, pickupDate, set
     applied.current = paymentsSig(made);
     setPayments(made);
   };
+  // the deposit and the number of payments follow the price's default terms (split.js) until the salesperson changes them
+  const custom = useRef(rows.length > 0 && !isTier(split, price));
   // every change in the quick split goes straight into the table (and from it to the summary at the side)
-  const setSplit = (next) => { setSplitOnly(next); apply(next); };
-  const firstPrice = useRef(price);
-  useEffect(() => { if (autoFill && !rows.length) apply(split); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const setSplit = (next) => {
+    // a new deposit date moves the first payment with it, while it is still a month after the deposit
+    if (next.depositDate !== split.depositDate && next.depositDate && split.firstDate === isoAddMonths(split.depositDate, 1)) next = { ...next, firstDate: isoAddMonths(next.depositDate, 1) };
+    custom.current = !isTier(next, price);
+    setSplitOnly(next); apply(next);
+  };
+  const mounted = useRef(false);
   useEffect(() => {
-    if (price === firstPrice.current) return;
-    firstPrice.current = null;
-    if (rows.length ? paymentsSig(rows) === applied.current : autoFill) apply(split);
+    const first = !mounted.current;
+    mounted.current = true;
+    if (first && (rows.length || !autoFill)) return;   // a saved table stays as it is; a new deal fills it from a price it came with
+    const next = custom.current ? split : { ...split, ...tierFor(price) };
+    setSplitOnly(next);
+    // a new deal's empty table, or one the quick split made and nobody edited by hand, follows the price
+    if (rows.length ? paymentsSig(rows) === applied.current : autoFill) apply(next);
   }, [price]); // eslint-disable-line react-hooks/exhaustive-deps
   const totals = withVatRows(rows.map((p) => p.amount), price, vatRate);
   const target = agorot(price);

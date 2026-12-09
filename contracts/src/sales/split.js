@@ -9,11 +9,25 @@ export const isoAddMonths = (iso, k) => {
 };
 // three working days from today, skipping Friday and Saturday (holidays are the salesperson's call)
 export const soonWorkday = () => { let d = todayIL(); let n = 3; while (n > 0) { d = isoAddDays(d, 1); const w = new Date(`${d}T12:00:00Z`).getUTCDay(); if (w !== 5 && w !== 6) n--; } return d; };
-const firstOfNextMonth = () => { const t = todayIL(); return isoAddMonths(`${t.slice(0, 8)}01`, 1); };
-export const blankSplit = (price = {}) => ({
-  depositUnit: "percent", depositPercent: price.depositPercent ?? 30, depositAmount: "", depositDate: soonWorkday(), depositMethod: "transfer",
-  count: price.installments ?? 3, firstDate: firstOfNextMonth(), method: price.balanceMethod === "checks" ? "check" : "transfer",
-});
+// Pro Algorithm's default terms by the price before VAT: up to 70,000 all of it up front; up to 100,000 50% and
+// one payment after a month; up to 150,000 40% and two of 30%; above that 40% and three of 20%, a month apart.
+const TIERS = [[70000, 100, 0], [100000, 50, 1], [150000, 40, 2], [Infinity, 40, 3]];
+export const tierFor = (amount) => {
+  const [, depositPercent, count] = TIERS.find(([max]) => (Number(amount) || 0) <= max);
+  return { depositUnit: "percent", depositPercent, count };
+};
+// the split still has the default terms of this price (nobody changed the deposit or the number of payments)
+export const isTier = (s, amount) => {
+  const d = tierFor(amount);
+  return s.depositUnit === "percent" && Number(s.depositPercent) === d.depositPercent && Number(s.count) === d.count;
+};
+export const blankSplit = (price = {}) => {
+  const depositDate = soonWorkday();
+  return {
+    ...tierFor(price.amount), depositAmount: "", depositDate, depositMethod: "transfer",
+    firstDate: isoAddMonths(depositDate, 1), method: price.balanceMethod === "checks" ? "check" : "transfer",
+  };
+};
 // the deposit in agorot: a share of the price (whole shekels) or the amount sales typed, never above the price
 export const splitDeposit = (total, s) => Math.min(total, s.depositUnit === "amount"
   ? Math.max(0, agorot(s.depositAmount))

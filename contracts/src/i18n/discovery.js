@@ -134,7 +134,7 @@ export default {
   "לא הוזן מועד": "No date entered",
   "ביומן": "Calendar",
   "הוזן ידנית, בלי זימון": "Entered manually, no invite",
-  "נקבע ביומן developers@": "Booked in the developers@ calendar",
+  "נקבע ביומן office@": "Booked in the office@ calendar",
   "נשלח זימון במייל (היומן לא היה זמין)": "Invite sent by email (calendar was unavailable)",
   "משתתפים": "Attendees",
   "קישור": "Link",
