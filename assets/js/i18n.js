@@ -386,6 +386,12 @@ Object.assign(window.I18N_HE_EXTRA, {
 });
 
 Object.assign(window.I18N_EN, {
+  "foot.services": "Services",
+  "nav.faq": "FAQ",
+  "nav.press": "In the press",
+  "press.all": "All articles with links",
+  "blog.by.person": "By",
+  "blog.updated": "Updated",
   "model.aria": "Office floor model: from a 2D CAD drawing to a 3D BIM model",
   "model.view": "View",
   "model.pin": "The model shows the selected capability",

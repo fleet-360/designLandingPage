@@ -1297,3 +1297,29 @@ html[dir="ltr"] .carousel__btn i { transform: scaleX(-1); }
   .live-badge__dot { animation: none; }
   .carousel__track { scroll-behavior: auto; }
 }
+
+/* service, FAQ and press pages */
+.phero p.answer { max-width: 72ch; color: var(--text); font-size: clamp(1.02rem, 1.3vw, 1.15rem); line-height: 1.7; }
+.phero .hero__cta { margin-block-start: 32px; }
+.ticks { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; }
+.ticks li { position: relative; padding-inline-start: 22px; color: var(--muted); line-height: 1.6; }
+.ticks li::before { content: ""; position: absolute; inset-inline-start: 0; top: 0.7em; width: 10px; height: 1px; background: var(--redline); }
+.ticks a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 0.22em; }
+.ticks a:hover { text-decoration-color: var(--redline); }
+.ticks strong { font-weight: 500; }
+.svc-side__gap { margin-block-start: 32px; }
+.split .unit__tags { margin-block-start: 16px; }
+.prose table.compare thead th:first-child { background: var(--ink-2); }
+.prose table.compare tbody th { color: var(--muted); font-weight: 400; background: none; }
+.process .step p { color: var(--muted); }
+.press-list { list-style: none; margin: 0; padding: 0; border-block-start: 1px solid var(--line); }
+.press-row { display: grid; gap: 6px; padding-block: 22px; border-block-end: 1px solid var(--line); }
+.press-row__outlet { font-family: var(--mono); font-size: 13px; color: var(--faint); }
+.press-row__title { font-size: clamp(1.1rem, 1.6vw, 1.3rem); color: var(--text); font-weight: 500; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 0.22em; }
+.press-row__title:hover { text-decoration-color: var(--redline); }
+.press-row p { margin: 0; color: var(--muted); max-width: 72ch; }
+.press-row__url { font-size: 13px; color: var(--faint); word-break: break-all; }
+.press-row__url:hover { color: var(--text); }
+.ticks--wide { gap: 18px; }
+.ticks--wide li { color: var(--faint); max-width: 90ch; }
+.ticks--wide strong { display: block; color: var(--text); font-size: 1.1rem; margin-block-end: 2px; }
