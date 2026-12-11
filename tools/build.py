@@ -23,9 +23,6 @@ DIST = os.path.join(ROOT, "dist")
 # "/<repo>" when served from a GitHub Pages project site, "" on a real domain (Netlify, custom domain)
 BASE = os.environ.get("BASE_PATH", "").rstrip("/")
 DEFAULT_SITE = "https://www.buildalgo.co.il"
-# each domain is its own Vercel project on this repo: SITE_URL=https://www.pro-algorithm.co.il gives that
-# deployment its own canonical, sitemap, robots, og:url and schema
-SITE = os.environ.get("SITE_URL", DEFAULT_SITE).rstrip("/")
 TODAY = date.today().isoformat()
 
 # data/site.json: everything that appears in more than one place (contact, sister sites, nav, products, stats)
@@ -34,9 +31,20 @@ with open(os.path.join(DATA, "site.json"), encoding="utf-8") as _f:
 SITES = S["sites"]
 PRODUCTS = S["products"]
 
+# Canonical host. site.json "primary_domain" is the one setting that moves the whole site to a single domain: once set,
+# it wins over every Vercel project's SITE_URL and the other domains get 301s (build_meta_files). While it is null,
+# each domain is its own Vercel project on this repo: SITE_URL=https://www.pro-algorithm.co.il gives that deployment
+# its own canonical, sitemap, robots, og:url and schema.
+PRIMARY = (S.get("primary_domain") or "").rstrip("/")
+SITE = PRIMARY or os.environ.get("SITE_URL", DEFAULT_SITE).rstrip("/")
+BRAND = S["organization"]["name"]
+
+with open(os.path.join(DATA, "post_modified.json"), encoding="utf-8") as _f:
+    MODIFIED = {k: v for k, v in json.load(_f).items() if not k.startswith("_")}
+
 ORG = {
-    "name": "Pro Algorithm",
-    "name_he": "פרו אלגוריתם",
+    "name": BRAND,
+    "name_he": S["organization"]["name_he"],
     **S["contact"],
     "social": {
         "facebook": "https://www.facebook.com/people/%D7%A4%D7%A8%D7%95-%D7%90%D7%9C%D7%92%D7%95%D7%A8%D7%99%D7%AA%D7%9D/61579382173682/",
@@ -55,6 +63,8 @@ TRACKING = {
 }
 
 KEYWORDS = "חברת AI, חברת בינה מלאכותית, פתרונות AI לעסקים, סוכני AI, AI Agents, אוטומציה חכמה, הטמעת AI בארגונים, Generative AI, פיתוח מערכות AI, בינה מלאכותית לבנייה, BIM, Revit, AutoCAD, פיתוח אפליקציות, פיתוח מערכת SaaS"
+
+KEYWORDS_EN = "AI company Israel, AI agents, AutoCAD plugin development, AutoCAD add-in, Revit automation, Revit API, SOLIDWORKS add-in, BIM automation, construction AI, AI for architecture, engineering automation, MCP, Pro Algorithm"
 
 CATS = {
     "ai": ("בינה מלאכותית ולמידת מכונה", "AI & Machine Learning"),
@@ -209,6 +219,17 @@ def meta_desc(p):
     return cut.rstrip(",.:;") + "…"
 
 
+def short_title(t):
+    """"<title> | Pro Algorithm" when it fits in 60 characters, else the title alone."""
+    full = f"{t} | {BRAND}"
+    return full if len(full) <= 60 else t
+
+
+def post_modified(p):
+    """The last real change to a post's text (data/post_modified.json), else its publish date."""
+    return MODIFIED.get(p["id"]) or (p.get("created") or TODAY)[:10]
+
+
 def read_minutes(text):
     words = len(re.findall(r"\S+", text or ""))
     return max(1, round(words / 200))
@@ -246,45 +267,89 @@ def tracking_body():
     return f"""<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id={t['fb_pixel']}&amp;ev=PageView&amp;noscript=1"></noscript>"""
 
 
-def org_schema():
+def team_member(key):
+    return next(t for t in load("team") if t["key"] == key)
+
+
+def person(key, lang="he"):
+    """A founder or author as schema.org Person, with the links we actually have for them."""
+    t = team_member(key)
+    p = {"@type": "Person", "@id": f"{SITE}/#person-{key}", "name": t["name_he"] if lang == "he" else t["name_en"],
+         "alternateName": t["name_en"] if lang == "he" else t["name_he"], "jobTitle": t["role"],
+         "image": SITE + img(t["image"]), "worksFor": {"@id": f"{SITE}/#organization"},
+         "url": f"{SITE}{'/en' if lang == 'en' else ''}/About#{key}"}
+    if key == "tzach":
+        p["sameAs"] = [SITES["tzach"]]
+    return p
+
+
+def press_items(lang="he"):
+    """Articles about us and the industry pieces we appear in, as schema.org NewsArticle (Organization.subjectOf)."""
+    return [{"@type": "NewsArticle", "headline": x["title"] if lang == "he" else x.get("title_en") or x["title"],
+             "url": x["url"], "publisher": {"@type": "Organization", "name": x["outlet"]},
+             **({"datePublished": x["date"]} if x.get("date") else {})} for x in load("press")]
+
+
+KNOWS_ABOUT = ["Artificial Intelligence", "AI Agents", "Model Context Protocol (MCP)", "Generative AI", "Large Language Models",
+               "Machine Learning", "Graph Neural Networks", "Intelligent Process Automation", "AI Implementation",
+               "AutoCAD plugin development", "AutoCAD .NET API", "AutoLISP", "Revit API", "Revit automation", "Dynamo",
+               "SOLIDWORKS API", "SOLIDWORKS add-in development", "BIM", "DWG to BIM conversion", "Bills of quantities",
+               "Construction technology", "Architecture technology", "Engineering automation"]
+
+
+def org_schema(lang="he"):
+    o = S["organization"]
+    he = lang == "he"
+    founders = [person(k, lang) for k in o["founders"]]
+    address = {"@type": "PostalAddress", "addressLocality": o["locality_he" if he else "locality_en"],
+               "addressRegion": o["region_he" if he else "region_en"], "addressCountry": o["country"]}
+    desc = ("Pro Algorithm היא חברת תוכנה ו-AI ישראלית מחדרה שמפתחת סוכני AI, אוטומציה ותוספים ל-AutoCAD, Revit ו-SOLIDWORKS "
+            "לחברות בנייה, משרדי אדריכלים ומהנדסים, יצרנים וארגונים." if he else
+            "Pro Algorithm is an Israeli AI and software company based in Hadera that builds AI agents, automation and custom "
+            "AutoCAD, Revit and SOLIDWORKS add-ins for construction companies, architecture and engineering firms, manufacturers "
+            "and enterprises.")
     return {
         "@context": "https://schema.org",
         "@graph": [
             {
                 "@type": "Organization",
                 "@id": f"{SITE}/#organization",
-                "name": "Pro Algorithm - חברת בינה מלאכותית",
-                "alternateName": ["פרו אלגוריתם", "Pro Algorithm"],
-                "url": SITE,
-                "logo": f"{SITE}/assets/img/brand/icon-512.png",
+                "name": BRAND,
+                "alternateName": [o["name_he"], "ProAlgorithm"],
+                "url": SITE + "/",
+                "logo": {"@type": "ImageObject", "url": f"{SITE}/assets/img/brand/icon-512.png", "width": 512, "height": 512},
                 "image": f"{SITE}/assets/img/brand/og.jpg",
-                "description": "חברת AI ישראלית שמפתחת ומטמיעה פתרונות בינה מלאכותית לארגונים: סוכני AI, מודלים ייעודיים ואוטומציה חכמה של תהליכים, עם מומחיות עומק בתכנון, בנייה ואדריכלות.",
-                "slogan": "חברת AI לארגונים. דיוק ברמת השרטוט.",
-                "knowsAbout": ["Artificial Intelligence", "AI Agents", "Generative AI", "Large Language Models", "Machine Learning",
-                               "Graph Neural Networks", "Natural Language Processing", "Intelligent Process Automation",
-                               "AI Implementation", "BIM", "AutoCAD", "Revit"],
+                "description": desc,
+                "slogan": "חברת AI לארגונים. דיוק ברמת השרטוט." if he else "An enterprise AI company. Drawing-grade precision.",
+                "knowsAbout": KNOWS_ABOUT,
                 "email": ORG["email"],
                 "telephone": ORG["office_phone_intl"],
-                "address": {"@type": "PostalAddress", "addressCountry": "IL"},
+                "address": address,
+                "location": {"@type": "Place", "address": address},
+                "areaServed": [{"@type": "Country", "name": "Israel"}],
                 "contactPoint": [{
                     "@type": "ContactPoint", "telephone": ORG["phone_intl"], "email": ORG["email"],
                     "contactType": "sales", "areaServed": "IL", "availableLanguage": ["Hebrew", "English"],
                 }],
-                "sameAs": list(ORG["social"].values()) + [SITES["buildalgo"], SITES["proalgo"]],
-                "founder": [{"@type": "Person", "name": "נועד ג'ורנו", "jobTitle": "CEO"},
-                            {"@type": "Person", "name": "צח דבוש", "jobTitle": "CTO", "url": SITES["tzach"]}],
+                "sameAs": list(ORG["social"].values()),
+                "founder": founders,
+                "department": {"@type": "Organization", "@id": f"{SITE}/#buildalgo", "name": o["division"]["name"],
+                               "description": o["division"]["he" if he else "en"], "parentOrganization": {"@id": f"{SITE}/#organization"}},
+                "makesOffer": [{"@type": "Offer", "itemOffered": {"@id": f"{SITE}/services/{x['slug']}#service"}} for x in load("services")],
+                "owns": [{"@type": "SoftwareApplication", "name": p["name"], "url": p["url"], "applicationCategory": "BusinessApplication"} for p in PRODUCTS],
+                "subjectOf": press_items(lang),
             },
             {
                 "@type": "ProfessionalService",
                 "@id": f"{SITE}/#business",
-                "name": "Pro Algorithm",
-                "description": "פיתוח והטמעה של פתרונות AI לארגונים: סוכני AI, אוטומציה חכמה, מערכות מבוססות בינה מלאכותית ו-AI לבנייה ואדריכלות.",
+                "name": BRAND,
+                "description": desc,
                 "image": f"{SITE}/assets/img/brand/og.jpg",
-                "url": SITE,
+                "url": SITE + "/",
                 "telephone": ORG["office_phone_intl"],
                 "email": ORG["email"],
                 "priceRange": "$$",
-                "address": {"@type": "PostalAddress", "addressCountry": "IL"},
+                "address": address,
                 "openingHoursSpecification": [{
                     "@type": "OpeningHoursSpecification",
                     "dayOfWeek": ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"],
@@ -295,9 +360,9 @@ def org_schema():
             {
                 "@type": "WebSite",
                 "@id": f"{SITE}/#website",
-                "name": "Pro Algorithm",
-                "url": SITE,
-                "inLanguage": "he-IL",
+                "name": BRAND,
+                "url": SITE + "/",
+                "inLanguage": ["he-IL", "en"],
                 "publisher": {"@id": f"{SITE}/#organization"},
             },
         ],
@@ -338,22 +403,28 @@ def header(current):
   </header>"""
 
 
+def post_by_slug(slug_en):
+    """A post's one address (/blog/<id>), looked up by its English slug."""
+    p = next((x for x in load("posts") if x.get("slug_en") == slug_en), None)
+    return post_file(p) if p else "/Blog"
+
+
 QUICK_LINKS = [
+    ("פיתוח תוסף ל-AutoCAD", "AutoCAD plugin development", "/services/autocad-plugin-development"),
+    ("אוטומציה ב-Revit", "Revit automation", "/services/revit-automation"),
+    ("תוספים ל-SOLIDWORKS", "SOLIDWORKS add-ins", "/services/solidworks-add-ins"),
+    ("סוכני AI לארגונים", "AI agents for enterprises", "/services/ai-agents"),
     ("פתרונות AI לעסקים", "AI Solutions for Business", "/Expertise"),
-    ("סוכני AI", "AI Agents", "/Products#agent"),
-    ("פיתוח אפליקציות", "App Development", "/Contact"),
-    ("בינה מלאכותית", "Artificial Intelligence", "/BlogPostPage?slug=" + urllib.parse.quote("בינה-מלאכותית-לעסקים-2024")),
-    ("אוטומציה לעסקים", "Business Automation", "/BlogPostPage?slug=" + urllib.parse.quote("אוטומציה-לעסקים-2025")),
-    ("נדל\"ן", "Real Estate", SITES["buildalgo"]),
-    ("בנייה ואדריכלות", "Construction & Architecture", SITES["buildalgo"]),
-    ("SaaS", "SaaS", "/BlogPostPage?slug=" + urllib.parse.quote("פיתוח-saas-2025")),
-    ("MVP", "MVP", "/BlogPostPage?slug=" + urllib.parse.quote("פיתוח-mvp-2025")),
-    ("אבטחת מידע", "Information Security", "/BlogPostPage?slug=" + urllib.parse.quote("אבטחת-מידע-2025")),
-    ("פיתוח אתרים", "Website Development", "/BlogPostPage?slug=" + urllib.parse.quote("פיתוח-אתרים-2025-מדריך-מקיף")),
-    ("CRM", "CRM Systems", "/BlogPostPage?slug=" + urllib.parse.quote("מערכות-crm-2025")),
-    ("pro-algo", "pro-algo", SITES["proalgo"]),
+    ("בינה מלאכותית", "Artificial Intelligence", post_by_slug("artificial-intelligence-business-2024")),
+    ("אוטומציה לעסקים", "Business Automation", post_by_slug("business-automation-2025")),
+    ("בנייה ואדריכלות", "Construction & Architecture", "/#construction"),
+    ("SaaS", "SaaS", post_by_slug("saas-development-2025")),
+    ("MVP", "MVP", post_by_slug("mvp-development-2025")),
+    ("אבטחת מידע", "Information Security", post_by_slug("information-security-2025")),
+    ("CRM", "CRM Systems", post_by_slug("crm-systems-2025")),
     ("CNN ורשתות נוירונים", "CNN & Neural Networks", SITES["tzach"]),
-    ("NLP", "NLP", SITES["tzach"]),
+    ("שאלות נפוצות", "FAQ", "/FAQ"),
+    ("בתקשורת", "In the press", "/Press"),
     ("חברת בינה מלאכותית", "AI Company", "/About"),
     ("פודקאסט טכנולוגיה", "Tech Podcast", "/Podcast"),
 ]
@@ -373,8 +444,9 @@ def footer():
     )
     sep = "\n            "
     company = sep.join(f"<li>{nav_link(k)}</li>" for k in ("nav.about", "nav.expertise", "nav.demos", "nav.events", "nav.blog", "nav.podcast", "nav.contact"))
+    company += sep + '<li><a href="/FAQ" data-i18n="nav.faq">שאלות נפוצות</a></li>' + sep + '<li><a href="/Press" data-i18n="nav.press">בתקשורת</a></li>'
     products = sep.join(f'<li><a href="/Products#{p["key"]}">{p["name"]}</a></li>' for p in PRODUCTS)
-    sites = sep.join(f'<li><a href="{u}" target="_blank" rel="noopener">{domain(u)}</a></li>' for u in SITES.values())
+    services = sep.join(f'<li><a href="/services/{x["slug"]}"{en(x["en"]["nav"])}>{esc(x["he"]["nav"])}</a></li>' for x in load("services"))
     return f"""<footer class="footer">
     <div class="wrap">
       <div class="footer__grid">
@@ -402,9 +474,9 @@ def footer():
             <li><a class="ltr" href="tel:{ORG['phone_intl']}">{ORG['phone']}</a></li>
             <li><a href="{ORG['whatsapp']}" target="_blank" rel="noopener" data-i18n="contact.wa">שיחה בוואטסאפ</a></li>
           </ul>
-          <h2 class="footer__h footer__h--gap" data-i18n="foot.sites">האתרים שלנו</h2>
+          <h2 class="footer__h footer__h--gap" data-i18n="foot.services">שירותים</h2>
           <ul>
-            {sites}
+            {services}
           </ul>
         </div>
       </div>
@@ -435,13 +507,32 @@ def floating():
   </div>"""
 
 
+LONG_TITLES = []  # (path, title) over 60 characters, printed at the end of the build
+
+
+def hreflang_links(path, lang, alternate):
+    if not alternate:
+        return ""
+    he_path, en_path = (path, alternate) if lang == "he" else (alternate, path)
+    url = lambda p: SITE + (p if p != "/" else "")  # same form as the canonical
+    return (f'<link rel="alternate" hreflang="he" href="{esc(url(he_path))}">\n  '
+            f'<link rel="alternate" hreflang="en" href="{esc(url(en_path))}">\n  '
+            f'<link rel="alternate" hreflang="x-default" href="{esc(url(he_path))}">')
+
+
 def page(path, *, title, desc, body, title_en, desc_en="", nav=None, og_image=None, og_type="website",
-         schemas=(), canonical=None, keywords=KEYWORDS, extra_head="", robots="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"):
+         schemas=(), canonical=None, keywords=KEYWORDS, extra_head="", robots="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+         lang="he", alternate=None):
+    """A full page. lang="en" builds the head in English (the body is translated afterwards by english());
+    alternate is the other language's path, which adds hreflang links."""
     canonical = canonical or (SITE + (path if path != "/" else ""))
     og_image = og_image or f"{SITE}/assets/img/brand/og.jpg"
-    schema_tags = "\n  ".join(ld(s) for s in [org_schema(), *schemas])
+    if len(title) > 60 and robots.startswith("index"):
+        LONG_TITLES.append((path, title))
+    schema_tags = "\n  ".join(ld(s) for s in [org_schema(lang), *schemas])
+    he = lang == "he"
     return f"""<!doctype html>
-<html lang="he" dir="rtl">
+<html lang="{'he' if he else 'en'}" dir="{'rtl' if he else 'ltr'}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -451,23 +542,24 @@ def page(path, *, title, desc, body, title_en, desc_en="", nav=None, og_image=No
   <meta name="robots" content="{robots}">
   <meta name="title-en" content="{esc(title_en)}">
   {f'<link rel="canonical" href="{esc(canonical)}">' if path != "/404" else ""}
+  {hreflang_links(path, lang, alternate)}
   <meta name="theme-color" content="#0a0c0f">
   <meta name="geo.region" content="IL">
-  <meta name="geo.placename" content="Israel">
+  <meta name="geo.placename" content="Hadera, Israel">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Pro Algorithm">
   <meta property="og:type" content="{og_type}">
-  <meta property="og:site_name" content="Pro Algorithm - חברת בינה מלאכותית">
+  <meta property="og:site_name" content="{BRAND}">
   <meta property="og:title" content="{esc(title)}">
   <meta property="og:description" content="{esc(desc)}">
   <meta property="og:url" content="{esc(canonical)}">
   <meta property="og:image" content="{esc(og_image)}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:locale" content="he_IL">
-  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:locale" content="{'he_IL' if he else 'en_US'}">
+  <meta property="og:locale:alternate" content="{'en_US' if he else 'he_IL'}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:site" content="@proalgorithm">
   <meta name="twitter:creator" content="@proalgorithm">
@@ -508,13 +600,143 @@ def page(path, *, title, desc, body, title_en, desc_en="", nav=None, og_image=No
 """
 
 
+# ---------------------------------------------------------------- English pages under /en
+
+def load_en_strings():
+    """English strings from assets/js/i18n.js (the I18N_EN blocks), the same ones main.js swaps in."""
+    with open(os.path.join(ROOT, "assets", "js", "i18n.js"), encoding="utf-8") as f:
+        js = f.read()
+    out = {}
+    for m in re.finditer(r"(?:window\.I18N_EN = \{|Object\.assign\(window\.I18N_EN, \{)(.*?)\n\}", js, re.S):
+        for k, v in re.findall(r'"([^"]+)":\s*("(?:[^"\\]|\\.)*")', m.group(1)):
+            out[k] = json.loads(v)
+    return out
+
+
+EN_STR = load_en_strings()
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
+def en_path(path):
+    return "/en" if path == "/" else "/en" + path
+
+
+def en_pages():
+    """Hebrew paths that have an English twin under /en."""
+    return {"/", "/About", "/Expertise", "/Products", "/FAQ", "/Press", "/Contact"} | {f"/services/{x['slug']}" for x in load("services")}
+
+
+class _English(__import__("html.parser").parser.HTMLParser):
+    """Renders a built Hebrew page in English on the server: the same swaps main.js does in the browser
+    (data-i18n, data-en, data-i18n-attr, data-en-alt/-label, the data-prose-en template), plus links to
+    pages that have an English twin."""
+
+    def __init__(self, prose_en, twins):
+        super().__init__(convert_charrefs=False)
+        self.out, self.skip, self.prose_en, self.twins = [], [], prose_en, twins
+
+    def link(self, href):
+        if not href or not href.startswith("/") or href.startswith("//") or href.startswith("/en"):
+            return href
+        path, _, frag = href.partition("#")
+        path = path or "/"
+        if path in self.twins:
+            return en_path(path) + (("#" + frag) if frag else "")
+        return href
+
+    def start(self, tag, attrs, closed):
+        a = dict(attrs)
+        replace = None
+        if a.get("data-i18n") and a["data-i18n"] in EN_STR:
+            replace = EN_STR[a["data-i18n"]]
+        elif "data-en" in a and a["data-en"]:
+            replace = esc(a["data-en"])
+        elif "data-prose" in a and self.prose_en is not None:
+            replace = self.prose_en
+        for pair in (a.get("data-i18n-attr") or "").split(","):
+            if ":" in pair:
+                attr, key = pair.split(":", 1)
+                if key in EN_STR:
+                    a[attr] = EN_STR[key]
+        if a.get("data-en-alt"):
+            a["alt"] = a["data-en-alt"]
+        if a.get("data-en-label"):
+            a["aria-label"] = a["data-en-label"]
+        if tag == "a" and "href" in a:
+            a["href"] = self.link(a["href"])
+        if tag == "button" and "data-lang-toggle" in a:
+            a["aria-label"] = "מעבר לעברית"
+            replace = "עב"
+        attrs_s = "".join(f" {k}" if v is None else f' {k}="{esc(v)}"' for k, v in a.items())
+        self.out.append(f"<{tag}{attrs_s}{' /' if closed else ''}>")
+        if replace is not None and not closed and tag not in VOID:
+            self.out.append(replace)
+            self.skip.append(tag)
+
+    def handle_starttag(self, tag, attrs):
+        if self.skip:
+            if tag not in VOID:
+                self.skip.append(tag)
+            return
+        if tag == "template" and ("data-prose-en", None) in attrs:
+            self.skip.append(tag)
+            return
+        self.start(tag, attrs, False)
+
+    def handle_startendtag(self, tag, attrs):
+        if not self.skip:
+            self.start(tag, attrs, True)
+
+    def handle_endtag(self, tag):
+        if self.skip:
+            self.skip.pop()
+            if self.skip:
+                return
+            if tag == "template":
+                return
+        self.out.append(f"</{tag}>")
+
+    def _raw(self, text):
+        if not self.skip:
+            self.out.append(text)
+
+    def handle_data(self, data): self._raw(data)
+    def handle_entityref(self, name): self._raw(f"&{name};")
+    def handle_charref(self, name): self._raw(f"&#{name};")
+    def handle_comment(self, data): self._raw(f"<!--{data}-->")
+    def handle_decl(self, decl): self._raw(f"<!{decl}>")
+    def unknown_decl(self, data): self._raw(f"<![{data}]>")
+
+
+def english(doc):
+    m = re.search(r"<template data-prose-en>(.*?)</template>", doc, re.S)
+    r = _English(m.group(1) if m else None, en_pages())
+    r.feed(doc)
+    r.close()
+    return "".join(r.out)
+
+
+def emit(rel, path, he, en_=None):
+    """Write a Hebrew page and, when en_ (page() keyword overrides for English) is given, its English twin
+    under /en with hreflang links both ways."""
+    alt = en_path(path) if en_ is not None else None
+    write(rel, page(path, alternate=alt, **he))
+    if en_ is not None:
+        kw = {"keywords": KEYWORDS_EN, **he, **en_, "lang": "en"}
+        if "keywords" not in en_:
+            kw["keywords"] = KEYWORDS_EN
+        kw.setdefault("canonical", None)
+        rel_en = "en/index.html" if path == "/" else "en/" + rel
+        write(rel_en, english(page(alt, alternate=path, **kw)))
+
+
 # ---------------------------------------------------------------- shared blocks
 
 def contact_form(source):
     # posted as JSON to the contact API the previous buildalgo site used; it accepts exactly name, phone and email
     return f"""<form class="form reveal" data-form data-endpoint="{ORG['form_api']}" novalidate>
           <input type="hidden" name="source" value="{source}">
-          <p class="hp" aria-hidden="true"><label>Leave empty <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+          <p class="hp" aria-hidden="true"><input name="bot-field" tabindex="-1" autocomplete="off" aria-label="bot-field"></p>
           <div class="field">
             <label for="f-name-{source}" data-i18n="form.name">שם מלא</label>
             <input id="f-name-{source}" name="name" autocomplete="name" required>
@@ -615,6 +837,7 @@ def press_block(press):
         </div>{feature}
         <ul class="press-grid reveal">{cards}
         </ul>
+        <div class="section__more reveal"><a class="btn btn--ghost" href="/Press"><span data-i18n="press.all">כל הכתבות עם קישורים</span><i class="ph ph-arrow-left" aria-hidden="true"></i></a></div>
       </div>
     </section>"""
 
@@ -687,13 +910,13 @@ def demos_teaser():
       <div class="wrap">
         <div class="section__head reveal">
           <div>
-            <p class="live-badge"><span class="live-badge__dot" aria-hidden="true"></span><span{en(f"{len(demos)} examples from our projects")}>{len(demos)} דוגמאות מפרויקטים</span></p>
+            <p class="live-badge"><span class="live-badge__dot" aria-hidden="true"></span><span{en("Live examples from our projects")}>דוגמאות חיות מפרויקטים</span></p>
             <h2 class="h2" data-i18n="demos.title">מה אפשר לבנות? <span class="thin">תרגישו את זה בידיים.</span></h2>
           </div>
           <p data-i18n="demos.lead">כל דוגמה מבוססת על מערכת שפיתחנו לחברה בענף הבנייה ועובדת על שרטוט אמיתי. פתחו אחת ועבדו איתה כאן בדפדפן.</p>
         </div>
         <div class="post-grid reveal">{''.join(demo_card(x) for x in demos[:6])}</div>
-        <div class="section__more reveal"><a class="btn btn--primary" href="/catalog/"><span data-i18n="demos.all">לכל הדוגמאות</span><i class="ph ph-arrow-left" aria-hidden="true"></i></a></div>
+        <div class="section__more reveal"><a class="btn btn--primary" href="/catalog/"><span{en(f"All {len(demos)} examples")}>לכל {len(demos)} הדוגמאות</span><i class="ph ph-arrow-left" aria-hidden="true"></i></a></div>
       </div>
     </section>"""
 
@@ -785,7 +1008,7 @@ LEADERS = ("noad", "tzach")
 
 def leader_line(t, big=False):
     bio = f'<p{en(t["bio_en"])}>{esc(t["bio_he"])}</p>' if big else ""
-    return f"""<article class="leader-t{' leader-t--big' if big else ''} reveal">
+    return f"""<article class="leader-t{' leader-t--big' if big else ''} reveal" id="{t['key']}">
             <img class="leader-t__img" src="{img(t['image'])}" alt="{esc(t['name_he'])}, {esc(t['role'])}"{en_attr("alt", f"{t['name_en']}, {t['role']}")} width="720" height="720" loading="lazy" decoding="async">
             <div class="leader-t__body">
               <div class="leader-t__role">{esc(t['role'])}</div>
@@ -838,11 +1061,14 @@ def faq_block():
     </section>"""
 
 
-def faq_schema():
+def faq_schema(lang="he", items=None):
+    items = FAQ if items is None else items
+    pick = (lambda q, a, qe, ae: (q, a)) if lang == "he" else (lambda q, a, qe, ae: (qe, ae))
     return {
         "@context": "https://schema.org",
         "@type": "FAQPage",
-        "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a, *_ in FAQ],
+        "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}}
+                       for q, a in (pick(*x) for x in items)],
     }
 
 
@@ -895,23 +1121,25 @@ def build_home(d):
                 .replace("{{CONTACT_INFO}}", contact_info())
                 .replace("{{STATS}}", stats_cells())
                 .replace("{{PRODUCT_CUBES}}", product_cubes()))
-    services = {
-        "@context": "https://schema.org", "@type": "ItemList", "name": "שירותי Pro Algorithm",
-        "itemListElement": [
-            {"@type": "Service", "position": i + 1, "name": n, "provider": {"@id": f"{SITE}/#organization"}}
-            for i, n in enumerate(["פתרונות AI ומערכות חכמות בהתאמה אישית", "סוכני AI ואוטומציה חכמה של תהליכים",
-                                   "בינה מלאכותית לבנייה ואדריכלות (GNN, ML, BIM)", "הטמעת AI בארגונים",
-                                   "ספרינט אבחון AI", "צוותי פיתוח מנוהלים והשמת מתכנתים"])
-        ],
-    }
-    write("index.html", page(
-        "/", nav=None,
-        title="חברת AI לארגונים | סוכני AI, אוטומציה חכמה ובינה מלאכותית לבנייה - Pro Algorithm",
-        title_en="Pro Algorithm | Enterprise AI company: AI agents, intelligent automation and AI for construction",
-        desc="Pro Algorithm היא חברת AI ישראלית שמפתחת ומטמיעה בינה מלאכותית בארגונים: סוכני AI, אוטומציה חכמה של תהליכים ומערכות מבוססות AI, עם מומחיות עומק בבנייה ואדריכלות.",
-        body=body, schemas=[faq_schema(), services],
+    def services(lang):
+        return {
+            "@context": "https://schema.org", "@type": "ItemList", "name": f"{BRAND} services",
+            "itemListElement": [
+                {"@type": "ListItem", "position": i + 1, "url": SITE + ("/en" if lang == "en" else "") + f"/services/{x['slug']}",
+                 "name": x[lang]["nav"]} for i, x in enumerate(load("services"))
+            ],
+        }
+    title_en = "Pro Algorithm | AI and Automation for Construction and CAD"
+    emit("index.html", "/", dict(
+        nav=None,
+        title="Pro Algorithm | AI ואוטומציה לבנייה ולארגונים",
+        title_en=title_en,
+        desc="Pro Algorithm היא חברת AI ישראלית שמפתחת סוכני AI, אוטומציה ותוספים ל-AutoCAD, Revit ו-SOLIDWORKS לחברות בנייה, אדריכלים, מהנדסים וארגונים.",
+        body=body, schemas=[faq_schema(), services("he")],
         extra_head='<link rel="preload" as="image" href="/assets/img/brand/logo-white-480.png">',
-    ))
+    ), dict(title=title_en,
+            desc="Pro Algorithm is an Israeli AI company building AI agents, automation and custom AutoCAD, Revit and SOLIDWORKS add-ins for construction, architecture and engineering firms and enterprises.",
+            schemas=[faq_schema("en"), services("en")]))
 
 
 def fill_products(body):
@@ -936,13 +1164,16 @@ def build_products(d):
             for i, (n, k) in enumerate(items)
         ],
     }
-    write("Products.html", page(
-        "/Products", nav="/Products",
-        title="מוצרים | Pro Algorithm - סוכן AI ל-AutoCAD והשוואת שרטוטים",
-        title_en="Products | Pro Algorithm",
+    title_en = "Products: Pro Agent AI Agent for AutoCAD | Pro Algorithm"
+    emit("Products.html", "/Products", dict(
+        nav="/Products",
+        title="מוצרים: Pro Agent, סוכן AI ל-AutoCAD | Pro Algorithm",
+        title_en=title_en,
         desc="חמשת המוצרים של Pro Algorithm: Pro Agent, סוכן AI בתוך AutoCAD שעובד גם מתוך Claude, השוואת שרטוטים וסופרפוזיציה, סימון חדרים ב-AutoCAD ו-Revit, החתמה דיגיטלית וניהול שעות.",
         body=body, schemas=[schema, breadcrumb([("בית", "/"), ("מוצרים", "/Products")])],
-    ))
+    ), dict(title=title_en,
+            desc="Pro Algorithm's five products: Pro Agent, an AI agent inside AutoCAD that also works from Claude; Superposition drawing comparison; Simple Cursor room marking in AutoCAD and Revit; Pro Sign e-signatures; Pro Time work hours.",
+            schemas=[schema, breadcrumb([("Home", "/en"), ("Products", "/en/Products")])]))
 
 
 def build_mcp(d):
@@ -959,7 +1190,7 @@ def build_mcp(d):
     }
     write("AutoCADMCP.html", page(
         "/AutoCADMCP", nav="/Products",
-        title=f"חיבור {agent['name']} ל-Claude | מדריך התקנה | Pro Algorithm",
+        title=f"חיבור {agent['name']} ל-Claude: מדריך התקנה | Pro Algorithm",
         title_en=f"Connect {agent['name']} to Claude | Setup guide | Pro Algorithm",
         desc="מדריך צעד אחר צעד לחיבור Pro Agent ל-Claude ול-Claude Code: התקנת התוסף ב-AutoCAD, הוספת מחבר מותאם, אישור הגישה, הפעלה בשיחה ופתרון בעיות.",
         body=body, schemas=[howto, breadcrumb([("בית", "/"), ("מוצרים", "/Products"), (agent["name"], "/Products#agent"), ("חיבור ל-Claude", "/AutoCADMCP")])],
@@ -1030,19 +1261,20 @@ def build_about(d):
     }
     people_schema = {
         "@context": "https://schema.org", "@type": "ItemList", "name": "הנהלת Pro Algorithm",
-        "itemListElement": [
-            {"@type": "Person", "position": i + 1, "name": t["name_he"], "jobTitle": t["role"],
-             "image": SITE + img(t["image"]), "worksFor": {"@id": f"{SITE}/#organization"}}
-            for i, t in enumerate(lead)
-        ],
+        "itemListElement": [{**person(t["key"]), "position": i + 1} for i, t in enumerate(lead)],
     }
-    write("About.html", page(
-        "/About", nav="/About",
-        title="אודות | Pro Algorithm - חברת בינה מלאכותית לארגונים",
-        title_en="About | Pro Algorithm, an enterprise AI company",
-        desc="הכירו את Pro Algorithm: חברת AI ישראלית שמפתחת ומטמיעה סוכני AI, מודלים ייעודיים ואוטומציה חכמה לארגונים, עם עומק הנדסי בתכנון, בנייה ואדריכלות. הכירו את ההנהלה והצוות.",
+    title_en = "About Pro Algorithm | AI for Construction and Enterprises"
+    emit("About.html", "/About", dict(
+        nav="/About",
+        title="אודות Pro Algorithm | חברת AI לבנייה ולארגונים",
+        title_en=title_en,
+        desc="Pro Algorithm היא חברת AI ישראלית מחדרה, שהקימו נועד ג'ורנו וצח דבוש. החברה מפתחת סוכני AI, אוטומציה ותוספים ל-AutoCAD, Revit ו-SOLIDWORKS לענף הבנייה ולארגונים.",
         body=body, schemas=[about_schema, people_schema, breadcrumb([("בית", "/"), ("אודות", "/About")])],
-    ))
+    ), dict(title=title_en,
+            desc="Pro Algorithm is an Israeli AI company based in Hadera, founded by Noad Giorno and Tzach Dabush. It builds AI agents, automation and AutoCAD, Revit and SOLIDWORKS add-ins for construction and enterprises.",
+            schemas=[{**about_schema, "url": f"{SITE}/en/About", "name": "About Pro Algorithm"},
+                     {**people_schema, "itemListElement": [{**person(t["key"], "en"), "position": i + 1} for i, t in enumerate(lead)]},
+                     breadcrumb([("Home", "/en"), ("About", "/en/About")])]))
 
 
 # AI services first; the keys (and #exp-N anchors) stay as they were
@@ -1084,7 +1316,20 @@ def build_expertise(d):
     body = page_hero("בינה מלאכותית <span class=\"thin\">בקנה מידה של ארגון.</span>",
                      "פתרונות AI מותאמים, סוכנים חכמים, אוטומציה של תהליכים והטמעת AI בארגון, לצד צוותי הפיתוח ומומחי ה-BIM שהופכים אותם למערכות שעובדות בשטח.",
                      "exp.title", "exp.lead", [("בית", "/", "crumb.home"), ("מומחיות", None, "nav.expertise")])
+    svc_links = "".join(
+        f'<li><a href="/services/{x["slug"]}"><strong{en(x["en"]["nav"])}>{esc(x["he"]["nav"])}</strong></a> '
+        f'<span{en(x["en"]["desc"])}>{esc(x["he"]["desc"])}</span></li>' for x in load("services"))
     body += f"""
+    <section class="section section--tight">
+      <div class="wrap">
+        <div class="section__head reveal">
+          <h2 class="h2"{tr("exp.bysw.t", 'Services by <span class="thin">software.</span>')}>שירותים לפי <span class="thin">תוכנה.</span></h2>
+          <p{en("Add-ins, automation and AI agents for the software your teams already use.")}>תוספים, אוטומציה וסוכני AI לתוכנות שהצוותים שלכם כבר עובדים בהן.</p>
+        </div>
+        <ul class="ticks ticks--wide reveal">{svc_links}</ul>
+      </div>
+    </section>
+
     <section class="section section--tight">
       <div class="wrap svcs">{''.join(rows)}
       </div>
@@ -1117,13 +1362,16 @@ def build_expertise(d):
             for i, (_, _, t, p, _) in enumerate(EXPERTISE)
         ],
     }
-    write("Expertise.html", page(
-        "/Expertise", nav="/Expertise",
-        title="פתרונות AI לארגונים | סוכני AI, אוטומציה חכמה והטמעת AI - Pro Algorithm",
-        title_en="AI Solutions | AI agents, intelligent automation and AI implementation | Pro Algorithm",
+    title_en = "Services: AI Agents, Automation and BIM | Pro Algorithm"
+    emit("Expertise.html", "/Expertise", dict(
+        nav="/Expertise",
+        title="שירותים: סוכני AI, אוטומציה ו-BIM | Pro Algorithm",
+        title_en=title_en,
         desc="פתרונות AI מותאמים לעסקים, סוכנים חכמים ואוטומציה של תהליכים, הטמעת AI בארגונים עם מהנדס AI אצל הלקוח, ספרינט אבחון AI, פתרונות BIM וצוותי פיתוח מנוהלים.",
         body=body, schemas=[schema, breadcrumb([("בית", "/"), ("מומחיות", "/Expertise")])],
-    ))
+    ), dict(title=title_en,
+            desc="Custom AI solutions, AI agents and process automation, enterprise AI rollout with an embedded AI engineer, AI discovery sprints, BIM solutions and managed development teams.",
+            schemas=[breadcrumb([("Home", "/en"), ("Services", "/en/Expertise")])]))
 
 
 def build_blog(d):
@@ -1147,11 +1395,13 @@ def build_blog(d):
         "@context": "https://schema.org", "@type": "Blog", "name": "הבלוג של Pro Algorithm", "url": f"{SITE}/Blog",
         "publisher": {"@id": f"{SITE}/#organization"}, "inLanguage": "he-IL",
         "blogPost": [{"@type": "BlogPosting", "headline": p["title_he"], "url": SITE + post_url(p),
-                      "datePublished": p["created"], "image": SITE + img(p.get("image"))} for p in posts],
+                      "datePublished": (p["created"] or "")[:10], "dateModified": post_modified(p),
+                      "author": {"@id": f"{SITE}/#person-{S['organization']['blog_author']}"},
+                      "image": SITE + img(p.get("image"))} for p in posts],
     }
     write("Blog.html", page(
         "/Blog", nav="/Blog",
-        title="בלוג | מאמרים על בינה מלאכותית, אוטומציה ואלגוריתמים - Pro Algorithm",
+        title="בלוג: AI, אוטומציה ו-CAD | Pro Algorithm",
         title_en="Blog | Pro Algorithm",
         desc="מאמרים ומדריכים מקצועיים על בינה מלאכותית ואוטומציה לעסקים, אלגוריתמים, פיתוח מערכות ו-SaaS, אבטחת מידע וטכנולוגיה לבנייה ואדריכלות.",
         body=body, schemas=[schema, breadcrumb([("בית", "/"), ("בלוג", "/Blog")])],
@@ -1169,13 +1419,17 @@ def build_posts(d):
             related += [x for x in posts if x["id"] != p["id"] and x not in related][: 3 - len(related)]
         tags = "".join(f'<li{en(TAGS_EN.get(t))}>{esc(t)}</li>' for t in p.get("tags") or [])
         url = SITE + post_url(p)
+        author = team_member(S["organization"]["blog_author"])
+        modified = post_modified(p)
+        updated = (f'<span><span data-i18n="blog.updated">עודכן</span> <time datetime="{modified}"{en(fmt_date(modified, "en"))}>{fmt_date(modified)}</time></span>'
+                   if modified != (p["created"] or "")[:10] else "")
         body = f"""
     <article class="article">
       <header class="article__head wrap">
         <nav class="crumbs" aria-label="פירורי לחם" data-i18n-attr="aria-label:crumb.label"><a href="/" data-i18n="crumb.home">בית</a><i class="ph ph-caret-left" aria-hidden="true"></i><a href="/Blog" data-i18n="nav.blog">בלוג</a><i class="ph ph-caret-left" aria-hidden="true"></i><span{en(cat_en)}>{esc(cat_he)}</span></nav>
         <h1{en(p['title_en'])}>{esc(p['title_he'])}</h1>
         <p class="article__lead"{en(p['excerpt_en'])}>{esc(p['excerpt_he'])}</p>
-        <div class="article__meta"><span data-i18n="blog.by">צוות Pro Algorithm</span><time datetime="{(p['created'] or '')[:10]}"{en(fmt_date(p['created'], 'en'))}>{fmt_date(p['created'])}</time><span>{read_minutes(p['content_he'])} <span data-i18n="blog.min">דק׳ קריאה</span></span></div>
+        <div class="article__meta"><span><span data-i18n="blog.by.person">מאת</span> <a href="/About#{author['key']}" rel="author"{en(author['name_en'] + ', ' + author['role'])}>{esc(author['name_he'])}, {esc(author['role'])}</a></span><time datetime="{(p['created'] or '')[:10]}"{en(fmt_date(p['created'], 'en'))}>{fmt_date(p['created'])}</time>{updated}<span>{read_minutes(p['content_he'])} <span data-i18n="blog.min">דק׳ קריאה</span></span></div>
       </header>
       <figure class="article__img wrap"><img src="{img(p.get('image'))}" alt="{esc(p.get('image_alt_he') or p['title_he'])}"{en_attr("alt", p.get('image_alt_en') or p['title_en'])} width="1200" height="675" fetchpriority="high"></figure>
       <div class="wrap article__grid">
@@ -1199,22 +1453,22 @@ def build_posts(d):
       </div>
     </section>"""
         schema = {
-            "@context": "https://schema.org", "@type": "BlogPosting",
+            "@context": "https://schema.org", "@type": ["Article", "BlogPosting"], "@id": url + "#article",
             "headline": p["title_he"], "description": meta_desc(p), "image": SITE + img(p.get("image")),
-            "datePublished": p["created"], "dateModified": p["updated"], "inLanguage": "he-IL",
-            "author": {"@type": "Organization", "name": "Pro Algorithm", "url": SITE},
+            "datePublished": (p["created"] or "")[:10], "dateModified": modified, "inLanguage": "he-IL",
+            "author": person(author["key"]),
             "publisher": {"@id": f"{SITE}/#organization"},
             "mainEntityOfPage": {"@type": "WebPage", "@id": url},
             "keywords": ", ".join(p.get("tags") or []), "articleSection": cat_he,
         }
         html_doc = page(
             post_url(p), nav="/Blog", canonical=url, og_type="article",
-            title=f"{p['title_he']} | בלוג Pro Algorithm", title_en=f"{p['title_en'] or p['title_he']} | Pro Algorithm Blog",
+            title=short_title(p['title_he']), title_en=short_title(p['title_en'] or p['title_he']),
             desc=meta_desc(p), og_image=SITE + img(p.get("image")),
             keywords=", ".join(p.get("tags") or []) or KEYWORDS,
             body=body,
             schemas=[schema, breadcrumb([("בית", "/"), ("בלוג", "/Blog"), (p["title_he"], post_url(p))])],
-            extra_head=f'<meta property="article:published_time" content="{p["created"]}">\n  <meta property="article:modified_time" content="{p["updated"]}">\n  <meta property="article:section" content="{esc(cat_he)}">',
+            extra_head=f'<meta property="article:published_time" content="{p["created"]}">\n  <meta property="article:modified_time" content="{modified}">\n  <meta property="article:author" content="{esc(author['name_he'])}">\n  <meta name="author" content="{esc(author['name_he'])}">\n  <meta property="article:section" content="{esc(cat_he)}">',
         )
         write(post_file(p).lstrip("/") + ".html", html_doc)
 
@@ -1252,7 +1506,7 @@ def build_podcast(d):
     </section>"""
     write("Podcast.html", page(
         "/Podcast", nav="/Podcast",
-        title="פודקאסט | שיחות על AI, טכנולוגיה ועסקים - Pro Algorithm",
+        title="פודקאסט: AI, בנייה ועסקים | Pro Algorithm",
         title_en="Podcast | Pro Algorithm",
         desc="הפודקאסט של Pro Algorithm: שיחות עומק, סרטונים וטיפים על בינה מלאכותית, טכנולוגיה ופיתוח, אדריכלות, נדל\"ן ועסקים.",
         body=body, schemas=[*(video_schema(p) for p in pods), breadcrumb([("בית", "/"), ("פודקאסט", "/Podcast")])],
@@ -1278,13 +1532,16 @@ def build_contact(d):
     </section>"""
     schema = {"@context": "https://schema.org", "@type": "ContactPage", "name": "צור קשר", "url": f"{SITE}/Contact",
               "mainEntity": {"@id": f"{SITE}/#organization"}}
-    write("Contact.html", page(
-        "/Contact", nav="/Contact",
-        title="צור קשר | פגישת אסטרטגיית AI והצעת מחיר - Pro Algorithm",
-        title_en="Contact | Book an AI strategy meeting | Pro Algorithm",
+    title_en = "Contact Pro Algorithm | Book a Meeting"
+    emit("Contact.html", "/Contact", dict(
+        nav="/Contact",
+        title="צור קשר: פגישת היכרות והצעת מחיר | Pro Algorithm",
+        title_en=title_en,
         desc=f"צרו קשר עם Pro Algorithm לפגישת היכרות והצעת מחיר לפתרונות AI, סוכנים חכמים, אוטומציה של תהליכים ומערכות לבנייה ואדריכלות. {ORG['email']} | {ORG['phone']}",
         body=body, schemas=[schema, breadcrumb([("בית", "/"), ("צור קשר", "/Contact")])],
-    ))
+    ), dict(title=title_en,
+            desc=f"Contact Pro Algorithm for an intro meeting and a quote on AI solutions, AI agents, process automation and AutoCAD, Revit and SOLIDWORKS add-ins. {ORG['email']} | {ORG['phone_intl']}",
+            schemas=[{**schema, "url": f"{SITE}/en/Contact", "name": "Contact"}, breadcrumb([("Home", "/en"), ("Contact", "/en/Contact")])]))
 
 
 def build_accessibility(d):
@@ -1465,14 +1722,25 @@ def build_legacy_redirects(d):
 def build_meta_files(d):
     posts = d["posts"]
     urls = [("/", "1.0", TODAY), ("/About", "0.8", TODAY), ("/Expertise", "0.8", TODAY), ("/Products", "0.9", TODAY), ("/AutoCADMCP", "0.7", TODAY),
-            ("/Blog", "0.8", posts[0]["updated"][:10] if posts else TODAY), ("/Podcast", "0.7", TODAY),
+            ("/Blog", "0.8", max(map(post_modified, posts)) if posts else TODAY), ("/Podcast", "0.7", TODAY),
             ("/Contact", "0.8", TODAY), ("/AccessibilityStatement", "0.3", TODAY), ("/catalog/", "0.8", TODAY),
             ("/Conferences", "0.7", TODAY)]
     urls += [(f"/catalog/{x['slug']}/", "0.6", TODAY) for x in live_demos()]
-    urls += [(post_url(p), "0.6", (p["updated"] or TODAY)[:10]) for p in posts]
-    xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    urls += [(f"/services/{x['slug']}", "0.9", TODAY) for x in load("services")]
+    urls += [("/FAQ", "0.7", TODAY), ("/Press", "0.6", TODAY)]
+    urls += [(post_url(p), "0.6", post_modified(p)) for p in posts]
+    twins = en_pages()
+    urls += [(en_path(u), pr, lm) for u, pr, lm in list(urls) if u in twins]
+    loc = lambda u: esc(SITE + (u if u != "/" else "/"))
+    xml = ['<?xml version="1.0" encoding="UTF-8"?>',
+           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
     for u, pr, lm in urls:
-        xml.append(f"  <url><loc>{esc(SITE + (u if u != '/' else '/'))}</loc><lastmod>{lm}</lastmod><priority>{pr}</priority></url>")
+        he_u = u[3:] or "/" if u.startswith("/en") else u
+        alt = ""
+        if he_u in twins:
+            alt = "".join(f'<xhtml:link rel="alternate" hreflang="{h}" href="{loc(x)}"/>'
+                          for h, x in (("he", he_u), ("en", en_path(he_u)), ("x-default", he_u)))
+        xml.append(f"  <url><loc>{loc(u)}</loc>{alt}<lastmod>{lm}</lastmod><priority>{pr}</priority></url>")
     xml.append("</urlset>")
     write("sitemap.xml", "\n".join(xml) + "\n")
     write("robots.txt", f"User-agent: *\nAllow: /\nDisallow: /contracts/\nDisallow: /api/\n\nSitemap: {SITE}/sitemap.xml\n")
@@ -1516,7 +1784,12 @@ def build_meta_files(d):
     vercel = os.path.join(ROOT, "vercel.json")
     with open(vercel, encoding="utf-8") as f:
         cfg = json.load(f)
-    redirects = [r for r in cfg["redirects"] if r["source"] != src] + gen
+    # site.json primary_domain: every other domain this repo serves answers with a 301 to the same path there
+    host_of = lambda r: next((h["value"] for h in r.get("has", []) if h.get("type") == "host"), None)
+    mirrors = [h for h in S.get("mirror_domains", []) if PRIMARY and h != domain(PRIMARY) and h != urllib.parse.urlparse(PRIMARY).netloc]
+    to_primary = [{"source": "/:path*", "has": [{"type": "host", "value": h}], "destination": f"{PRIMARY}/:path*", "permanent": True} for h in mirrors]
+    redirects = [r for r in cfg["redirects"] if r["source"] != src and not (r.get("_primary") or (r["source"] == "/:path*" and host_of(r) in S.get("mirror_domains", [])))]
+    redirects = to_primary + redirects + gen
     body = json.dumps({**cfg, "redirects": []}, ensure_ascii=False, indent=2)  # one redirect per line
     body = body.replace('"redirects": []', '"redirects": [\n    ' + ",\n    ".join(json.dumps(r, ensure_ascii=False) for r in redirects) + "\n  ]")
     with open(vercel, "w", encoding="utf-8", newline="\n") as f:
@@ -1642,7 +1915,7 @@ def build_catalog():
     }
     write("catalog/index.html", page(
         "/catalog/", nav="/catalog/",
-        title="קטלוג אינטראקטיבי: דמואים חיים של תוספי AutoCAD ו־Revit | Pro Algorithm",
+        title="דמואים חיים של תוספי AutoCAD ו-Revit | Pro Algorithm",
         title_en="Interactive catalog | Pro Algorithm",
         desc="דמואים אינטראקטיביים של מוצרי Pro Algorithm על שרטוטים אמיתיים: חזיתות, מטבחים, שינויי דיירים, חשמל, אינסטלציה, מגדלי אקרו, השוואת שרטוטים וכתבי כמויות.",
         body=body, schemas=[schema, breadcrumb([("בית", "/"), ("קטלוג", "/catalog/")])],
@@ -1731,11 +2004,362 @@ def build_conferences():
     } for c in confs]
     write("Conferences.html", page(
         "/Conferences", nav="/Conferences",
-        title="כנסים וימי עיון על AI בבנייה, אדריכלות ותכנון מערכות | Pro Algorithm",
+        title="כנסים וימי עיון על AI בבנייה | Pro Algorithm",
         title_en="Conferences on AI in construction | Pro Algorithm",
         desc="כנסים וימי עיון של Pro Algorithm על הטמעת AI בענף הבנייה: אדריכלים, מתכנני חשמל ואינסטלציה (MEP), קבלנים ויזמים, קונסטרוקציה ויצרנים. מספר המקומות מוגבל.",
         body=body, schemas=[*events, breadcrumb([("בית", "/"), ("כנסים", "/Conferences")])],
     ))
+
+
+# ---------------------------------------------------------------- service pages, FAQ, press
+
+def tr(key, en_html):
+    """data-i18n attribute for build-time strings: registers the English HTML so english() can swap it in."""
+    EN_STR[key] = en_html
+    return f' data-i18n="{key}"'
+
+
+def crumbs_html(items):
+    """items: (he, en, href or None)"""
+    sep = '<i class="ph ph-caret-left" aria-hidden="true"></i>'
+    parts = [f'<a href="{h}"{en(e)}>{esc(t)}</a>' if h else f'<span aria-current="page"{en(e)}>{esc(t)}</span>' for t, e, h in items]
+    return f'<nav class="crumbs" aria-label="פירורי לחם" data-i18n-attr="aria-label:crumb.label">{sep.join(parts)}</nav>'
+
+
+def faq_details(items):
+    return "".join(f"""
+          <details class="faq__item">
+            <summary><span{en(qe)}>{esc(q)}</span><i class="ph ph-plus" aria-hidden="true"></i></summary>
+            <p{en(ae)}>{esc(a)}</p>
+          </details>""" for q, a, qe, ae in items)
+
+
+def compare_table(x):
+    he, e = x["he"], x["en"]
+    head = "".join(f"<th{en(b)}>{esc(a)}</th>" for a, b in zip(he["table_head"], e["table_head"]))
+    rows = []
+    for r_he, r_en in zip(he["table"], e["table"]):
+        cells = [f'<th scope="row"{en(r_en[0])}>{esc(r_he[0])}</th>']
+        cells += [f"<td{en(b)}>{esc(a)}</td>" for a, b in zip(r_he[1:], r_en[1:])]
+        rows.append("<tr>" + "".join(cells) + "</tr>")
+    return f'<div class="table-wrap"><table class="compare"><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+
+
+def service_faq(x):
+    return [(q, a, qe, ae) for (q, a), (qe, ae) in zip(x["he"]["faq"], x["en"]["faq"])]
+
+
+def service_schema(x, lang):
+    t = x[lang]
+    base = SITE + ("/en" if lang == "en" else "")
+    return {
+        "@context": "https://schema.org", "@type": "Service", "@id": f"{SITE}/services/{x['slug']}#service",
+        "name": t["h1"], "serviceType": t["nav"], "description": t["answer"],
+        "url": f"{base}/services/{x['slug']}", "provider": {"@id": f"{SITE}/#organization"},
+        "areaServed": {"@type": "Country", "name": "Israel"}, "availableLanguage": ["Hebrew", "English"],
+        "audience": {"@type": "BusinessAudience", "audienceType": "Construction companies, architecture and engineering firms, manufacturers, enterprises"},
+        "isRelatedTo": [{"@type": "SoftwareApplication", "name": n} for n in x["software"]],
+        "hasOfferCatalog": {"@type": "OfferCatalog", "name": t["examples_title"],
+                            "itemListElement": [{"@type": "Offer", "itemOffered": {"@type": "Service", "name": ex}} for ex in t["examples"]]},
+    }
+
+
+def build_services(d):
+    services = load("services")
+    demos = {x["slug"]: x for x in live_demos()}
+    prods = {p["key"]: p for p in PRODUCTS}
+    for x in services:
+        he, e, slug = x["he"], x["en"], x["slug"]
+        k = f"svc.{slug}"
+        examples = "".join(f"<li{en(b)}>{esc(a)}</li>" for a, b in zip(he["examples"], e["examples"]))
+        steps = "".join(f"""<div class="step"><div class="step__line"><span></span></div><h3{en(b[0])}>{esc(a[0])}</h3><p{en(b[1])}>{esc(a[1])}</p></div>"""
+                        for a, b in zip(he["how"], e["how"]))
+        demo_cards = "".join(demo_card(demos[s_]) for s_ in x["demos"] if s_ in demos)
+        prod_links = "".join(f'<li><a href="/Products#{p}"><strong>{prods[p]["name"]}</strong>: <span data-i18n="{prods[p]["i18n"]}">{esc(prods[p]["tagline"])}</span></a></li>'
+                             for p in x["products"] if p in prods)
+        others = "".join(f'<li><a href="/services/{o["slug"]}"{en(o["en"]["nav"])}>{esc(o["he"]["nav"])}</a></li>' for o in services if o is not x)
+        software = "".join(f'<li class="ltr">{esc(n)}</li>' for n in x["software"])
+        prod_block = (f'<h2 class="h3 svc-side__gap"{en("Related products")}>מוצרים קשורים</h2><ul class="ticks">{prod_links}</ul>'
+                      if prod_links else "")
+        demo_block = ""
+        if demo_cards:
+            demo_block = f"""<section class="section section--tight">
+      <div class="wrap">
+        <div class="section__head reveal"><h2 class="h2"{en("Live examples")}>דוגמאות חיות</h2><p{en("Systems we built for companies in the construction industry, running here in the browser on real drawings.")}>מערכות שפיתחנו לחברות בענף הבנייה, שרצות כאן בדפדפן על שרטוטים אמיתיים.</p></div>
+        <div class="post-grid reveal">{demo_cards}</div>
+      </div>
+    </section>"""
+        h1_en = f'{esc(e["h1"])} <span class="thin">{esc(e["h1_thin"])}</span>'
+        body = f"""
+    <section class="phero">
+      <div class="wrap">
+        {crumbs_html([("בית", "Home", "/"), ("שירותים", "Services", "/Expertise"), (he["nav"], e["nav"], None)])}
+        <h1 class="reveal"{tr(k + ".h1", h1_en)}>{esc(he["h1"])} <span class="thin">{esc(he["h1_thin"])}</span></h1>
+        <p class="reveal answer"{en(e["answer"])}>{esc(he["answer"])}</p>
+        <div class="hero__cta reveal">
+          <a class="btn btn--primary" href="/Contact"><span data-i18n="cta.meeting">קבעו פגישת אסטרטגיית AI</span><i class="ph ph-arrow-left" aria-hidden="true"></i></a>
+          <a class="btn btn--ghost" href="/catalog/"><i class="ph ph-hand-pointing" aria-hidden="true"></i><span data-i18n="cta.demos">נסו דמו חי</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--tight">
+      <div class="wrap split">
+        <div class="reveal">
+          <h2 class="h3"{en(e["examples_title"])}>{esc(he["examples_title"])}</h2>
+          <ul class="ticks">{examples}</ul>
+        </div>
+        <div class="reveal">
+          <h2 class="h3"{en("Software")}>תוכנות</h2>
+          <ul class="unit__tags">{software}</ul>
+          {prod_block}
+        </div>
+      </div>
+    </section>
+
+    {demo_block}
+
+    <section class="section section--tight">
+      <div class="wrap">
+        <div class="section__head reveal"><h2 class="h2"{en(e["how_title"])}>{esc(he["how_title"])}</h2></div>
+        <div class="process reveal">{steps}</div>
+      </div>
+    </section>
+
+    <section class="section section--tight">
+      <div class="wrap">
+        <div class="section__head reveal"><h2 class="h2"{en(e["table_title"])}>{esc(he["table_title"])}</h2></div>
+        <div class="prose prose--page reveal">{compare_table(x)}</div>
+      </div>
+    </section>
+
+    <section class="section section--tight" id="faq">
+      <div class="wrap faq">
+        <h2 class="h2 reveal" data-i18n="faq.title">שאלות <span class="thin">נפוצות.</span></h2>
+        <div class="faq__list reveal">{faq_details(service_faq(x))}
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--tight">
+      <div class="wrap">
+        <h2 class="h3 reveal"{en("More services")}>שירותים נוספים</h2>
+        <ul class="ticks reveal">{others}<li><a href="/Expertise"{en("All services")}>כל השירותים</a></li></ul>
+      </div>
+    </section>
+
+    <section class="section" id="contact">
+      <div class="wrap contact">
+        <div class="reveal">
+          <h2 class="h2" data-i18n="contact.title">בואו נבנה את <span class="thin">יתרון ה-AI שלכם.</span></h2>
+          {contact_info()}
+        </div>
+        {contact_form("service-" + slug)}
+      </div>
+    </section>"""
+        path = f"/services/{slug}"
+        emit(f"services/{slug}.html", path, dict(
+            nav="/Expertise", title=he["title"], title_en=e["title"], desc=he["desc"],
+            keywords=", ".join([he["nav"], *x["software"], BRAND]), body=body,
+            schemas=[service_schema(x, "he"), faq_schema("he", service_faq(x)),
+                     breadcrumb([("בית", "/"), ("שירותים", "/Expertise"), (he["nav"], path)])],
+        ), dict(title=e["title"], desc=e["desc"], keywords=", ".join([e["nav"], *x["software"], BRAND]),
+                schemas=[service_schema(x, "en"), faq_schema("en", service_faq(x)),
+                         breadcrumb([("Home", "/en"), ("Services", "/en/Expertise"), (e["nav"], en_path(path))])]))
+
+
+COMPANY_FAQ = [
+    ("מה זה Pro Algorithm?",
+     "Pro Algorithm היא חברת תוכנה ו-AI ישראלית שמפתחת סוכני AI, אוטומציה ותוספים ל-AutoCAD, Revit ו-SOLIDWORKS לחברות בנייה, משרדי אדריכלים ומהנדסים, יצרנים וארגונים.",
+     "What is Pro Algorithm?",
+     "Pro Algorithm is an Israeli AI and software company that builds AI agents, automation and add-ins for AutoCAD, Revit and SOLIDWORKS for construction companies, architecture and engineering firms, manufacturers and enterprises."),
+    ("איפה Pro Algorithm נמצאת?", "המשרד של Pro Algorithm נמצא בחדרה. אנחנו עובדים עם לקוחות בכל הארץ, במשרדים שלהם או מרחוק.",
+     "Where is Pro Algorithm located?", "Pro Algorithm's office is in Hadera, Israel. We work with clients across the country, at their offices or remotely."),
+    ("מי הקימו את Pro Algorithm?", "את Pro Algorithm הקימו נועד ג'ורנו, המנכ\"ל, וצח דבוש, ה-CTO.",
+     "Who founded Pro Algorithm?", "Pro Algorithm was founded by Noad Giorno, CEO, and Tzach Dabush, CTO."),
+    ("עם אילו תוכנות אתם עובדים?", "AutoCAD (כולל AutoLISP ו-.NET), Revit ו-Dynamo, SOLIDWORKS, וכן מודלי שפה ו-Claude דרך MCP. אנחנו מפתחים תוספים בתוך התוכנות האלה ומחברים אותן למערכות הארגון.",
+     "Which software do you work with?", "AutoCAD (including AutoLISP and .NET), Revit and Dynamo, SOLIDWORKS, and language models and Claude through MCP. We develop add-ins inside these programs and connect them to company systems."),
+    ("מה ההבדל בין Pro Algorithm ל-BuildAlgo?", "BuildAlgo היא חטיבת ה-AI לבנייה, אדריכלות והנדסה של Pro Algorithm. זו אותה חברה ואותו צוות.",
+     "What is the difference between Pro Algorithm and BuildAlgo?", "BuildAlgo is Pro Algorithm's AI division for construction, architecture and engineering. It is the same company and the same team."),
+    ("אילו מוצרים יש ל-Pro Algorithm?", "Pro Agent, סוכן AI שעובד בתוך AutoCAD; Superposition, השוואת שרטוטים; Simple Cursor, סימון חדר, דירה וקומה ב-AutoCAD וב-Revit; Pro Sign, החתמת לקוחות דיגיטלית; ו-Pro Time, ניהול שעות עובדים.",
+     "What products does Pro Algorithm have?", "Pro Agent, an AI agent that works inside AutoCAD; Superposition, drawing comparison; Simple Cursor, room, apartment and floor marking in AutoCAD and Revit; Pro Sign, digital client signatures; and Pro Time, employee hours management."),
+]
+
+
+def build_faq(d):
+    groups = [("על החברה", "About the company", COMPANY_FAQ), ("פרויקטים ומחירים", "Projects and pricing", FAQ)]
+    groups += [(x["he"]["nav"], x["en"]["nav"], service_faq(x)) for x in load("services")]
+    sections = "".join(f"""
+    <section class="section section--tight">
+      <div class="wrap faq">
+        <h2 class="h2 reveal"{en(ge)}>{esc(gh)}</h2>
+        <div class="faq__list reveal">{faq_details(items)}
+        </div>
+      </div>
+    </section>""" for gh, ge, items in groups)
+    body = f"""
+    <section class="phero">
+      <div class="wrap">
+        {crumbs_html([("בית", "Home", "/"), ("שאלות נפוצות", "FAQ", None)])}
+        <h1 class="reveal"{tr("faqp.h1", 'Frequently asked <span class="thin">questions.</span>')}>שאלות <span class="thin">נפוצות.</span></h1>
+        <p class="reveal"{en("Answers about Pro Algorithm, our AI and automation projects, and plugin development for AutoCAD, Revit and SOLIDWORKS.")}>תשובות על Pro Algorithm, על פרויקטי AI ואוטומציה ועל פיתוח תוספים ל-AutoCAD, Revit ו-SOLIDWORKS.</p>
+      </div>
+    </section>{sections}
+    <section class="section section--tight">
+      <div class="wrap cta-band reveal">
+        <h2 class="h2"{tr("faqp.cta", 'Have another <span class="thin">question?</span>')}>יש לכם שאלה <span class="thin">אחרת?</span></h2>
+        <a class="btn btn--primary" href="/Contact"><span data-i18n="cta.talk">דברו איתנו</span><i class="ph ph-arrow-left" aria-hidden="true"></i></a>
+      </div>
+    </section>"""
+    every = [q for _, _, items in groups for q in items]
+    title_en = "FAQ: AI, Automation and CAD Add-ins | Pro Algorithm"
+    emit("FAQ.html", "/FAQ", dict(
+        nav=None, title="שאלות נפוצות על AI ותוספי CAD | Pro Algorithm", title_en=title_en,
+        desc="שאלות ותשובות על Pro Algorithm: מי אנחנו, איפה המשרד, איך מתחיל פרויקט AI, ופיתוח תוספים ל-AutoCAD, Revit ו-SOLIDWORKS.",
+        body=body, schemas=[faq_schema("he", every), breadcrumb([("בית", "/"), ("שאלות נפוצות", "/FAQ")])],
+    ), dict(title=title_en,
+            desc="Questions and answers about Pro Algorithm: who we are, where we are based, how an AI project starts, and plugin development for AutoCAD, Revit and SOLIDWORKS.",
+            schemas=[faq_schema("en", every), breadcrumb([("Home", "/en"), ("FAQ", "/en/FAQ")])]))
+
+
+def build_press(d):
+    press = d["press"]
+    rows = "".join(f"""
+          <li class="press-row reveal">
+            <span class="press-row__outlet ltr">{esc(p['outlet'])}{(' · <time datetime="' + p['date'] + '"' + en(fmt_date(p['date'], 'en')) + '>' + fmt_date(p['date']) + '</time>') if p.get('date') else ''}</span>
+            <a class="press-row__title" href="{esc(p['url'])}" target="_blank" rel="noopener"{en(p.get('title_en'))}>{esc(p['title'])}</a>
+            <p{en(p.get('body_en'))}>{esc(p['body'])}</p>
+            <a class="press-row__url ltr" href="{esc(p['url'])}" target="_blank" rel="noopener">{esc(p['url'])}</a>
+          </li>""" for p in press)
+    body = f"""
+    <section class="phero">
+      <div class="wrap">
+        {crumbs_html([("בית", "Home", "/"), ("בתקשורת", "In the press", None)])}
+        <h1 class="reveal"{tr("pressp.h1", 'Pro Algorithm <span class="thin">in the press.</span>')}>Pro Algorithm <span class="thin">בתקשורת.</span></h1>
+        <p class="reveal"{en("Articles about Pro Algorithm and coverage of AI in architecture and construction in Globes, Calcalist, ynet, mako, Walla, Bizportal and Nadlan Center. Each item links to the original article.")}>כתבות על Pro Algorithm וסיקור של AI באדריכלות ובבנייה בגלובס, כלכליסט, ynet, mako, וואלה, ביזפורטל ומרכז הנדל"ן. כל פריט מקשר לכתבה המקורית.</p>
+      </div>
+    </section>
+    <section class="section section--tight">
+      <div class="wrap">
+        <ul class="press-list">{rows}
+        </ul>
+      </div>
+    </section>"""
+
+    def schema(lang):
+        return {"@context": "https://schema.org", "@type": "CollectionPage",
+                "name": "Pro Algorithm בתקשורת" if lang == "he" else "Pro Algorithm in the press",
+                "url": SITE + ("/en" if lang == "en" else "") + "/Press", "about": {"@id": f"{SITE}/#organization"},
+                "mainEntity": {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "item": a} for i, a in enumerate(press_items(lang))]}}
+    title_en = "Pro Algorithm in the Press: Globes, Calcalist, ynet"
+    emit("Press.html", "/Press", dict(
+        nav=None, title="Pro Algorithm בתקשורת: גלובס, כלכליסט ו-ynet", title_en=title_en,
+        desc="קישורים ישירים לכתבות על Pro Algorithm ועל AI באדריכלות ובבנייה בגלובס, כלכליסט, ynet, mako, וואלה, ביזפורטל ומרכז הנדל\"ן.",
+        body=body, schemas=[schema("he"), breadcrumb([("בית", "/"), ("בתקשורת", "/Press")])],
+    ), dict(title=title_en,
+            desc="Direct links to articles about Pro Algorithm and AI in architecture and construction in Globes, Calcalist, ynet, mako, Walla, Bizportal and Nadlan Center.",
+            schemas=[schema("en"), breadcrumb([("Home", "/en"), ("In the press", "/en/Press")])]))
+
+
+def build_llms(d):
+    """/llms.txt (llmstxt.org): who we are, services, products, about, contact and FAQ, in Hebrew and English,
+    with every address on the canonical host."""
+    o = S["organization"]
+    founders = [team_member(k) for k in o["founders"]]
+    services = load("services")
+    u = lambda path: SITE + path
+    he_f = ", ".join(f"{t['name_he']} ({t['role']})" for t in founders)
+    en_f = ", ".join(f"{t['name_en']} ({t['role']})" for t in founders)
+    lines = [
+        f"# {BRAND}",
+        "",
+        f"> {BRAND} היא חברת תוכנה ו-AI ישראלית מחדרה שמפתחת סוכני AI, אוטומציה ותוספים ל-AutoCAD, Revit ו-SOLIDWORKS "
+        "לחברות בנייה, משרדי אדריכלים ומהנדסים, יצרנים וארגונים.",
+        f"> {BRAND} is an Israeli AI and software company based in Hadera that builds AI agents, automation and custom "
+        "AutoCAD, Revit and SOLIDWORKS add-ins for construction companies, architecture and engineering firms, manufacturers and enterprises.",
+        "",
+        f"מייסדים: {he_f}. Founders: {en_f}.",
+        f"מיקום: {o['locality_he']}, ישראל. Location: {o['locality_en']}, Israel.",
+        f"{o['division']['name']} היא חטיבת ה-AI לבנייה, אדריכלות והנדסה של {BRAND}. {o['division']['en']}.",
+        "שפות: עברית ואנגלית. Languages: Hebrew and English.",
+        "",
+        "## שירותים / Services",
+        "",
+    ]
+    for x in services:
+        lines.append(f"- [{x['he']['nav']}]({u('/services/' + x['slug'])}): {x['he']['desc']}")
+        lines.append(f"- [{x['en']['nav']}]({u('/en/services/' + x['slug'])}): {x['en']['desc']}")
+    lines += [
+        f"- [כל השירותים]({u('/Expertise')}): סוכני AI, הטמעת AI בארגונים, ספרינט אבחון AI, פתרונות BIM וצוותי פיתוח מנוהלים.",
+        f"- [All services]({u('/en/Expertise')}): AI agents, enterprise AI rollout, AI discovery sprints, BIM solutions and managed development teams.",
+        f"- [דמואים חיים / Live demos]({u('/catalog/')}): מערכות שפותחו לחברות בענף הבנייה, על שרטוטים אמיתיים. Systems built for construction companies, running on real drawings.",
+        "",
+        "## מוצרים / Products",
+        "",
+    ]
+    prod_en = {"agent": "an AI agent that works inside AutoCAD and also from Claude through MCP",
+               "superposition": "drawing comparison and a smart overlay assistant for coordination",
+               "cursor": "one-click room, apartment and floor marking in AutoCAD and Revit",
+               "sign": "digital client signatures", "time": "employee work hours management"}
+    for p in PRODUCTS:
+        lines.append(f"- [{p['name']}]({p['url']}): {p['tagline']}. {prod_en.get(p['key'], '').capitalize()}.")
+    lines.append(f"- [חיבור Pro Agent ל-Claude / Connect Pro Agent to Claude]({u('/AutoCADMCP')}): מדריך התקנה. Setup guide.")
+    lines += [
+        "",
+        "## אודות וקשר / About and contact",
+        "",
+        f"- [אודות]({u('/About')}) / [About]({u('/en/About')})",
+        f"- [צור קשר]({u('/Contact')}) / [Contact]({u('/en/Contact')}): {ORG['email']}, {ORG['phone_intl']}",
+        f"- [בתקשורת]({u('/Press')}) / [In the press]({u('/en/Press')}): גלובס, כלכליסט, ynet, mako, וואלה, ביזפורטל. Globes, Calcalist, ynet, mako, Walla, Bizportal.",
+        "",
+        "## שאלות נפוצות / FAQ",
+        "",
+        f"- [שאלות נפוצות]({u('/FAQ')}) / [FAQ]({u('/en/FAQ')})",
+    ]
+    for q, a, qe, ae in COMPANY_FAQ:
+        lines.append(f"- {q} {a}")
+        lines.append(f"- {qe} {ae}")
+    lines += [
+        "",
+        "## Optional",
+        "",
+        f"- [בלוג / Blog]({u('/Blog')})",
+        f"- [פודקאסט / Podcast]({u('/Podcast')})",
+        f"- [כנסים / Conferences]({u('/Conferences')})",
+        f"- [LinkedIn]({ORG['social']['linkedin']})",
+        f"- [YouTube]({ORG['social']['youtube']})",
+    ]
+    with open(os.path.join(DIST, "llms.txt"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+def build_case_studies(d):
+    """Client stories from data/case_studies.json. Only entries with "approved": true (the client signed off on
+    publication) are built; the template is drafts/case-study-template.md."""
+    for c in [c for c in load("case_studies") if c.get("approved") is True]:
+        path = f"/case-studies/{c['slug']}"
+        facts = "".join(f"<div><dt>{esc(k)}</dt><dd>{esc(v)}</dd></div>" for k, v in c.get("facts", {}).items())
+        sections = "".join(f'<h2>{esc(h)}</h2>{md(t)}' for h, t in (("האתגר", c["challenge"]), ("הפתרון", c["solution"]), ("התוצאה", c["result"])))
+        body = f"""
+    <section class="phero">
+      <div class="wrap">
+        {crumbs_html([("בית", "Home", "/"), ("סיפורי לקוח", "Case studies", None), (c["title"], c["title"], None)])}
+        <h1 class="reveal">{esc(c["title"])}</h1>
+        <p class="reveal answer">{esc(c["summary"])}</p>
+      </div>
+    </section>
+    <section class="section section--tight">
+      <div class="wrap">
+        <dl class="spec">{facts}</dl>
+        <div class="prose prose--page">{sections}</div>
+      </div>
+    </section>"""
+        write(f"case-studies/{c['slug']}.html", page(
+            path, nav=None, title=short_title(c["title"]), title_en=c["title"], desc=c["summary"], body=body,
+            schemas=[{"@context": "https://schema.org", "@type": "Article", "headline": c["title"], "description": c["summary"],
+                      "about": {"@type": "Organization", "name": c["client"]}, "author": {"@id": f"{SITE}/#organization"},
+                      "datePublished": c["date"], "url": SITE + path},
+                     breadcrumb([("בית", "/"), (c["title"], path)])]))
 
 
 def main():
@@ -1769,8 +2393,15 @@ def main():
     build_legacy_redirects(d)
     build_catalog()
     build_conferences()
+    build_services(d)
+    build_faq(d)
+    build_press(d)
+    build_case_studies(d)
+    build_llms(d)
     build_meta_files(d)
     n = sum(len(f) for _, _, f in os.walk(DIST))
+    for path, t in LONG_TITLES:
+        print(f"warning: title over 60 characters ({len(t)}) on {path}: {t}")
     print(f"built {n} files into dist/ ({len(d['posts'])} posts, {len(d['podcasts'])} episodes)")
 
 

@@ -1,0 +1,792 @@
+[
+ {
+  "slug": "autocad-plugin-development",
+  "icon": "pencil-ruler",
+  "software": [
+   "AutoCAD",
+   "AutoCAD LT",
+   "Civil 3D",
+   "BricsCAD"
+  ],
+  "demos": [
+   "facades",
+   "electrical",
+   "tenant-changes"
+  ],
+  "products": [
+   "agent",
+   "cursor"
+  ],
+  "he": {
+   "nav": "פיתוח תוספים ל-AutoCAD",
+   "title": "פיתוח תוסף ל-AutoCAD בהתאמה אישית | Pro Algorithm",
+   "h1": "פיתוח תוסף ל-AutoCAD",
+   "h1_thin": "בהתאמה לשרטוטים שלכם.",
+   "desc": "פיתוח תוספים ופקודות ל-AutoCAD ב-.NET וב-AutoLISP: ספירת סמלים, כתבי כמויות, בקרת תכנון, הכנה לייצור וסוכן AI שעובד בתוך השרטוט. דוגמאות חיות ושאלות נפוצות.",
+   "answer": "Pro Algorithm מפתחת תוספים ל-AutoCAD בהתאמה אישית לחברות בנייה, משרדי תכנון ויצרנים. תוסף כזה הוא פקודה או חלון שנוספים ל-AutoCAD ועושים בשבילכם עבודה שחוזרת על עצמה: ספירת סמלים לכתב כמויות, בדיקת שרטוט מול תקן או מול הנחיות המהנדס, פריסת חלקים לייצור, או מילוי טבלאות וגיליונות. אנחנו כותבים את התוספים ב-.NET (C#) ובמידת הצורך ב-AutoLISP, ומחברים אותם ל-AI כשהשרטוט צריך הבנה ולא רק חוקים קבועים.",
+   "examples_title": "מה התוספים שלנו עושים",
+   "examples": [
+    "קריאת מקרא חשמל או אינסטלציה, ספירת כל סמל והפקת כתב כמויות לפי פרקים.",
+    "בקרת תכנון: מגדלי תמיכה (אקרו) מול טבלת המהנדס, שינויי דיירים מול תוכנית המכר והקונסטרוקציה.",
+    "הכנה לייצור: זיהוי פאנלים בחזית, פריסה עם ניכויי כיפוף ושיבוץ על פלטות.",
+    "סימון חדר, דירה וקומה בלחיצה, והוצאת שטחים לטבלה (Simple Cursor).",
+    "Pro Agent: סוכן AI שמקבל הוראה במילים ומבצע אותה בתוך AutoCAD, גם מתוך Claude."
+   ],
+   "how_title": "איך עובד פרויקט תוסף",
+   "how": [
+    [
+     "פגישת אפיון על שרטוט אמיתי",
+     "אתם מביאים שרטוט טיפוסי ומראים לנו את העבודה הידנית. אנחנו מגדירים מה התוסף קורא, מה הוא מחליט ומה הוא מוציא."
+    ],
+    [
+     "דמו עובד על הקבצים שלכם",
+     "לפני פיתוח מלא אתם רואים את התוסף רץ על שרטוט שלכם, ומתקנים כיוון מוקדם."
+    ],
+    [
+     "פיתוח, בדיקות והתקנה",
+     "התוסף נבנה כחבילת התקנה לגרסאות ה-AutoCAD שבשימוש אצלכם, נבדק על סט שרטוטים ומותקן אצל המשתמשים."
+    ],
+    [
+     "תחזוקה ועדכון גרסאות",
+     "כש-Autodesk מוציאה גרסה חדשה או כשהתקן משתנה, אנחנו מעדכנים את התוסף."
+    ]
+   ],
+   "table_title": "תוסף מותאם מול כלי מדף",
+   "table_head": [
+    "",
+    "כלי מדף או סקריפט כללי",
+    "תוסף מותאם של Pro Algorithm"
+   ],
+   "table": [
+    [
+     "מה הוא קורא",
+     "שכבות ובלוקים בשמות קבועים",
+     "השרטוטים שלכם כמו שהם, כולל מקרא, תגיות וטקסט חופשי"
+    ],
+    [
+     "חוקים",
+     "חוקים כלליים",
+     "החוקים של המשרד, של המהנדס ושל התקן הרלוונטי"
+    ],
+    [
+     "פלט",
+     "רשימה או קובץ CSV",
+     "כתב כמויות, דוח בקרה, פקודות ייצור או גיליון מוכן להגשה"
+    ],
+    [
+     "AI",
+     "לרוב אין",
+     "מודל או סוכן AI כשצריך להבין את השרטוט ולא רק לספור"
+    ],
+    [
+     "תחזוקה",
+     "באחריותכם",
+     "אנחנו מעדכנים לגרסאות חדשות ולשינויי תקן"
+    ]
+   ],
+   "faq": [
+    [
+     "באיזו שפה מפתחים תוסף ל-AutoCAD?",
+     "רוב התוספים שלנו כתובים ב-.NET (C#) מול ה-API של AutoCAD, כי זה מאפשר ממשק משתמש מלא, חיבור לשרתים ולמודלי AI, וביצועים טובים בשרטוטים גדולים. ל-AutoLISP אנחנו פונים כשצריך פקודה קטנה ומהירה או כשהארגון כבר עובד עם ספריית LISP קיימת."
+    ],
+    [
+     "האם התוסף עובד ב-AutoCAD LT?",
+     "AutoCAD LT תומך ב-AutoLISP מגרסת 2024, אבל לא בתוספי .NET. אם חלק מהמשתמשים אצלכם עובדים ב-LT, נגדיר יחד אילו חלקים ירוצו שם ואילו יחייבו AutoCAD מלא."
+    ],
+    [
+     "כמה עולה לפתח תוסף ל-AutoCAD?",
+     "המחיר תלוי בכמות החוקים שהתוסף צריך להפעיל, בסוגי השרטוטים שהוא צריך לקרוא ובפלט שהוא מפיק. אחרי פגישת אפיון על שרטוט אמיתי אנחנו נותנים הצעת מחיר קבועה לשלב הראשון."
+    ],
+    [
+     "האם צריך לשנות את שיטת השרטוט שלנו?",
+     "בדרך כלל לא. אנחנו בונים את התוסף סביב השרטוטים כמו שהם, ואם יש חוסר עקביות בין מתכננים, התוסף מסמן את המקרים שהוא לא בטוח בהם במקום לנחש."
+    ],
+    [
+     "אפשר לראות תוסף עובד לפני שמתחילים?",
+     "כן. בדף הדמואים יש דוגמאות חיות שרצות בדפדפן על שרטוטים אמיתיים, ובפגישת האפיון אנחנו מראים דמו על קובץ שלכם."
+    ]
+   ]
+  },
+  "en": {
+   "nav": "AutoCAD plugin development",
+   "title": "Custom AutoCAD Plugin Development | Pro Algorithm",
+   "h1": "Custom AutoCAD plugin development",
+   "h1_thin": "built around your drawings.",
+   "desc": "Custom AutoCAD add-ins in .NET and AutoLISP: symbol counts, bills of quantities, design checks, fabrication prep and an AI agent that works inside the drawing. Live demos and FAQ.",
+   "answer": "Pro Algorithm develops custom AutoCAD plugins for construction companies, design firms and manufacturers. A plugin is a command or panel added to AutoCAD that takes over repetitive work: counting symbols for a bill of quantities, checking a drawing against a standard or the engineer's instructions, unfolding parts for fabrication, or filling tables and sheets. We write plugins in .NET (C#), and in AutoLISP where it fits, and connect them to AI when the drawing needs to be understood and not only matched against fixed rules.",
+   "examples_title": "What our plugins do",
+   "examples": [
+    "Read an electrical or plumbing legend, count every symbol and produce a bill of quantities by section.",
+    "Design checks: shoring towers against the engineer's table, tenant changes against the sales plan and the structure.",
+    "Fabrication prep: identify facade panels, unfold them with bend deductions and nest them on sheets.",
+    "Mark a room, apartment or floor with one click and export areas to a table (Simple Cursor).",
+    "Pro Agent: an AI agent that takes an instruction in plain words and carries it out inside AutoCAD, also from Claude."
+   ],
+   "how_title": "How a plugin project works",
+   "how": [
+    [
+     "Discovery on a real drawing",
+     "You bring a typical drawing and show us the manual work. We define what the plugin reads, what it decides and what it outputs."
+    ],
+    [
+     "A working demo on your files",
+     "Before full development you see the plugin running on one of your drawings and can change direction early."
+    ],
+    [
+     "Development, testing and install",
+     "The plugin is packaged for the AutoCAD versions you use, tested on a set of drawings and installed for your users."
+    ],
+    [
+     "Maintenance and version updates",
+     "When Autodesk releases a new version or a standard changes, we update the plugin."
+    ]
+   ],
+   "table_title": "Custom plugin vs. off-the-shelf tool",
+   "table_head": [
+    "",
+    "Off-the-shelf tool or generic script",
+    "Custom plugin by Pro Algorithm"
+   ],
+   "table": [
+    [
+     "What it reads",
+     "Layers and blocks with fixed names",
+     "Your drawings as they are, including legends, tags and free text"
+    ],
+    [
+     "Rules",
+     "Generic rules",
+     "Your firm's, your engineer's and the relevant standard's rules"
+    ],
+    [
+     "Output",
+     "A list or CSV file",
+     "A bill of quantities, check report, fabrication orders or a sheet ready to submit"
+    ],
+    [
+     "AI",
+     "Usually none",
+     "An AI model or agent where the drawing has to be understood, not just counted"
+    ],
+    [
+     "Maintenance",
+     "On you",
+     "We update it for new versions and standard changes"
+    ]
+   ],
+   "faq": [
+    [
+     "What language are AutoCAD plugins written in?",
+     "Most of our plugins are written in .NET (C#) against the AutoCAD API. It allows a full user interface, connections to servers and AI models, and good performance on large drawings. We use AutoLISP for small, quick commands or when a firm already runs an existing LISP library."
+    ],
+    [
+     "Does the plugin work in AutoCAD LT?",
+     "AutoCAD LT supports AutoLISP from the 2024 release, but not .NET add-ins. If some of your users work in LT, we agree on which parts run there and which need full AutoCAD."
+    ],
+    [
+     "How much does it cost to develop an AutoCAD plugin?",
+     "The price depends on how many rules the plugin applies, which kinds of drawings it reads and what it outputs. After a discovery meeting on a real drawing we give a fixed quote for the first phase."
+    ],
+    [
+     "Do we have to change how we draw?",
+     "Usually not. We build the plugin around your drawings as they are. Where drafters are inconsistent, the plugin flags the cases it is unsure about instead of guessing."
+    ],
+    [
+     "Can we see a plugin working before we start?",
+     "Yes. The demos page has live examples running in the browser on real drawings, and in the discovery meeting we show a demo on one of your files."
+    ]
+   ]
+  }
+ },
+ {
+  "slug": "revit-automation",
+  "icon": "cube",
+  "software": [
+   "Revit",
+   "Dynamo",
+   "AutoCAD",
+   "IFC"
+  ],
+  "demos": [
+   "compare",
+   "boq"
+  ],
+  "products": [
+   "cursor",
+   "superposition"
+  ],
+  "he": {
+   "nav": "אוטומציה ב-Revit",
+   "title": "אוטומציה ב-Revit ופיתוח תוספים ל-Revit | Pro Algorithm",
+   "h1": "אוטומציה ב-Revit",
+   "h1_thin": "ותוספים ל-Revit API.",
+   "desc": "אוטומציה ב-Revit: תוספים ב-Revit API ו-Dynamo, המרת מודל Revit לתוכניות AutoCAD לפי דרישות ההגשה, בדיקת תקנים, חילוץ נתונים ומעבר מ-DWG למודל BIM.",
+   "answer": "Pro Algorithm בונה אוטומציה ל-Revit לחברות בנייה ולמשרדי אדריכלים ומהנדסים. אנחנו מפתחים תוספים ב-Revit API (C#) וסקריפטים ב-Dynamo שמבצעים עבודה שחוזרת בכל פרויקט: הפקת גיליונות ותוכניות להגשה, המרה מ-Revit ל-AutoCAD לפי דרישות הרגולציה ומשרד השיכון, בדיקת תקנים אוטומטית כמו רוחבי דלתות לפי ת״י 1918, וחילוץ כמויות ונתונים מהמודל לדוחות. בכיוון ההפוך, מודלי למידת מכונה שלנו מזהים אובייקטים בשרטוט DWG דו-ממדי ובונים מהם אלמנטים במודל BIM.",
+   "examples_title": "מה אפשר לבנות ב-Revit",
+   "examples": [
+    "המרת מודל Revit לתוכניות AutoCAD לפי דרישות ההגשה, עם שכבות, עובי קווים ותגיות של הרשות.",
+    "בדיקת תקנים אוטומטית על המודל, למשל רוחבי דלתות ופתחים, והפקת דוח חריגות.",
+    "חילוץ כמויות ונתונים מהמודל לכתב כמויות או לאקסל, עם קישור לכל אלמנט.",
+    "סימון חדר, דירה וקומה בלחיצה ב-Revit וב-AutoCAD (Simple Cursor).",
+    "מעבר מ-DWG ל-Revit: זיהוי קירות, דלתות ופתחים בשרטוט דו-ממדי ובניית מודל BIM.",
+    "השוואת גרסאות ותיאום בין אדריכלות ליועצים (Superposition)."
+   ],
+   "how_title": "איך עובד פרויקט אוטומציה ב-Revit",
+   "how": [
+    [
+     "מיפוי התהליך",
+     "יושבים עם מי שעושה את העבודה היום, על מודל אמיתי, ומגדירים מה נכנס ומה צריך לצאת."
+    ],
+    [
+     "בחירת כלי",
+     "Dynamo מתאים לתהליך שהצוות שלכם ירצה לשנות לבד. תוסף ב-Revit API מתאים לתהליך שצריך להיות מהיר, יציב ועם ממשק משתמש."
+    ],
+    [
+     "פיתוח ובדיקה על מודלים שלכם",
+     "בונים, מריצים על כמה פרויקטים אמיתיים ומשווים לתוצאה הידנית."
+    ],
+    [
+     "הטמעה ותמיכה",
+     "התקנה אצל המשתמשים, הדרכה קצרה ועדכון לכל גרסת Revit חדשה."
+    ]
+   ],
+   "table_title": "Dynamo מול תוסף ב-Revit API",
+   "table_head": [
+    "",
+    "סקריפט Dynamo",
+    "תוסף ב-Revit API (C#)"
+   ],
+   "table": [
+    [
+     "מתי מתאים",
+     "תהליך שמשתנה הרבה, צוות BIM שרוצה לערוך בעצמו",
+     "תהליך קבוע שרץ הרבה פעמים אצל משתמשים רבים"
+    ],
+    [
+     "ממשק משתמש",
+     "מוגבל",
+     "חלונות, כפתורים ודוחות מלאים"
+    ],
+    [
+     "ביצועים במודל גדול",
+     "איטי יותר",
+     "מהיר"
+    ],
+    [
+     "חיבור ל-AI ולשרתים",
+     "חלקי",
+     "מלא"
+    ],
+    [
+     "תחזוקה בין גרסאות",
+     "תלוי בחבילות Dynamo",
+     "אנחנו מעדכנים לכל גרסת Revit"
+    ]
+   ],
+   "faq": [
+    [
+     "מה ההבדל בין Dynamo לתוסף ב-Revit API?",
+     "Dynamo הוא כלי תכנות ויזואלי שמתאים לאוטומציות שצוות ה-BIM רוצה לשנות בעצמו. תוסף ב-Revit API נכתב ב-C# ומתאים לתהליך קבוע שצריך ממשק משתמש, מהירות במודלים גדולים וחיבור לשרתים או למודלי AI. בפרויקטים רבים אנחנו משלבים את שניהם."
+    ],
+    [
+     "אפשר להמיר מודל Revit לתוכניות AutoCAD אוטומטית?",
+     "כן. אנחנו בונים המרה שמוציאה תוכניות AutoCAD לפי דרישות ההגשה של הרשות או של משרד השיכון, כולל שכבות, עובי קווים ותגיות, ובודקת תקנים בדרך."
+    ],
+    [
+     "אפשר לבנות מודל Revit משרטוט DWG ישן?",
+     "כן. מודלי למידת מכונה שלנו מזהים בשרטוט הדו-ממדי קירות, דלתות, חלונות ופתחים ובונים מהם אלמנטים במודל BIM. מה שהמערכת לא בטוחה בו מסומן לבדיקה."
+    ],
+    [
+     "באילו גרסאות Revit זה עובד?",
+     "אנחנו מפתחים מול הגרסאות שבשימוש אצלכם ומעדכנים את התוסף כש-Autodesk מוציאה גרסה חדשה."
+    ],
+    [
+     "כמה עולה אוטומציה ב-Revit?",
+     "המחיר תלוי בתהליך: סקריפט Dynamo לפעולה אחת שונה מתוסף עם ממשק, בדיקות תקן וחיבור ל-AI. אחרי מיפוי התהליך על מודל אמיתי אנחנו נותנים הצעת מחיר קבועה."
+    ]
+   ]
+  },
+  "en": {
+   "nav": "Revit automation",
+   "title": "Revit Automation and Revit API Add-ins | Pro Algorithm",
+   "h1": "Revit automation",
+   "h1_thin": "and Revit API add-ins.",
+   "desc": "Revit automation: Revit API and Dynamo add-ins, Revit to AutoCAD conversion for permit submissions, automated code checks, data extraction and DWG to BIM conversion.",
+   "answer": "Pro Algorithm builds Revit automation for construction companies and architecture and engineering firms. We develop Revit API add-ins (C#) and Dynamo scripts that take over work repeated on every project: producing sheets and plans for submission, converting Revit to AutoCAD to meet regulator and Ministry of Housing requirements, automated code checks such as door widths under Israeli Standard 1918, and extracting quantities and data from the model into reports. In the other direction, our machine learning models recognize objects in a 2D DWG drawing and build BIM elements from them.",
+   "examples_title": "What can be built in Revit",
+   "examples": [
+    "Convert a Revit model to AutoCAD plans that meet submission requirements, with the authority's layers, line weights and tags.",
+    "Automated code checks on the model, such as door and opening widths, with an exceptions report.",
+    "Extract quantities and data from the model into a bill of quantities or Excel, linked to each element.",
+    "Mark a room, apartment or floor with one click in Revit and AutoCAD (Simple Cursor).",
+    "DWG to Revit: recognize walls, doors and openings in a 2D drawing and build a BIM model.",
+    "Compare versions and coordinate architecture with consultants (Superposition)."
+   ],
+   "how_title": "How a Revit automation project works",
+   "how": [
+    [
+     "Map the process",
+     "We sit with the people who do the work today, on a real model, and define what goes in and what has to come out."
+    ],
+    [
+     "Pick the tool",
+     "Dynamo suits a process your team will want to change on its own. A Revit API add-in suits a process that has to be fast, stable and have a user interface."
+    ],
+    [
+     "Build and test on your models",
+     "We build, run it on several real projects and compare against the manual result."
+    ],
+    [
+     "Rollout and support",
+     "Install for your users, a short training session and an update for every new Revit release."
+    ]
+   ],
+   "table_title": "Dynamo vs. a Revit API add-in",
+   "table_head": [
+    "",
+    "Dynamo script",
+    "Revit API add-in (C#)"
+   ],
+   "table": [
+    [
+     "Best for",
+     "A process that changes often, a BIM team that wants to edit it",
+     "A fixed process run many times by many users"
+    ],
+    [
+     "User interface",
+     "Limited",
+     "Full windows, buttons and reports"
+    ],
+    [
+     "Performance on large models",
+     "Slower",
+     "Fast"
+    ],
+    [
+     "Connection to AI and servers",
+     "Partial",
+     "Full"
+    ],
+    [
+     "Maintenance across versions",
+     "Depends on Dynamo packages",
+     "We update it for every Revit release"
+    ]
+   ],
+   "faq": [
+    [
+     "What is the difference between Dynamo and a Revit API add-in?",
+     "Dynamo is a visual programming tool suited to automation your BIM team wants to change on its own. A Revit API add-in is written in C# and suits a fixed process that needs a user interface, speed on large models and connections to servers or AI models. On many projects we combine both."
+    ],
+    [
+     "Can a Revit model be converted to AutoCAD plans automatically?",
+     "Yes. We build conversions that output AutoCAD plans meeting the submission requirements of the authority or the Ministry of Housing, including layers, line weights and tags, and run code checks along the way."
+    ],
+    [
+     "Can a Revit model be built from an old DWG drawing?",
+     "Yes. Our machine learning models recognize walls, doors, windows and openings in the 2D drawing and build BIM elements from them. Anything the system is unsure about is flagged for review."
+    ],
+    [
+     "Which Revit versions does it work with?",
+     "We develop against the versions you use and update the add-in when Autodesk releases a new version."
+    ],
+    [
+     "How much does Revit automation cost?",
+     "It depends on the process: a Dynamo script for one task differs from an add-in with an interface, code checks and an AI connection. After mapping the process on a real model we give a fixed quote."
+    ]
+   ]
+  }
+ },
+ {
+  "slug": "solidworks-add-ins",
+  "icon": "gear-six",
+  "software": [
+   "SOLIDWORKS",
+   "SOLIDWORKS PDM",
+   "Excel",
+   "ERP"
+  ],
+  "demos": [
+   "facades"
+  ],
+  "products": [],
+  "he": {
+   "nav": "תוספים ל-SOLIDWORKS",
+   "title": "פיתוח תוספים ל-SOLIDWORKS ואוטומציה | Pro Algorithm",
+   "h1": "פיתוח תוספים ל-SOLIDWORKS",
+   "h1_thin": "ואוטומציה לתכנון מכני.",
+   "desc": "פיתוח תוספים ל-SOLIDWORKS ב-SOLIDWORKS API: יצירת שרטוטי ייצור אוטומטית, רשימות חלקים, קונפיגורציות לפי חוקים וחיבור ל-PDM, לאקסל ול-ERP.",
+   "answer": "Pro Algorithm מפתחת תוספים ל-SOLIDWORKS ליצרנים ולמשרדי תכנון מכני. התוסף נכתב מול ה-SOLIDWORKS API ב-C# ומבצע עבודה שהמתכננים עושים היום ביד: בניית חלק או הרכבה לפי מידות וחוקים, הפקת שרטוטי ייצור עם מידות וטבלאות, רשימת חלקים לייצוא ל-ERP, ובדיקה שהמודל עומד בסטנדרט של המפעל. כשצריך, אנחנו מחברים את התוסף ל-AI כדי לקרוא דרישות לקוח ולהפוך אותן לפרמטרים.",
+   "examples_title": "מה אפשר לבנות ב-SOLIDWORKS",
+   "examples": [
+    "בניית חלק או הרכבה מטבלת מידות או מטופס הזמנה, לפי חוקי התכנון של המפעל.",
+    "הפקה אוטומטית של שרטוטי ייצור: מבטים, מידות, טבלת חלקים וחותמת.",
+    "ייצוא רשימת חלקים ומשקלים לאקסל או ל-ERP, בלי הקלדה חוזרת.",
+    "פריסת פח עם ניכויי כיפוף ושיבוץ על פלטות, כמו בדמו החזיתות שלנו ב-AutoCAD.",
+    "בדיקת מודלים מול סטנדרט המפעל: חומרים, מאפיינים, שמות קבצים ושדות חובה."
+   ],
+   "how_title": "איך עובד פרויקט תוסף ל-SOLIDWORKS",
+   "how": [
+    [
+     "אפיון מול מתכנן",
+     "עוברים יחד על מוצר טיפוסי מההזמנה ועד השרטוט, ומסמנים איפה הזמן הולך."
+    ],
+    [
+     "חוקים ופרמטרים",
+     "כותבים את חוקי התכנון במפורש: מה תלוי במה, מה מותר ומה דורש אישור."
+    ],
+    [
+     "פיתוח ובדיקה על מוצרים אמיתיים",
+     "התוסף בונה מוצרים שכבר תוכננו ביד, ומשווים את התוצאה."
+    ],
+    [
+     "התקנה ותחזוקה",
+     "התקנה אצל המתכננים ועדכון לגרסאות SOLIDWORKS חדשות."
+    ]
+   ],
+   "table_title": "מקרו מוקלט מול תוסף מותאם",
+   "table_head": [
+    "",
+    "מקרו מוקלט (VBA)",
+    "תוסף ב-SOLIDWORKS API (C#)"
+   ],
+   "table": [
+    [
+     "מה הוא עושה",
+     "חוזר על אותן לחיצות",
+     "מקבל החלטות לפי חוקי התכנון שלכם"
+    ],
+    [
+     "עמידות לשינויים",
+     "נשבר כשהמודל משתנה",
+     "עובד לפי פרמטרים ושמות"
+    ],
+    [
+     "ממשק משתמש",
+     "אין",
+     "חלון בתוך SOLIDWORKS"
+    ],
+    [
+     "חיבור למערכות",
+     "לרוב אין",
+     "אקסל, PDM, ERP ו-AI"
+    ],
+    [
+     "תחזוקה",
+     "באחריותכם",
+     "אנחנו מעדכנים לגרסאות חדשות"
+    ]
+   ],
+   "faq": [
+    [
+     "באיזו שפה כותבים תוסף ל-SOLIDWORKS?",
+     "אנחנו כותבים תוספים ב-C# מול ה-SOLIDWORKS API. מקרו ב-VBA מתאים לפעולה קטנה אחת, ותוסף ב-C# מתאים לתהליך עם חוקים, ממשק משתמש וחיבור למערכות אחרות."
+    ],
+    [
+     "אפשר לייצר שרטוטי ייצור אוטומטית מ-SOLIDWORKS?",
+     "כן. תוסף יכול לפתוח את החלק או ההרכבה, ליצור את המבטים, להוסיף מידות וטבלת חלקים ולשמור את השרטוט ואת ה-PDF לפי מבנה התיקיות שלכם."
+    ],
+    [
+     "אפשר לחבר את SOLIDWORKS למערכת ה-ERP שלנו?",
+     "כן, כל עוד למערכת יש דרך לקבל נתונים, למשל ממשק API, קובץ ייבוא או מסד נתונים. התוסף מוציא את רשימת החלקים, המשקלים והחומרים בפורמט שהמערכת מקבלת."
+    ],
+    [
+     "האם זה עובד עם SOLIDWORKS PDM?",
+     "כן. אפשר לבנות את התוסף כך שיעבוד מול הכספת של PDM, ישמור קבצים במקום הנכון וימלא את שדות הנתונים."
+    ],
+    [
+     "כמה עולה תוסף ל-SOLIDWORKS?",
+     "המחיר תלוי במספר המוצרים והחוקים ובמערכות שצריך להתחבר אליהן. אחרי אפיון על מוצר טיפוסי אנחנו נותנים הצעת מחיר קבועה לשלב הראשון."
+    ]
+   ]
+  },
+  "en": {
+   "nav": "SOLIDWORKS add-ins",
+   "title": "SOLIDWORKS Add-in Development and Automation | Pro Algorithm",
+   "h1": "SOLIDWORKS add-in development",
+   "h1_thin": "and mechanical design automation.",
+   "desc": "SOLIDWORKS add-ins built on the SOLIDWORKS API: automatic manufacturing drawings, bills of materials, rule-based configurations and connections to PDM, Excel and ERP.",
+   "answer": "Pro Algorithm develops SOLIDWORKS add-ins for manufacturers and mechanical design firms. The add-in is written in C# against the SOLIDWORKS API and does work designers do by hand today: building a part or assembly from dimensions and rules, producing manufacturing drawings with dimensions and tables, exporting a bill of materials to ERP, and checking that the model meets the plant's standard. Where it helps, we connect the add-in to AI to read customer requirements and turn them into parameters.",
+   "examples_title": "What can be built in SOLIDWORKS",
+   "examples": [
+    "Build a part or assembly from a dimension table or an order form, following the plant's design rules.",
+    "Produce manufacturing drawings automatically: views, dimensions, a parts table and the title block.",
+    "Export parts lists and weights to Excel or ERP without retyping.",
+    "Unfold sheet metal with bend deductions and nest it on sheets, as in our AutoCAD facades demo.",
+    "Check models against the plant's standard: materials, properties, file names and required fields."
+   ],
+   "how_title": "How a SOLIDWORKS add-in project works",
+   "how": [
+    [
+     "Discovery with a designer",
+     "We go through a typical product from order to drawing together and mark where the time goes."
+    ],
+    [
+     "Rules and parameters",
+     "We write the design rules down explicitly: what depends on what, what is allowed and what needs approval."
+    ],
+    [
+     "Build and test on real products",
+     "The add-in builds products that were already designed by hand, and we compare the results."
+    ],
+    [
+     "Install and maintenance",
+     "Install for your designers and update for new SOLIDWORKS releases."
+    ]
+   ],
+   "table_title": "Recorded macro vs. custom add-in",
+   "table_head": [
+    "",
+    "Recorded macro (VBA)",
+    "SOLIDWORKS API add-in (C#)"
+   ],
+   "table": [
+    [
+     "What it does",
+     "Repeats the same clicks",
+     "Makes decisions by your design rules"
+    ],
+    [
+     "Resilience to change",
+     "Breaks when the model changes",
+     "Works by parameters and names"
+    ],
+    [
+     "User interface",
+     "None",
+     "A panel inside SOLIDWORKS"
+    ],
+    [
+     "Connections to other systems",
+     "Usually none",
+     "Excel, PDM, ERP and AI"
+    ],
+    [
+     "Maintenance",
+     "On you",
+     "We update it for new releases"
+    ]
+   ],
+   "faq": [
+    [
+     "What language are SOLIDWORKS add-ins written in?",
+     "We write add-ins in C# against the SOLIDWORKS API. A VBA macro suits one small task; a C# add-in suits a process with rules, a user interface and connections to other systems."
+    ],
+    [
+     "Can manufacturing drawings be produced automatically from SOLIDWORKS?",
+     "Yes. An add-in can open the part or assembly, create the views, add dimensions and a parts table, and save the drawing and PDF in your folder structure."
+    ],
+    [
+     "Can SOLIDWORKS be connected to our ERP system?",
+     "Yes, as long as the system can receive data, for example through an API, an import file or a database. The add-in exports parts, weights and materials in the format the system accepts."
+    ],
+    [
+     "Does it work with SOLIDWORKS PDM?",
+     "Yes. The add-in can work against the PDM vault, save files in the right place and fill in the data card fields."
+    ],
+    [
+     "How much does a SOLIDWORKS add-in cost?",
+     "It depends on the number of products and rules and on the systems it connects to. After discovery on a typical product we give a fixed quote for the first phase."
+    ]
+   ]
+  }
+ },
+ {
+  "slug": "ai-agents",
+  "icon": "robot",
+  "software": [
+   "Claude",
+   "MCP",
+   "AutoCAD",
+   "Revit"
+  ],
+  "demos": [
+   "boq",
+   "tenant-changes"
+  ],
+  "products": [
+   "agent"
+  ],
+  "he": {
+   "nav": "סוכני AI לארגונים",
+   "title": "פיתוח סוכני AI לארגונים ולחברות בנייה | Pro Algorithm",
+   "h1": "סוכני AI לארגונים",
+   "h1_thin": "שעובדים בתוך המערכות שלכם.",
+   "desc": "פיתוח והטמעה של סוכני AI לארגונים: סוכן שעובד בתוך AutoCAD ומתוך Claude, אוטומציה של תהליכים עם מודלי שפה, חיבור למערכות הארגון ומהנדס AI אצל הלקוח.",
+   "answer": "Pro Algorithm מפתחת ומטמיעה סוכני AI לארגונים ולחברות בענף הבנייה. סוכן AI הוא תוכנה שמקבלת משימה במילים, מחליטה אילו פעולות לבצע במערכות שלכם ומבצעת אותן, למשל לפתוח שרטוט ולספור אלמנטים, למלא טופס במערכת פנימית או להכין דוח מכמה מקורות. הסוכן שלנו Pro Agent עובד בתוך AutoCAD וגם מתוך Claude דרך MCP. לארגונים אנחנו בונים סוכנים מותאמים, מחברים אותם למערכות הקיימות ומלווים את ההטמעה, לפעמים עם מהנדס AI שמוצב אצל הלקוח.",
+   "examples_title": "מה הסוכנים שלנו עושים",
+   "examples": [
+    "Pro Agent: מקבל הוראה כמו \"תספור את הדלתות בקומה 3\" ומבצע אותה בתוך AutoCAD.",
+    "חיבור AutoCAD ל-Claude ול-Claude Code דרך MCP, כך שאפשר לעבוד על שרטוט מתוך שיחה.",
+    "סוכן שקורא סט שרטוטים ומכין כתב כמויות לבדיקה.",
+    "סוכן שבודק בקשה לשינוי דיירים מול התוכניות ומתמחר אותה.",
+    "סוכנים לתהליכים עסקיים: קליטת מסמכים, מילוי מערכות פנימיות ודוחות למנהלים."
+   ],
+   "how_title": "איך עובד פרויקט סוכן AI",
+   "how": [
+    [
+     "ספרינט אבחון",
+     "ממפים תהליכים ונתונים, ובוחרים את התהליך שבו סוכן יחזיר את ההשקעה מהר."
+    ],
+    [
+     "אב-טיפוס על נתונים אמיתיים",
+     "סוכן ראשון שעובד על הנתונים שלכם, עם מדד ברור להצלחה."
+    ],
+    [
+     "חיבור למערכות והרשאות",
+     "מחברים את הסוכן למערכות הארגון עם הרשאות מוגדרות, ומחליטים מה הוא עושה לבד ומה דורש אישור של אדם."
+    ],
+    [
+     "הטמעה ומדידה",
+     "הדרכה, ליווי בשטח ומדידה של הזמן שנחסך ושל איכות התוצאה."
+    ]
+   ],
+   "table_title": "צ'אטבוט מול סוכן AI",
+   "table_head": [
+    "",
+    "צ'אטבוט כללי",
+    "סוכן AI מותאם"
+   ],
+   "table": [
+    [
+     "מה הוא עושה",
+     "עונה על שאלות",
+     "מבצע פעולות במערכות שלכם"
+    ],
+    [
+     "גישה לנתונים",
+     "מה שמדביקים לו",
+     "מערכות הארגון, לפי הרשאות"
+    ],
+    [
+     "עבודה עם שרטוטים",
+     "קורא תמונה או PDF",
+     "פותח את הקובץ ב-AutoCAD ועובד על האובייקטים"
+    ],
+    [
+     "בקרה",
+     "אין",
+     "פעולות רגישות מחכות לאישור של אדם"
+    ],
+    [
+     "מדידה",
+     "אין",
+     "זמן שנחסך ואיכות, לפי מדד שהוגדר מראש"
+    ]
+   ],
+   "faq": [
+    [
+     "מה ההבדל בין סוכן AI לצ'אטבוט?",
+     "צ'אטבוט עונה על שאלות. סוכן AI מקבל משימה, מחליט אילו פעולות לבצע ומבצע אותן במערכות שלכם, למשל בתוך AutoCAD או במערכת פנימית, ומחזיר תוצאה שאפשר לבדוק."
+    ],
+    [
+     "אפשר לחבר את AutoCAD ל-Claude?",
+     "כן. Pro Agent מתחבר ל-Claude ול-Claude Code כמחבר MCP, וכך אפשר לבקש מ-Claude לבצע פעולות בשרטוט שפתוח ב-AutoCAD. באתר יש מדריך חיבור צעד אחר צעד."
+    ],
+    [
+     "איך שומרים על המידע של הארגון?",
+     "הסוכן מקבל רק את ההרשאות שהוגדרו לו, פעולות רגישות מחכות לאישור של אדם, ואנחנו בוחרים יחד אתכם איפה רצים המודלים ואיפה נשמר המידע."
+    ],
+    [
+     "מאיפה מתחילים?",
+     "בספרינט אבחון קצר שממפה את התהליכים ומסמן איפה סוכן יחזיר את ההשקעה. אפשר להתחיל בפגישת ייעוץ ללא עלות."
+    ],
+    [
+     "אתם עובדים רק עם חברות בנייה?",
+     "לא. יש לנו עומק מיוחד בבנייה, אדריכלות והנדסה, אבל אנחנו בונים סוכנים ואוטומציה גם לארגונים, למפעלים ולרשויות."
+    ]
+   ]
+  },
+  "en": {
+   "nav": "AI agents for enterprises",
+   "title": "AI Agent Development for Enterprises | Pro Algorithm",
+   "h1": "AI agents for enterprises",
+   "h1_thin": "that work inside your systems.",
+   "desc": "AI agent development and rollout for enterprises: an agent that works inside AutoCAD and from Claude, process automation with language models, connections to company systems and an embedded AI engineer.",
+   "answer": "Pro Algorithm builds and deploys AI agents for enterprises and construction companies. An AI agent is software that takes a task in plain words, decides which actions to take in your systems and carries them out, for example opening a drawing and counting elements, filling a form in an internal system or preparing a report from several sources. Our agent Pro Agent works inside AutoCAD and also from Claude through MCP. For enterprises we build custom agents, connect them to existing systems and support the rollout, sometimes with an AI engineer embedded with the client.",
+   "examples_title": "What our agents do",
+   "examples": [
+    "Pro Agent: takes an instruction such as \"count the doors on floor 3\" and carries it out inside AutoCAD.",
+    "Connects AutoCAD to Claude and Claude Code through MCP, so you can work on a drawing from a conversation.",
+    "An agent that reads a drawing set and prepares a bill of quantities for review.",
+    "An agent that checks a tenant change request against the plans and prices it.",
+    "Agents for business processes: document intake, filling internal systems and reports for managers."
+   ],
+   "how_title": "How an AI agent project works",
+   "how": [
+    [
+     "Discovery sprint",
+     "We map processes and data and pick the process where an agent pays back fastest."
+    ],
+    [
+     "A prototype on real data",
+     "A first agent working on your data, with a clear success measure."
+    ],
+    [
+     "Connections and permissions",
+     "We connect the agent to company systems with defined permissions and decide what it does alone and what needs a person's approval."
+    ],
+    [
+     "Rollout and measurement",
+     "Training, on-site support and measuring the time saved and the quality of the result."
+    ]
+   ],
+   "table_title": "Chatbot vs. AI agent",
+   "table_head": [
+    "",
+    "Generic chatbot",
+    "Custom AI agent"
+   ],
+   "table": [
+    [
+     "What it does",
+     "Answers questions",
+     "Takes actions in your systems"
+    ],
+    [
+     "Data access",
+     "Whatever you paste in",
+     "Company systems, by permission"
+    ],
+    [
+     "Working with drawings",
+     "Reads an image or PDF",
+     "Opens the file in AutoCAD and works on the objects"
+    ],
+    [
+     "Control",
+     "None",
+     "Sensitive actions wait for a person's approval"
+    ],
+    [
+     "Measurement",
+     "None",
+     "Time saved and quality, against a measure set up front"
+    ]
+   ],
+   "faq": [
+    [
+     "What is the difference between an AI agent and a chatbot?",
+     "A chatbot answers questions. An AI agent takes a task, decides which actions to take and carries them out in your systems, for example inside AutoCAD or an internal system, and returns a result you can check."
+    ],
+    [
+     "Can AutoCAD be connected to Claude?",
+     "Yes. Pro Agent connects to Claude and Claude Code as an MCP connector, so you can ask Claude to act on a drawing open in AutoCAD. The site has a step-by-step setup guide."
+    ],
+    [
+     "How is company data protected?",
+     "The agent gets only the permissions defined for it, sensitive actions wait for a person's approval, and we decide together with you where the models run and where data is stored."
+    ],
+    [
+     "Where do we start?",
+     "With a short discovery sprint that maps processes and marks where an agent will pay back. You can start with a free consultation."
+    ],
+    [
+     "Do you only work with construction companies?",
+     "No. We have particular depth in construction, architecture and engineering, but we also build agents and automation for enterprises, manufacturers and public bodies."
+    ]
+   ]
+  }
+ }
+]

@@ -1,4 +1,19 @@
 {
+ "_primary_domain": "One setting moves the whole site to one main domain. null = as today (each Vercel project's SITE_URL, default www.buildalgo.co.il, no redirects). Set it to e.g. \"https://www.pro-algorithm.co.il\" and the next build uses it for every canonical, og:url, sitemap, robots, llms.txt and JSON-LD on every domain, and writes permanent (301) redirects from the other domains in mirror_domains to it, path by path, into vercel.json. Owner approval needed before changing it.",
+ "primary_domain": null,
+ "mirror_domains": ["www.pro-algorithm.co.il", "pro-algorithm.co.il", "www.pro-algo.com", "pro-algo.com", "www.buildalgo.co.il", "buildalgo.co.il", "www.build-algo.com", "build-algo.com"],
+ "organization": {
+  "name": "Pro Algorithm",
+  "name_he": "פרו אלגוריתם",
+  "locality_he": "חדרה",
+  "locality_en": "Hadera",
+  "region_he": "מחוז חיפה",
+  "region_en": "Haifa District",
+  "country": "IL",
+  "founders": ["noad", "tzach"],
+  "division": {"name": "BuildAlgo", "he": "BuildAlgo, חטיבת ה-AI לבנייה, אדריכלות והנדסה של Pro Algorithm", "en": "BuildAlgo, Pro Algorithm's AI division for construction, architecture and engineering"},
+  "blog_author": "tzach"
+ },
  "contact": {
   "email": "info@pro-algorithm.co.il",
   "phone": "053-946-2842",

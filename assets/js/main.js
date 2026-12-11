@@ -23,7 +23,11 @@
 
   const heCache = new Map();
   const attrCache = new Map();
-  let lang = store.get("lang") === "en" ? "en" : "he";
+  // pages under /en are rendered in English on the server; their twin is linked with hreflang
+  const served = root.lang === "en" ? "en" : "he";
+  const twin = (l) => document.querySelector(`link[rel="alternate"][hreflang="${l}"]`)?.getAttribute("href");
+  if (served === "en") store.set("lang", "en");
+  let lang = served === "en" || store.get("lang") === "en" ? "en" : "he";
 
   const t = (key) => (lang === "en" ? EN[key] : HE_EXTRA[key]) ?? key;
 
@@ -80,7 +84,9 @@
     });
   }
 
-  if (lang === "en") applyLang("en");
+  // a visitor who chose English and lands on a Hebrew page that has an English twin goes to the twin
+  if (lang === "en" && served === "he" && twin("en")) location.replace(new URL(twin("en"), location.href).pathname + location.hash);
+  else if (lang === "en" && served === "he") applyLang("en");
 
   const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches || root.classList.contains("a11y-motion");
   document.querySelectorAll("[data-lang-toggle]").forEach((btn) =>
@@ -88,6 +94,10 @@
       const next = lang === "en" ? "he" : "en";
       store.set("lang", next);
       track("language_switch", { language: next });
+      // a page with a real twin in the other language goes there instead of swapping text in place
+      const href = twin(next);
+      if (href && next !== served) return void (location.href = new URL(href, location.href).pathname + location.hash);
+      if (served === "en") return void (location.href = "/");
       if (reduce()) return applyLang(next);
       root.classList.add("i18n-swap");
       setTimeout(() => {
