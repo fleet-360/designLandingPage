@@ -576,6 +576,7 @@ def page(path, *, title, desc, body, title_en, desc_en="", nav=None, og_image=No
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
   <link rel="stylesheet" href="/assets/css/style.css">
   {extra_head}
+  {"" if 'name="author"' in extra_head else f'<meta name="author" content="{BRAND}">'}
   {schema_tags}
   {tracking_head()}
 </head>
@@ -1046,6 +1047,29 @@ def org_block(team):
     </section>"""
 
 
+
+def services_table():
+    """Home page: the four service pages as a table (service, software, a typical job)."""
+    rows = []
+    for x in load("services"):
+        he, e = x["he"], x["en"]
+        sw = ", ".join(x["software"])
+        rows.append(
+            f'<tr><th scope="row"><a href="/services/{x["slug"]}"{en(e["nav"])}>{esc(he["nav"])}</a></th>'
+            f'<td><bdi dir="ltr">{esc(sw)}</bdi></td><td{en(e["examples"][0])}>{esc(he["examples"][0])}</td></tr>')
+    return f"""<section class="section section--tight" id="services">
+      <div class="wrap">
+        <div class="section__head reveal">
+          <h2 class="h2"{tr("home.svc.t", 'Services by <span class="thin">software.</span>')}>שירותים לפי <span class="thin">תוכנה.</span></h2>
+        </div>
+        <div class="table-wrap reveal"><table class="compare">
+          <thead><tr><th{en("Service")}>שירות</th><th{en("Software")}>תוכנות</th><th{en("A typical job")}>עבודה לדוגמה</th></tr></thead>
+          <tbody>{"".join(rows)}</tbody>
+        </table></div>
+      </div>
+    </section>
+    """
+
 def faq_block():
     items = "".join(f"""
           <details class="faq__item">
@@ -1116,7 +1140,7 @@ def build_home(d):
                 .replace("{{DEMOS}}", demos_teaser())
                 .replace("{{CONFERENCES}}", conferences_teaser())
                 .replace("{{ORG}}", org_block(d["team"]))
-                .replace("{{FAQ}}", faq_block())
+                .replace("{{FAQ}}", services_table() + faq_block())
                 .replace("{{CONTACT_FORM}}", contact_form("home"))
                 .replace("{{CONTACT_INFO}}", contact_info())
                 .replace("{{STATS}}", stats_cells())
@@ -1129,10 +1153,10 @@ def build_home(d):
                  "name": x[lang]["nav"]} for i, x in enumerate(load("services"))
             ],
         }
-    title_en = "Pro Algorithm | AI and Automation for Construction and CAD"
+    title_en = "AI and Automation for Construction and CAD | Pro Algorithm"
     emit("index.html", "/", dict(
         nav=None,
-        title="Pro Algorithm | AI ואוטומציה לבנייה ולארגונים",
+        title="AI ואוטומציה לבנייה ולארגונים | Pro Algorithm",
         title_en=title_en,
         desc="Pro Algorithm היא חברת AI ישראלית שמפתחת סוכני AI, אוטומציה ותוספים ל-AutoCAD, Revit ו-SOLIDWORKS לחברות בנייה, אדריכלים, מהנדסים וארגונים.",
         body=body, schemas=[faq_schema(), services("he")],

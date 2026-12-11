@@ -910,10 +910,12 @@ html[dir="ltr"] .press-card__more i { transform: scaleX(-1); }
 .prose pre code { background: none; padding: 0; font-size: 14px; line-height: 1.6; }
 .prose blockquote { margin: 0 0 1.2em; padding-inline-start: 20px; border-inline-start: 1px solid var(--redline); color: var(--muted); }
 .table-wrap { overflow-x: auto; margin: 0 0 1.4em; border: 1px solid var(--line); border-radius: 10px; }
-.prose table { border-collapse: collapse; width: 100%; font-size: 15px; min-width: 520px; }
-.prose th, .prose td { text-align: start; padding: 12px 14px; border-block-end: 1px solid var(--line); vertical-align: top; }
-.prose th { color: var(--text); font-weight: 500; background: var(--ink-2); }
-.prose tr:last-child td { border-block-end: 0; }
+.prose table, table.compare { border-collapse: collapse; width: 100%; font-size: 15px; min-width: 520px; }
+.prose th, .prose td, table.compare th, table.compare td { text-align: start; padding: 12px 14px; border-block-end: 1px solid var(--line); vertical-align: top; }
+.prose th, table.compare th { color: var(--text); font-weight: 500; background: var(--ink-2); }
+.prose tr:last-child td, table.compare tr:last-child > * { border-block-end: 0; }
+table.compare { color: #d4d8dd; }
+table.compare a { color: var(--text); text-decoration: underline; text-decoration-color: var(--redline); text-underline-offset: 0.22em; }
 
 .phero--404 { min-height: 60vh; display: flex; align-items: center; }
 .err-code { font-family: var(--mono); color: var(--redline); margin: 0 0 12px; }
@@ -1309,8 +1311,8 @@ html[dir="ltr"] .carousel__btn i { transform: scaleX(-1); }
 .ticks strong { font-weight: 500; }
 .svc-side__gap { margin-block-start: 32px; }
 .split .unit__tags { margin-block-start: 16px; }
-.prose table.compare thead th:first-child { background: var(--ink-2); }
-.prose table.compare tbody th { color: var(--muted); font-weight: 400; background: none; }
+table.compare thead th:first-child { background: var(--ink-2); }
+table.compare tbody th { color: var(--muted); font-weight: 400; background: none; }
 .process .step p { color: var(--muted); }
 .press-list { list-style: none; margin: 0; padding: 0; border-block-start: 1px solid var(--line); }
 .press-row { display: grid; gap: 6px; padding-block: 22px; border-block-end: 1px solid var(--line); }
