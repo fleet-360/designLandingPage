@@ -468,7 +468,7 @@ export function createModel(root, { mode = "plan", auto = false } = {}) {
   // ---------------------------------------------------------------- labels (HTML, never scaled or clipped)
 
   const labels = [];
-  const lang = () => document.documentElement.lang === "en" ? "en" : "he";
+  const lang = () => document.documentElement.lang.startsWith("en") ? "en" : "he";
   const addLabel = (cls, pos, text, prio = 1) => {
     const el = document.createElement("span");
     el.className = "ml " + cls;

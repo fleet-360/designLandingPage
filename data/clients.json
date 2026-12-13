@@ -42,12 +42,6 @@
   "image": "clients/acb.webp"
  },
  {
-  "key": "pekerman",
-  "name_he": "פקרמן הנדסה ואדריכלות",
-  "name_en": "Pekerman Engineering & Architecture",
-  "image": "clients/pekerman.webp"
- },
- {
   "key": "redmark",
   "name_he": "רדמרק אדריכלות וניהול פרויקטים",
   "name_en": "Redmark Architecture & Project Management",
@@ -64,5 +58,77 @@
   "name_he": "myDESK",
   "name_en": "myDESK",
   "image": "clients/mydesk.webp"
+ },
+ {
+  "key": "alu-group",
+  "name_he": "Aluminum Construction Group",
+  "name_en": "Aluminum Construction Group",
+  "image": "clients/alu-group.webp"
+ },
+ {
+  "key": "stb",
+  "name_he": "STB",
+  "name_en": "STB",
+  "image": "clients/stb.webp"
+ },
+ {
+  "key": "contech",
+  "name_he": "ConTech Construction Innovation Center",
+  "name_en": "ConTech Construction Innovation Center",
+  "image": "clients/contech.webp"
+ },
+ {
+  "key": "agam",
+  "name_he": "AGAM Industrial Group",
+  "name_en": "AGAM Industrial Group",
+  "image": "clients/agam.webp"
+ },
+ {
+  "key": "scavolini",
+  "name_he": "Scavolini",
+  "name_en": "Scavolini",
+  "image": "clients/scavolini.webp"
+ },
+ {
+  "key": "bulthaup",
+  "name_he": "bulthaup",
+  "name_en": "bulthaup",
+  "image": "clients/bulthaup.webp"
+ },
+ {
+  "key": "gdi",
+  "name_he": "G.D.I Electrical Projects",
+  "name_en": "G.D.I Electrical Projects",
+  "image": "clients/gdi.webp"
+ },
+ {
+  "key": "almogan",
+  "name_he": "Almogan M.S.P",
+  "name_en": "Almogan M.S.P",
+  "image": "clients/almogan.webp"
+ },
+ {
+  "key": "auerbach-halevy",
+  "name_he": "Auerbach Halevy",
+  "name_en": "Auerbach Halevy",
+  "image": "clients/auerbach-halevy.webp"
+ },
+ {
+  "key": "mandel",
+  "name_he": "Mandel Architects",
+  "name_en": "Mandel Architects",
+  "image": "clients/mandel.webp"
+ },
+ {
+  "key": "nir-el-epstein",
+  "name_he": "Nir El & Epstein",
+  "name_en": "Nir El & Epstein",
+  "image": "clients/nir-el-epstein.webp"
+ },
+ {
+  "key": "rolan",
+  "name_he": "Rolan",
+  "name_en": "Rolan",
+  "image": "clients/rolan.webp"
  }
 ]
