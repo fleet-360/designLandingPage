@@ -23,7 +23,7 @@
 
   const heCache = new Map();
   const attrCache = new Map();
-  // pages under /en and /uk (lang="en-GB") are rendered in English on the server; their twin is linked with hreflang
+  // pages under /en, /us (lang="en-US") and /uk (lang="en-GB") are rendered in English on the server; their twin is linked with hreflang
   const served = root.lang.startsWith("en") ? "en" : "he";
   const twin = (l) => document.querySelector(`link[rel="alternate"][hreflang="${l}"]`)?.getAttribute("href");
   if (served === "en") store.set("lang", "en");
