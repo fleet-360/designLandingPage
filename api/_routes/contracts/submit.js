@@ -97,7 +97,7 @@ export default route(["POST"], async (req, res) => {
   json(res, 200, { ok: true, id: submission.id, guid, document_hash: documentHash });
 });
 
-// Toro emails the office (sales@pro-algorithm.co.il). It is only told the signature's guid and
+// Toro emails the office (sales@pro-algo.com). It is only told the signature's guid and
 // reads the details back from api/contracts/notice.js, which answers once per signature, so this
 // call cannot be used to send it made-up content. Never fails the signature. Off outside Vercel
 // unless CONTRACTS_NOTIFY_URL is set, so local testing does not email the office.
