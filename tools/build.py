@@ -711,11 +711,13 @@ def ai_partner_logos():
 
 # logos from the /ai deck that are not shown on /uk
 UK_HIDDEN_LOGOS = {"IDF"}
+# logos from the /ai deck that /uk shows from the main site's cleaned-up copy instead
+UK_LOGO_FILES = {"bulthaup": "/assets/img/clients/bulthaup.webp"}
 
 
 def uk_logo_wall(heading):
     """The /uk client logos: the site's logo wall (as client_wall builds it) with the English logos of the /ai deck."""
-    logos = [l for l in ai_partner_logos() if l[1] not in UK_HIDDEN_LOGOS]
+    logos = [(UK_LOGO_FILES.get(n, src), n) for src, n in ai_partner_logos() if n not in UK_HIDDEN_LOGOS]
     li = lambda src, name, hidden="": (f'<li{hidden}><img src="{src}" alt="{"" if hidden else esc(name)}" loading="lazy" '
                                        f'decoding="async" width="180" height="80"></li>')
     half = (len(logos) + 1) // 2
