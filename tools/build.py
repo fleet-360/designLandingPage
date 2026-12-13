@@ -297,8 +297,9 @@ KNOWS_ABOUT = ["Artificial Intelligence", "AI Agents", "Model Context Protocol (
                "Construction technology", "Architecture technology", "Engineering automation"]
 
 
-def org_schema(lang="he"):
+def org_schema(lang="he", uk=False):
     o = S["organization"]
+    served = ["Israel"] + (["United Kingdom", "Ireland"] if uk else [])
     he = lang == "he"
     founders = [person(k, lang) for k in o["founders"]]
     address = {"@type": "PostalAddress", "addressLocality": o["locality_he" if he else "locality_en"],
@@ -326,10 +327,10 @@ def org_schema(lang="he"):
                 "telephone": ORG["office_phone_intl"],
                 "address": address,
                 "location": {"@type": "Place", "address": address},
-                "areaServed": [{"@type": "Country", "name": "Israel"}],
+                "areaServed": [{"@type": "Country", "name": c} for c in served],
                 "contactPoint": [{
                     "@type": "ContactPoint", "telephone": ORG["phone_intl"], "email": ORG["email"],
-                    "contactType": "sales", "areaServed": "IL", "availableLanguage": ["Hebrew", "English"],
+                    "contactType": "sales", "areaServed": ["IL", "GB", "IE"] if uk else "IL", "availableLanguage": ["Hebrew", "English"],
                 }],
                 "sameAs": list(ORG["social"].values()),
                 "founder": founders,
@@ -486,6 +487,7 @@ def footer():
       </div>
       <div class="footer__bottom">
         <span{en(f"© {date.today().year} Pro Algorithm. All rights reserved.")}>© {date.today().year} Pro Algorithm. כל הזכויות שמורות.</span>
+        <a href="/uk" hreflang="en-GB" lang="en-GB">UK &amp; Ireland</a>
         <a href="/AccessibilityStatement" data-i18n="foot.a11y">הצהרת נגישות</a>
       </div>
     </div>
@@ -511,28 +513,30 @@ LONG_TITLES = []  # (path, title) over 60 characters, printed at the end of the 
 
 
 def hreflang_links(path, lang, alternate):
+    """Every page with a twin has three: Hebrew at /, English at /en and UK/Ireland English at /uk."""
     if not alternate:
         return ""
-    he_path, en_path = (path, alternate) if lang == "he" else (alternate, path)
+    he_path = path if lang == "he" else alternate
     url = lambda p: SITE + (p if p != "/" else "")  # same form as the canonical
-    return (f'<link rel="alternate" hreflang="he" href="{esc(url(he_path))}">\n  '
-            f'<link rel="alternate" hreflang="en" href="{esc(url(en_path))}">\n  '
-            f'<link rel="alternate" hreflang="x-default" href="{esc(url(he_path))}">')
+    return "\n  ".join(f'<link rel="alternate" hreflang="{h}" href="{esc(url(p))}">' for h, p in
+                       (("he", he_path), ("en", en_path(he_path)), ("en-GB", uk_path(he_path)),
+                        ("en-IE", uk_path(he_path)), ("x-default", he_path)))
 
 
 def page(path, *, title, desc, body, title_en, desc_en="", nav=None, og_image=None, og_type="website",
          schemas=(), canonical=None, keywords=KEYWORDS, extra_head="", robots="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
-         lang="he", alternate=None):
+         lang="he", alternate=None, uk=False):
     """A full page. lang="en" builds the head in English (the body is translated afterwards by english());
-    alternate is the other language's path, which adds hreflang links."""
+    alternate is the Hebrew twin's path (or the English one's, for a Hebrew page), which adds hreflang links.
+    uk=True is the UK and Ireland edition of an English page."""
     canonical = canonical or (SITE + (path if path != "/" else ""))
     og_image = og_image or f"{SITE}/assets/img/brand/og.jpg"
     if len(title) > 60 and robots.startswith("index"):
         LONG_TITLES.append((path, title))
-    schema_tags = "\n  ".join(ld(s) for s in [org_schema(lang), *schemas])
+    schema_tags = "\n  ".join(ld(s) for s in [org_schema(lang, uk), *schemas])
     he = lang == "he"
     return f"""<!doctype html>
-<html lang="{'he' if he else 'en'}" dir="{'rtl' if he else 'ltr'}">
+<html lang="{'he' if he else 'en-GB' if uk else 'en'}" dir="{'rtl' if he else 'ltr'}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -558,7 +562,7 @@ def page(path, *, title, desc, body, title_en, desc_en="", nav=None, og_image=No
   <meta property="og:image" content="{esc(og_image)}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:locale" content="{'he_IL' if he else 'en_US'}">
+  <meta property="og:locale" content="{'he_IL' if he else 'en_GB' if uk else 'en_US'}">
   <meta property="og:locale:alternate" content="{'en_US' if he else 'he_IL'}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:site" content="@proalgorithm">
@@ -622,6 +626,56 @@ def en_path(path):
     return "/en" if path == "/" else "/en" + path
 
 
+def uk_path(path):
+    return "/uk" if path == "/" else "/uk" + path
+
+
+def he_of(path):
+    """The Hebrew path of an /en or /uk page; other paths are returned as is."""
+    for pre in ("/en", "/uk"):
+        if path == pre:
+            return "/"
+        if path.startswith(pre + "/"):
+            return path[len(pre):]
+    return path
+
+
+# UK and Ireland edition of the English pages, under /uk: same text, plus these mentions.
+# ponytail: no UK office or phone is claimed; add them to UK_SECTION once Pro Algorithm has them.
+UK_KEYWORDS = ", AI company UK, AI company Ireland, AI agents UK, Revit automation UK, AutoCAD plugin UK, BIM automation Ireland, construction AI London, AI consultancy Dublin"
+UK_DESC = " Serving the UK and Ireland: London, Manchester, Birmingham, Edinburgh, Belfast and Dublin."
+UK_CITIES = ("London, Manchester, Birmingham, Leeds, Bristol, Glasgow, Edinburgh, Cardiff, Belfast, Dublin, Cork, "
+             "Galway and Limerick")
+UK_SECTION = f"""
+    <section class="section section--tight" id="uk-ireland">
+      <div class="wrap">
+        <div class="section__head">
+          <h2 class="h2">AI and CAD automation <span class="thin">for the UK and Ireland.</span></h2>
+          <p>Pro Algorithm builds AI agents, intelligent automation and custom AutoCAD, Revit and SOLIDWORKS add-ins for
+          construction companies, architecture and engineering practices and enterprises in the United Kingdom and Ireland.
+          We work remotely and in English, so firms across England, Scotland, Wales, Northern Ireland and the Republic of
+          Ireland, from {UK_CITIES}, can bring AI into their design and delivery work with us.</p>
+          <p><a class="btn btn--primary" href="/uk/Contact">Talk to us about your project <i class="ph ph-arrow-left" aria-hidden="true"></i></a></p>
+        </div>
+      </div>
+    </section>"""
+
+
+def uk_title(t):
+    return t.replace(" | Pro Algorithm", " | Pro Algorithm UK & Ireland") if " | Pro Algorithm" in t else t + " | UK & Ireland"
+
+
+def uk_edition(doc, path):
+    """The /uk page from an English page built for /uk: JSON-LD links point to /uk, the UK and Ireland section
+    goes before the footer, and the home hero names the UK and Ireland."""
+    doc = re.sub(r'<script type="application/ld\+json">.*?</script>',
+                 lambda m: m.group(0).replace(f"{SITE}/en/", f"{SITE}/uk/").replace(f'{SITE}/en"', f'{SITE}/uk"'), doc, flags=re.S)
+    doc = doc.replace("\n  </main>", UK_SECTION + "\n  </main>", 1)
+    if path == "/":
+        doc = doc.replace("for leading organizations:", "for leading organizations across the UK and Ireland:", 1)
+    return doc
+
+
 def en_pages():
     """Hebrew paths that have an English twin under /en."""
     return {"/", "/About", "/Expertise", "/Products", "/FAQ", "/Press", "/Contact"} | {f"/services/{x['slug']}" for x in load("services")}
@@ -632,17 +686,19 @@ class _English(__import__("html.parser").parser.HTMLParser):
     (data-i18n, data-en, data-i18n-attr, data-en-alt/-label, the data-prose-en template), plus links to
     pages that have an English twin."""
 
-    def __init__(self, prose_en, twins):
+    def __init__(self, prose_en, twins, twin_path=en_path):
         super().__init__(convert_charrefs=False)
-        self.out, self.skip, self.prose_en, self.twins = [], [], prose_en, twins
+        self.out, self.skip, self.prose_en, self.twins, self.twin_path = [], [], prose_en, twins, twin_path
 
     def link(self, href):
         if not href or not href.startswith("/") or href.startswith("//") or href.startswith("/en"):
             return href
         path, _, frag = href.partition("#")
         path = path or "/"
+        if he_of(path) != path:  # already an /uk link (the footer's UK & Ireland link)
+            return href
         if path in self.twins:
-            return en_path(path) + (("#" + frag) if frag else "")
+            return self.twin_path(path) + (("#" + frag) if frag else "")
         return href
 
     def start(self, tag, attrs, closed):
@@ -709,9 +765,9 @@ class _English(__import__("html.parser").parser.HTMLParser):
     def unknown_decl(self, data): self._raw(f"<![{data}]>")
 
 
-def english(doc):
+def english(doc, twin_path=en_path):
     m = re.search(r"<template data-prose-en>(.*?)</template>", doc, re.S)
-    r = _English(m.group(1) if m else None, en_pages())
+    r = _English(m.group(1) if m else None, en_pages(), twin_path)
     r.feed(doc)
     r.close()
     return "".join(r.out)
@@ -719,7 +775,7 @@ def english(doc):
 
 def emit(rel, path, he, en_=None):
     """Write a Hebrew page and, when en_ (page() keyword overrides for English) is given, its English twin
-    under /en with hreflang links both ways."""
+    under /en and its UK and Ireland twin under /uk, with hreflang links between all three."""
     alt = en_path(path) if en_ is not None else None
     write(rel, page(path, alternate=alt, **he))
     if en_ is not None:
@@ -729,6 +785,9 @@ def emit(rel, path, he, en_=None):
         kw.setdefault("canonical", None)
         rel_en = "en/index.html" if path == "/" else "en/" + rel
         write(rel_en, english(page(alt, alternate=path, **kw)))
+        kw_uk = {**kw, "title": uk_title(kw["title"]), "desc": kw["desc"] + UK_DESC,
+                 "keywords": kw["keywords"] + UK_KEYWORDS, "uk": True}
+        write("uk/" + rel_en[3:], uk_edition(english(page(uk_path(path), alternate=path, **kw_uk), uk_path), path))
 
 
 # ---------------------------------------------------------------- shared blocks
@@ -1754,16 +1813,17 @@ def build_meta_files(d):
     urls += [("/FAQ", "0.7", TODAY), ("/Press", "0.6", TODAY)]
     urls += [(post_url(p), "0.6", post_modified(p)) for p in posts]
     twins = en_pages()
-    urls += [(en_path(u), pr, lm) for u, pr, lm in list(urls) if u in twins]
+    urls += [(f(u), pr, lm) for f in (en_path, uk_path) for u, pr, lm in list(urls) if u in twins]
     loc = lambda u: esc(SITE + (u if u != "/" else "/"))
     xml = ['<?xml version="1.0" encoding="UTF-8"?>',
            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
     for u, pr, lm in urls:
-        he_u = u[3:] or "/" if u.startswith("/en") else u
+        he_u = he_of(u)
         alt = ""
         if he_u in twins:
             alt = "".join(f'<xhtml:link rel="alternate" hreflang="{h}" href="{loc(x)}"/>'
-                          for h, x in (("he", he_u), ("en", en_path(he_u)), ("x-default", he_u)))
+                          for h, x in (("he", he_u), ("en", en_path(he_u)), ("en-GB", uk_path(he_u)),
+                                       ("en-IE", uk_path(he_u)), ("x-default", he_u)))
         xml.append(f"  <url><loc>{loc(u)}</loc>{alt}<lastmod>{lm}</lastmod><priority>{pr}</priority></url>")
     xml.append("</urlset>")
     write("sitemap.xml", "\n".join(xml) + "\n")
