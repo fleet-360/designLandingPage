@@ -1141,6 +1141,13 @@ html.a11y-contrast .leader-t__img { filter: none; }
 @media (prefers-reduced-motion: reduce) { .logo-row { animation: none; } .logo-wall { overflow-x: auto; } }
 html.a11y-motion .logo-wall { overflow-x: auto; }
 
+/* wide screens: each marquee row wraps into rows of six (seven on /uk, which has more logos) */
+@media (min-width: 861px) {
+  .logo-row { flex-wrap: wrap; row-gap: 14px; }
+  .logo-wall li { flex-grow: 0; flex-shrink: 0; }
+  .logo-wall--wide li { flex-basis: calc((100% - 84px) / 7); height: 112px; }
+}
+
 /* two-line flags: the deviation, then engineer vs drawn */
 .ml--flag-2 { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 10px; line-height: 1.25; }
 .ml--flag-2 b { font-weight: 700; font-size: 12.5px; }

@@ -670,14 +670,89 @@ def uk_title(t):
     return t.replace(" | Pro Algorithm", " | Pro Algorithm UK & Ireland") if " | Pro Algorithm" in t else t + " | UK & Ireland"
 
 
+HEBREW = re.compile(r"[֐-׿]")
+# Hebrew names in the JSON-LD that have no English twin in the data; alternateName in Hebrew is dropped instead.
+UK_LD_NAMES = {"הנהלת Pro Algorithm": "Pro Algorithm leadership", "מוצרי Pro Algorithm": "Pro Algorithm products"}
+# home.html capability labels shown in the hero's layer readout
+UK_LAYERS = {"QA · שורינג / אקרו": "QA · Shoring / Acrow props", "REG · ת״י 1918": "REG · SI 1918"}
+
+
+def uk_ld(obj):
+    """JSON-LD for /uk with no Hebrew left: links point to /uk, Hebrew alternate names go."""
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            if k == "alternateName":
+                v = [x for x in (v if isinstance(v, list) else [v]) if not HEBREW.search(x)]
+                if not v:
+                    continue
+                v = v if len(v) > 1 else v[0]
+            out[k] = uk_ld(v)
+        return out
+    if isinstance(obj, list):
+        return [uk_ld(x) for x in obj]
+    if isinstance(obj, str):
+        if obj.startswith(SITE + "/en/") or obj == SITE + "/en":
+            obj = SITE + "/uk" + obj[len(SITE) + 3:]
+        obj = UK_LD_NAMES.get(obj, obj)
+        if HEBREW.search(obj) and not obj.startswith("http"):
+            raise SystemExit(f"Hebrew left in /uk JSON-LD: {obj!r}; add its English to UK_LD_NAMES")
+    return obj
+
+
+def ai_partner_logos():
+    """The English client logos of the /ai deck (static/ai), in its order: [(src, name)]."""
+    deck = open(os.path.join(ROOT, "static", "ai", "index.html"), encoding="utf-8").read()
+    part = deck[deck.index('data-id="partners"'):]
+    part = part[:part.index("</section>")]
+    return [(src, html.unescape(alt).removesuffix(" logo"))
+            for src, alt in re.findall(r'<div class="bub"><img src="([^"]+)" alt="([^"]*)"', part)]
+
+
+# logos from the /ai deck that are not shown on /uk
+UK_HIDDEN_LOGOS = {"IDF"}
+# logos from the /ai deck that /uk shows from the main site's cleaned-up copy instead
+UK_LOGO_FILES = {"bulthaup": "/assets/img/clients/bulthaup.webp"}
+
+
+def uk_logo_wall(heading):
+    """The /uk client logos: the site's logo wall (as client_wall builds it) with the English logos of the /ai deck."""
+    logos = [(UK_LOGO_FILES.get(n, src), n) for src, n in ai_partner_logos() if n not in UK_HIDDEN_LOGOS]
+    li = lambda src, name, hidden="": (f'<li{hidden}><img src="{src}" alt="{"" if hidden else esc(name)}" loading="lazy" '
+                                       f'decoding="async" width="180" height="80"></li>')
+    half = (len(logos) + 1) // 2
+    rows = "".join(
+        f'<ul class="logo-row{" logo-row--rev" if i else ""}">{"".join(li(*l) for l in row)}'
+        f'{"".join(li(*l, " aria-hidden=\"true\"") for l in row)}</ul>'
+        for i, row in enumerate((logos[:half], logos[half:])) if row)
+    return f"""<section class="clients" aria-label="Clients">
+      <div class="wrap">
+        {heading}
+        <div class="logo-wall logo-wall--wide">{rows}</div>
+      </div>
+    </section>"""
+
+
 def uk_edition(doc, path):
-    """The /uk page from an English page built for /uk: JSON-LD links point to /uk, the UK and Ireland section
-    goes before the footer, and the home hero names the UK and Ireland."""
-    doc = re.sub(r'<script type="application/ld\+json">.*?</script>',
-                 lambda m: m.group(0).replace(f"{SITE}/en/", f"{SITE}/uk/").replace(f'{SITE}/en"', f'{SITE}/uk"'), doc, flags=re.S)
+    """The /uk page from an English page built for /uk, with no Hebrew left in it: JSON-LD links point to /uk,
+    no language switch, the client logo wall has the English logos of the /ai deck, the UK and Ireland
+    section goes before the footer, and the home hero names the UK and Ireland."""
+    doc = re.sub(r'<script type="application/ld\+json">(.*?)</script>', lambda m: ld(uk_ld(json.loads(m.group(1)))),
+                 doc, flags=re.S)
+    doc = re.sub(r'\s*<button class="lang"[^>]*data-lang-toggle[^>]*>.*?</button>', "", doc, flags=re.S)
+    doc = re.sub(r'<section class="clients"[^>]*>\s*<div class="wrap">\s*(<h2 class="clients__label".*?</h2>)?\s*'
+                 r'<div class="logo-wall">.*?</section>', lambda m: uk_logo_wall(m.group(1) or ""), doc, flags=re.S)
+    doc = re.sub(r' data-cat="[^"]*[֐-׿][^"]*"', "", doc)  # demo filter keys; /uk has no filter chips
+    for he_, en_ in UK_LAYERS.items():
+        doc = doc.replace(f'data-layer="{esc(he_)}"', f'data-layer="{esc(en_)}"')
     doc = doc.replace("\n  </main>", UK_SECTION + "\n  </main>", 1)
     if path == "/":
         doc = doc.replace("for leading organizations:", "for leading organizations across the UK and Ireland:", 1)
+    body = re.sub(r'<script type="application/ld\+json">.*?</script>|<link rel="alternate"[^>]*>|https?://\S+', "", doc, flags=re.S)
+    left = HEBREW.findall(body)
+    if left:
+        i = HEBREW.search(body).start()
+        raise SystemExit(f"Hebrew left on /uk{'' if path == '/' else path}: …{body[max(0, i - 80):i + 40]}…")
     return doc
 
 
