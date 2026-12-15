@@ -47,6 +47,17 @@ export const nis = (n, { decimals } = {}) =>
 
 export const dmy = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "");
 
+// A row of the monthly service (api/_lib/sales-calc.js servicePeriods) in the page's language. The
+// introductory and regular prices have their kind and dates; the rows of deals made before, and of orders
+// frozen before, have only their Hebrew text. -> { label, when } (label null for those older rows)
+export function serviceRowText(r) {
+  if (r.kind === "intro") {
+    return { label: t("מחיר היכרות"), when: r.from ? t("מ-{from} עד {to}", { from: dmy(r.from), to: dmy(r.to) }) : t("עד {to}", { to: dmy(r.to) }) };
+  }
+  if (r.kind === "regular") return { label: t(r.label), when: r.from ? t("מ-{date}", { date: dmy(r.from) }) : "" };
+  return { label: null, when: r.when };
+}
+
 export const dateTime = (iso) =>
   iso ? new Date(iso).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
 
@@ -125,6 +136,9 @@ const ERRORS = {
   bad_project_name: t("יש להזין שם לפרויקט"),
   bad_client_email: t("יש להזין אימייל של הלקוח"),
   bad_service_periods: t("להוראת קבע צריך לפחות תקופת שירות אחת בתשלום"),
+  bad_regular_price: t("יש להזין את המחיר הקבוע לחודש, או לכבות את השירות החודשי"),
+  bad_switch_date: t("יש לבחור מתי מתחיל המחיר הקבוע, או למחוק את מחיר ההיכרות"),
+  bad_switch_date_order: t("המחיר הקבוע צריך להתחיל אחרי תאריך החיוב הראשון"),
   bad_accounting_email: t("יש להזין אימייל תקין של הנהלת החשבונות"),
   bad_company: t("יש להזין שם חברה או שם מלא"),
   bad_name: t("יש להזין שם מלא"),
@@ -139,6 +153,8 @@ const ERRORS = {
   bad_attendee: t("אחת מכתובות המשתתפים לא תקינה"),
   card_unavailable: t("לא הצלחנו לפתוח את דף התשלום המאובטח. נסו שוב בעוד רגע."),
   bad_schedule: t("יש להזין סכום לכל תקופה"),
+  bad_schedule_until: t("תאריך מעבר אפשר רק בתקופה הראשונה, ואחריה תקופה אחת ללא הגבלה"),
+  bad_schedule_open: t("רק תקופה אחת ללא הגבלה, והיא האחרונה"),
   bad_customer: t("יש להזין שם לקוח"),
   no_card: t("עדיין לא הוגדר כרטיס"),
   bad_status: t("הפעולה לא אפשרית במצב הנוכחי"),

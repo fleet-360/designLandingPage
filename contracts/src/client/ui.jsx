@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { Check, Loader2 } from "lucide-react";
-import { dmy, nis } from "@/sales/lib";
+import { dmy, nis, serviceRowText } from "@/sales/lib";
 import { isEn, t } from "@/i18n";
 import LangSwitch from "@/components/LangSwitch";
 
@@ -191,12 +191,43 @@ export function ServiceTimeline({ rows }) {
     <ol className="grid gap-2 sm:grid-cols-3">
       {rows.map((r, i) => (
         <li key={i} className={`rounded-xl border p-3 ${r.price ? "border-border" : "border-[#7FBFA8] bg-[#9ED9C3]/35"}`}>
-          <p className="text-xs text-muted-foreground">{r.when}</p>
+          <p className="text-xs text-muted-foreground">{serviceRowText(r).label ? `${serviceRowText(r).label} · ${serviceRowText(r).when}` : r.when}</p>
           <p className="mt-1 font-semibold">{r.price ? <span className="pa-num">{nis(r.price)}</span> : t("ללא עלות")}</p>
           <p className="text-xs text-muted-foreground">{r.price ? t('לחודש + מע"מ ({price})', { price: nis(r.priceWithVat) }) : r.label}</p>
         </li>
       ))}
     </ol>
+  );
+}
+
+// The monthly service's prices, each before VAT and with it, and when it applies: the introductory price
+// until the regular one starts, then the regular price with no end. Deals made before: their periods, and
+// the time the service is included in the project price.
+export function ServicePrices({ service, vatRate, className = "" }) {
+  const rows = service?.enabled ? service.rows || [] : [];
+  const paid = rows.filter((r) => r.price);
+  if (!paid.length) return null;
+  const included = rows.find((r) => !r.price);
+  const intro = rows.find((r) => r.kind === "intro");
+  const regular = rows.find((r) => r.kind === "regular");
+  return (
+    <div className={`rounded-xl border border-border bg-white/60 p-4 ${className}`}>
+      <p className="text-sm font-bold text-muted-foreground">{t("השירות החודשי")}</p>
+      <ul className="mt-1 space-y-2.5">
+        {paid.map((r, i) => {
+          const x = serviceRowText(r);
+          return (
+            <li key={i}>
+              {x.label && <p className="text-sm font-semibold">{x.label}</p>}
+              <p className="text-2xl font-black"><span className="pa-num">{nis(r.price)}</span> <span className="text-sm font-medium text-muted-foreground">{t('לחודש + מע"מ')}</span></p>
+              <p className="text-sm text-muted-foreground"><span className="pa-num">{nis(r.priceWithVat)}</span> {t('כולל מע"מ ({rate}%)', { rate: vatRate })}{x.when && <> · {x.when}</>}</p>
+            </li>
+          );
+        })}
+      </ul>
+      {intro && regular?.from && <p className="mt-3 border-t border-dashed border-border pt-2 text-sm">{t("חיוב שמועדו לפני {date} הוא במחיר ההיכרות. מ-{date} ואילך המחיר הקבוע, ללא הגבלת זמן.", { date: dmy(regular.from) })}</p>}
+      {included && <p className="mt-1.5 text-sm text-muted-foreground">{t("כלול במחיר הפרויקט {when}.", { when: included.when })}</p>}
+    </div>
   );
 }
 

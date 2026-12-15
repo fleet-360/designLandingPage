@@ -13,17 +13,19 @@ import { query, transaction } from "../../_lib/db.js";
 import { requireAdmin } from "../../_lib/auth.js";
 import { uuidParam } from "../../_lib/sign.js";
 import { events, getSettings, isEmail, logEvent, mailsFor, sendMail, str } from "../../_lib/sales.js";
-import { advanceAfterPaid, chargeRow, createSubscription, subscriptionRow, today } from "../../_lib/billing.js";
+import { advanceAfterPaid, chargeRow, createSubscription, nextChargeAmount, subscriptionRow, today } from "../../_lib/billing.js";
 import { cardReminderMail } from "../../_lib/sales-mail.js";
-import { chargeDayOf } from "../../_lib/sales-calc.js";
+import { chargeDayOf, scheduleError } from "../../_lib/sales-calc.js";
 import { callToro } from "../../_lib/toro.js";
 
-function cleanSchedule(list) {
-  const out = (list || []).slice(0, 6).map((p) => ({
-    months: p.months ? Math.max(1, Math.trunc(Number(p.months))) : null,
-    amount: Math.round(Number(p.amount) * 100) / 100,
-  }));
-  if (!out.length || out.some((p) => !(p.amount > 0))) throw new HttpError(400, "bad_schedule");
+// [{ months|null, amount }] counted in charges, or [{ until, amount }, { months: null, amount }] priced by
+// date (a deal's introductory price); any other shape is refused (sales-calc.js scheduleError)
+export function cleanSchedule(list) {
+  const out = (Array.isArray(list) ? list : []).slice(0, 6).map((p) => (p?.until
+    ? { until: String(p.until).slice(0, 10), amount: Math.round(Number(p.amount) * 100) / 100 }
+    : { months: p?.months ? Math.max(1, Math.trunc(Number(p.months))) : null, amount: Math.round(Number(p?.amount) * 100) / 100 }));
+  const error = scheduleError(out);
+  if (error) throw new HttpError(400, error);
   return out;
 }
 
@@ -62,8 +64,9 @@ export default route(["GET", "POST", "PATCH"], async (req, res) => {
       const d = (await query("SELECT id, number, data->'project'->>'name' AS project FROM sales.deals WHERE id = $1", [s.deal_id])).rows[0];
       if (d) deal = { id: d.id, number: d.number, project: d.project };
     }
+    const { priceDate } = await nextChargeAmount({ query }, s);
     return json(res, 200, {
-      item: { ...subscriptionRow(s, base), cardLink: await cardLinkFor(s, base) },
+      item: { ...subscriptionRow(s, base, priceDate), cardLink: await cardLinkFor(s, base) },
       deal,
       charges: charges.rows.map(chargeRow),
       events: await events("subscription", id),

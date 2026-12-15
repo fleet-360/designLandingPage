@@ -200,6 +200,8 @@ export default route(["GET", "POST"], async (req, res) => {
 
   if (b.action === "card") {
     if (!d.signed_at || !d.subscription_id) throw new HttpError(409, "not_signed");
+    // a card only for the monthly service (createDealSubscription; the page asks for one on the same terms)
+    if (!d.data.service?.enabled) throw new HttpError(409, "no_subscription");
     const s = (await query("SELECT * FROM billing.subscriptions WHERE id = $1", [d.subscription_id])).rows[0];
     if (!s || s.status === "canceled") throw new HttpError(409, "no_subscription");
     const r = await callToro("/proAlgoSales/card/createProcess", { subscriptionId: s.id });

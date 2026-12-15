@@ -27,7 +27,7 @@ export default {
   "(חזר לאישור הלקוח)": "(back to the client for approval)",
 
   // the agreement's text
-  "{{firstChargeDate}} בטקסט מוחלף בכל הסכם בתאריך החיוב הראשון של השירות החודשי.": "{{firstChargeDate}} in the text becomes, in each agreement, the first charge date of the monthly service.",
+  "בכל הסכם מוחלפים לפי השירות החודשי של העסקה: {{serviceStart}} (סעיף 6.2) במועד החיוב הראשון ובמועד המעבר למחיר הקבוע, {{aiReviewIncluded}} (6.3) ו-{{liabilityIncluded}} (12.3) בתקופה הכלולה במחיר הפרויקט של עסקאות ישנות (ריק בעסקאות חדשות), ו-{{firstChargeDate}} בתאריך החיוב הראשון.": "In each agreement these are filled from the deal's monthly service: {{serviceStart}} (clause 6.2) with the first charge date and the switch to the regular price, {{aiReviewIncluded}} (6.3) and {{liabilityIncluded}} (12.3) with the period included in the project price of older deals (empty in new deals), and {{firstChargeDate}} with the first charge date.",
   "לכל פרק צריך כותרת": "Every section needs a title",
   "הנוסח נשמר. הסכמים חדשים ייצאו איתו": "Text saved. New agreements will use it",
   "חזרנו לנוסח המקורי": "Back to the original text",

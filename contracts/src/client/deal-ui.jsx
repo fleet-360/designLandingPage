@@ -1,6 +1,6 @@
 import React from "react";
 import { Banknote, Check, Code2, CreditCard, HeartHandshake, Headset, LifeBuoy, MapPin, Rocket, TrendingDown, TrendingUp, Truck } from "lucide-react";
-import { dmy, nis } from "@/sales/lib";
+import { dmy, nis, serviceRowText } from "@/sales/lib";
 import { t } from "@/i18n";
 import { Container } from "./ui.jsx";
 
@@ -84,7 +84,7 @@ function roadStops(o) {
         stops.push({
           t: paid === 0 ? t("תמיכה ותחזוקה") : t("תמיכה שוטפת"),
           s: paid === 0 ? t("צוות שמכיר את המערכת שלכם") : t("ממשיכים לשפר ולתחזק"),
-          s2: r.when,
+          s2: serviceRowText(r).when,
           icon: paid === 0 ? LifeBuoy : HeartHandshake,
         });
         paid++;

@@ -4,7 +4,7 @@
 import { jsPDF } from "jspdf";
 import { query } from "./db.js";
 import { HEBREW_RE, loadFonts, RTL_OPTIONS, rtlText } from "./sign-pdf.js";
-import { payInstructions } from "./deal.js";
+import { payInstructions, serviceNote } from "./deal.js";
 import { PAYMENT_METHODS } from "./sales-calc.js";
 import { HOURS_NOTE, insertSpec, specFile } from "./spec-pdf.js";
 
@@ -139,6 +139,9 @@ export async function generateDealPdf(snapshot, { specBytes } = {}) {
   if (order.service?.enabled && order.service.rows.length) {
     w.text("שירות חודשי", { size: 12, bold: true });
     w.table([170, 170, 163], order.service.rows.map((r) => [r.label, r.when, r.price ? `${nis(r.price)} + מע"מ (${nis(r.priceWithVat)})` : "כלול"]), { head: ["תקופה", "מתי", "לחודש"] });
+    // the introductory price: which charges it is for (orders made before keep the table alone)
+    const note = serviceNote(order);
+    if (note) w.text(note, { size: 9.5 });
   }
   w.text("תחילת עבודה ויעד פיתוח משוער", { size: 12, bold: true });
   w.text(`העבודה מתחילה לאחר קבלת המקדמה בפועל וקבלת החומרים והגישות שסוכמו לפתיחת הפרויקט.${order.project.targetWeeks ? ` יעד פיתוח משוער: ${order.project.targetWeeks} שבועות מתחילת העבודה.` : ""}`);

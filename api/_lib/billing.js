@@ -1,15 +1,17 @@
 // Standing orders (billing.subscriptions) and their charges. The site decides what is due and when;
 // Toro charges the saved card token, issues the invoice and reports back (api/_routes/billing/*).
 import { query } from "./db.js";
-import { addDays, addMonths, billingDayOnOrAfter, chargeAmountAt, israelDate, withVat } from "./sales-calc.js";
+import { addDays, addMonths, billingDayOnOrAfter, chargeAmountAt, chargeAmountFor, datedSchedule, israelDate, withVat } from "./sales-calc.js";
 import { logEvent, newToken } from "./sales.js";
 
 const iso = (d) => (d ? new Date(d).toISOString() : null);
 const day = (d) => (d ? String(d).slice(0, 10) : null); // DATE columns arrive as strings (db.js)
 
-export function subscriptionRow(r, base = "") {
+// priceDate: the date the next charge is priced by, when the caller knows it (nextChargeAmount);
+// otherwise the next charge date
+export function subscriptionRow(r, base = "", priceDate = null) {
   const k = r.charges_done;
-  const nextBefore = chargeAmountAt(r.schedule, k);
+  const nextBefore = chargeAmountFor(r.schedule, k, priceDate || day(r.next_charge_date) || day(r.start_date));
   return {
     id: r.id,
     createdAt: iso(r.created_at),
@@ -66,7 +68,8 @@ export const chargeDate = (startDate, dayOfMonth, k) => (k === 0 ? startDate : a
 // is the next billing day after today, so missed months are not charged one a day.
 export async function advanceAfterPaid(db, s, dueDate, cardSuffix = null) {
   const done = s.charges_done + 1;
-  const ended = chargeAmountAt(s.schedule, done) == null;
+  // a schedule priced by date never ends; one counted in charges ends with its last period
+  const ended = chargeAmountFor(s.schedule, done, null) == null;
   let next = ended ? null : chargeDate(s.start_date || dueDate, s.day_of_month, done);
   if (next && next <= today()) next = billingDayOnOrAfter(addDays(today(), 1), s.day_of_month);
   await db.query(
@@ -92,9 +95,27 @@ export async function createSubscription(s, db = { query }) {
   return rows[0];
 }
 
-/** A signed deal's standing order for the monthly service, waiting for the card. -> the fresh deal row */
+/**
+ * The amount (before VAT) of s's next charge, and the date it is priced by. A schedule priced by date
+ * (the introductory price) goes by the due date of the first attempt at this charge, so a charge retried
+ * after the switch date keeps the price of its original date (a new card, a resume and "charge now" move
+ * next_charge_date to today). A schedule counted in charges is priced as it always was.
+ */
+export async function nextChargeAmount(db, s) {
+  if (!datedSchedule(s.schedule)) return { before: chargeAmountAt(s.schedule, s.charges_done), priceDate: day(s.next_charge_date) };
+  const first = await db.query(
+    "SELECT due_date FROM billing.charges WHERE subscription_id = $1 AND charge_index = $2 ORDER BY id LIMIT 1", [s.id, s.charges_done]);
+  const priceDate = day(first.rows[0]?.due_date) || day(s.next_charge_date);
+  return { before: chargeAmountFor(s.schedule, s.charges_done, priceDate), priceDate };
+}
+
+/**
+ * A signed deal's standing order for the monthly service, waiting for the card. -> the fresh deal row
+ * Only with the monthly service on: a deal without one has no standing order, whatever its switch says
+ * (deals saved before the form turned it off with the service).
+ */
 export async function createDealSubscription(d) {
-  if (!d.data.standingOrder?.enabled || d.subscription_id) return d;
+  if (!d.data.service?.enabled || !d.data.standingOrder?.enabled || d.subscription_id) return d;
   const so = d.data.standingOrder;
   const s = await createSubscription({
     dealId: d.id,
@@ -114,17 +135,20 @@ export async function createDealSubscription(d) {
   return (await query("SELECT * FROM sales.deals WHERE id = $1", [d.id])).rows[0];
 }
 
-// The deal's monthly service -> a standing order schedule (the included months are not charged:
-// the first charge is when they end)
+// The deal's monthly service -> a standing order schedule. The introductory price keeps its switch date
+// ({ until, amount }, priced by the charge's date); periods counted in months stay so (deals made before,
+// whose included months are not charged: the first charge is when they end).
 export function scheduleFromService(service) {
-  return (service.periods || []).map((p) => ({ months: p.months || null, amount: Number(p.price) }));
+  return (service.periods || []).map((p) => (p.until
+    ? { until: p.until, amount: Number(p.price) }
+    : { months: p.months || null, amount: Number(p.price) }));
 }
 
 // First charge (date and amount with VAT) for messages; null while the start date is unknown
 export function firstCharge(r) {
   const k = r.charges_done || 0;
   const date = day(r.next_charge_date) || day(r.start_date);
-  const before = chargeAmountAt(r.schedule, k);
+  const before = chargeAmountFor(r.schedule, k, date);
   if (!date || before == null) return null;
   return { date, amount: withVat(before, r.vat_rate) };
 }

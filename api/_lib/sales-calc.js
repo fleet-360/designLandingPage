@@ -161,15 +161,46 @@ export function paymentSchedule(deal, from = israelDate()) {
 
 export const withVat = (amount, rate) => shekels(agorot(amount) + Math.round((agorot(amount) * Number(rate)) / 100));
 
+// The monthly service as deals price it from the introductory price on (service.v 2): no free period.
+// periods: [{ until: "YYYY-MM-DD", price }, { months: null, price }] (an introductory price for the charges
+// due before `until`, then the regular price with no end), or [{ months: null, price }] (the regular price
+// from the first charge). Deals made before keep their periods counted in months (servicePeriods below).
+export const introPricing = (service) => service?.v === 2 || (service?.periods || []).some((p) => p?.until);
+
+const dmy = (iso) => iso.split("-").reverse().join("/");
+
 /**
- * Monthly service for the order page: { includedMonths, periods: [{ months|null, price }] }
- * -> rows [{ label, when, price, priceWithVat }]
+ * Monthly service for the order page: { includedMonths, periods: [{ months|null, price }] }, or the
+ * introductory price (introPricing) -> rows [{ label, when, price, priceWithVat }]. The rows of the
+ * introductory price also say what they are and their dates, for the screens to write in either
+ * language: { kind: 'intro'|'regular', from, to } (to: the last day of the introductory price).
  */
 export function servicePeriods(service, vatRate, firstChargeDate) {
   if (!service?.enabled) return [];
+  if (introPricing(service)) {
+    const intro = (service.periods || []).find((p) => p.until);
+    const regular = (service.periods || []).find((p) => !p.until);
+    const rows = [];
+    if (intro) {
+      const to = addDays(intro.until, -1);
+      rows.push({
+        kind: "intro", label: "מחיר היכרות", from: firstChargeDate || null, to,
+        when: firstChargeDate ? `מ-${dmy(firstChargeDate)} עד ${dmy(to)}` : `עד ${dmy(to)}`,
+        price: Number(intro.price), priceWithVat: withVat(intro.price, vatRate),
+      });
+    }
+    if (regular) {
+      const from = intro ? intro.until : firstChargeDate || null;
+      rows.push({
+        kind: "regular", label: intro ? "מחיר קבוע" : "מחיר חודשי", from, to: null,
+        when: from ? `מ-${dmy(from)}` : "",
+        price: Number(regular.price), priceWithVat: withVat(regular.price, vatRate),
+      });
+    }
+    return rows;
+  }
   // with a first charge date (agreement v2): included until then, the periods run from it
   if (firstChargeDate) {
-    const dmy = (iso) => iso.split("-").reverse().join("/");
     const day = Number(firstChargeDate.slice(8, 10));
     const rows = [{ label: "כלול במחיר הפרויקט", when: `עד ${dmy(firstChargeDate)}`, price: 0, priceWithVat: 0 }];
     let from = firstChargeDate;
@@ -206,4 +237,40 @@ export function chargeAmountAt(schedule, k) {
     start += Number(p.months);
   }
   return null; // the schedule ended
+}
+
+// A standing order priced by date: its first period has an `until` (deals with the introductory price)
+export const datedSchedule = (schedule) => Array.isArray(schedule) && schedule.some((p) => p?.until);
+
+/**
+ * The amount (before VAT) of the k-th monthly charge (0-based) of a standing order, due on `due`.
+ * A schedule priced by date, [{ until, amount }, { months: null, amount }]: a charge due before `until` is
+ * at the first amount, one due on it or after at the second, and it never ends (a charge whose date is not
+ * known yet counts as the first). Any other schedule is counted in charges, exactly as chargeAmountAt.
+ */
+export function chargeAmountFor(schedule, k, due) {
+  if (!datedSchedule(schedule)) return chargeAmountAt(schedule, k);
+  for (const p of schedule) {
+    if (!p.until) return Number(p.amount);
+    if (!due || due < p.until) return Number(p.amount);
+  }
+  return null;
+}
+
+/**
+ * What is wrong with a standing order's schedule, or null. [{ months|null, amount }] counted in charges,
+ * or [{ until, amount }, { months: null, amount }] by date. An `until` only on the first period (and then
+ * only the open-ended price after it), at most one open-ended period and only as the last, every amount
+ * above zero.
+ */
+export function scheduleError(list) {
+  if (!Array.isArray(list) || !list.length) return "bad_schedule";
+  if (list.some((p) => !(Number(p?.amount) > 0))) return "bad_schedule";
+  if (list.some((p, i) => p.until && (i > 0 || p.months))) return "bad_schedule_until";
+  if (list.some((p) => p.until !== undefined && p.until !== null && !/^\d{4}-\d{2}-\d{2}$/.test(String(p.until)))) return "bad_schedule_until";
+  const open = list.filter((p) => !p.until && !p.months);
+  if (open.length > 1) return "bad_schedule_open";
+  if (open.length && list[list.length - 1] !== open[0]) return "bad_schedule_open";
+  if (list[0].until && (list.length !== 2 || open.length !== 1)) return "bad_schedule_until";
+  return null;
 }

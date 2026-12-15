@@ -69,20 +69,35 @@ made before this keep their deposit % and equal installments counted from the ap
 
 **The new-deal form shows each part as one line** (client, key lines, project, price and payments, monthly
 service, terms in the agreement) with "ערוך" to open it; only the spec PDF and what is still missing (no client
-email, no price, no monthly price) are open from the start. A new deal starts filled: the client from the CRM card
-and `/api/sales/known`, the payments as the deposit (`depositPercent`) and `installments` monthly payments, the first
-monthly charge on the 1st of the month `service.firstChargeMonths` months ahead, the rates and service components
-from the settings, and the project's name, when left empty, from the client's name. The invite always copies the
+email, no price, the monthly service) are open from the start. A new deal starts filled: the client from the CRM card
+and `/api/sales/known`, the payments as the deposit (`depositPercent`) and `installments` monthly payments, the rates
+and service components from the settings, and the project's name, when left empty, from the client's name. The first
+monthly charge date has no default: sales picks it in every deal with a service, and the form says so until it is. The invite always copies the
 sales person (their CRM address, or the one this browser remembers) and texts only the client's own mobile, with a
-switch. Only what breaks the deal stops it: the client's email, the price, payments that add up to it, the monthly
-price and first charge date when there is a service. A bad mobile, tax id or contact email is left out with a
+switch. Only what breaks the deal stops it: the client's email, the price, payments that add up to it, the regular
+monthly price, the first charge date and (with an introductory price) a switch date after it, when there is a service. A bad mobile, tax id or contact email is left out with a
 warning and the client fills it on their page. Sending asks once only when the client sees neither a spec nor a
 published film. Editing an existing deal opens every part. The client approves the order, which freezes the schedule from that day and emails the
 payment details to their accounting. The client then signs. The PDF is generated and stored with a
 SHA-256 of everything signed, a copy is emailed, and the standing order is created waiting for a card.
 Saving the card is a separate last step, so the signed agreement is kept even if the client stops there.
-"הפרויקט התחיל" in the admin sets the first charge (start of work + included months, on the billing day)
-and emails the client.
+"הפרויקט התחיל" in the admin sets the first charge of deals made before first charge dates existed (start of work +
+included months, on the billing day) and emails the client.
+
+**The monthly service** (`data.service`, `sales/service.js` in the form). There is no free period: the service is
+charged from the first charge date (`standingOrder.startDate`). Sales types two prices before VAT: an optional
+introductory price with the date the regular price starts, and the regular price, with no end
+(`{ v: 2, periods: [{ until, price }, { months: null, price }] }`, the first left out without an introductory price). A
+charge due before that date is at the introductory price, one due on it or after at the regular price; the standing
+order keeps the date (`schedule: [{ until, amount }, { months: null, amount }]`, `sales-calc.js chargeAmountFor`), and a
+charge retried after the switch keeps the price of its first attempt's due date (`billing.js nextChargeAmount`). The
+order page, the client's page (Hebrew and English), the order email, the card emails and the PDF show both prices with
+VAT and the switch date. With the service off there is no standing order: the server turns its switch off
+(`deal.js cleanDealData`), creates no subscription (`billing.js createDealSubscription`) and the client's page asks
+for no card. Deals made before keep their periods counted in months and the service included in the project price
+until the first charge, word for word in the agreement, and their standing orders price by charge count as before. The
+form shows such a deal's service as it was sent and changes it only when sales re-enters it, saying what changes (the
+included period removed, the new first charge date, the prices) in the part and again before saving.
 
 **Demo film on the order page.** Part of the deal form ("סרטון דמו בעמוד ההזמנה", after the project), so the film is ready
 when the deal is created: a new deal's film is a draft (`sales.film_drafts`, `?draft=`) that creating the deal moves
@@ -140,7 +155,10 @@ billing day: a start date moves forward to it, and after a pause or failed attem
 the next billing day (missed months are not charged one after another). A charge Toro took but never
 reported stays "בתהליך" and blocks the order; after 30 minutes the admin can mark it "נגבה" (after
 checking Grow) or "לא נגבה" (charged again in the next run). The admin can pause,
-resume, cancel, edit the amounts or dates, charge now, and send the card link.
+resume, cancel, edit the amounts or dates, charge now, and send the card link. A schedule is counted in charges
+(`[{ months|null, amount }]`) or, for a deal's introductory price, priced by date (`[{ until, amount }, { months: null,
+amount }]`); the admin refuses any other shape (`sales-calc.js scheduleError`). "Charge now" makes the next charge due
+today, so an introductory price applies to it when today is before the switch date.
 
 ## Toro (cars-server, `proAlgoSales/`, new code only)
 
@@ -170,7 +188,7 @@ The site trusts Toro's calls by its IP (`api/_lib/toro.js`), the same as `/api/p
 - **A new form starts filled:** `p` carries the card's contact, company, email, phone, tax id, the contact's
   role, the other contact people and (for a deal) the price and the monthly price. The deal form takes the
   signer's role from the role, the accounts contact from the contact whose role says accounts (הנהלת חשבונות,
-  כספים, CFO...), and the first service period's price from the monthly price. Then both forms ask
+  כספים, CFO...), and the regular monthly price from the monthly price. Then both forms ask
   `/api/sales/known` (by the card's id and the client's addresses) for what the client's newest deal (signed
   first) and spec request (paid first) already hold, and fill only the fields still empty, address and
   authorized contact included; the form says which document it filled from. The spec request's "what the
@@ -233,7 +251,10 @@ The agreement text is `api/_lib/agreement-v1.js` (from the Word file), `agreemen
 `tools/sales/agreement_v3_from_v2.py` builds from v2 the same way, so each script is the full list of differences.
 v3 (clauses 5.2–5.4, 9.2א) describes payments set one by one: each with its date, amount and method, checks
 collected on the pickup day in the order. Deals made before that (deposit % and equal installments) keep v2. A deal shows the current version until it is signed; the signed text is frozen in its snapshot.
-In v2, clause 6.2 names the first charge date that sales sets on the deal ("{{firstChargeDate}}").
+In v2, clause 6.2 names the first charge date that sales sets on the deal ("{{firstChargeDate}}"). In v3, clauses 6.2,
+6.3 and 12.3 are filled per deal (`deal.js serviceTerms`): "{{serviceStart}}" (the first charge date, and the switch to
+the regular price), "{{aiReviewIncluded}}" and "{{liabilityIncluded}}" (the period included in the project price, empty
+for deals with the introductory price; deals made before get the words they were sent with).
 A manager's edit of the current version's text (see above) keeps the version's name; the signed PDF prints the
 date of that edit next to it.
 
@@ -247,4 +268,7 @@ date of that edit next to it.
 `npm test` (dates, business days, amounts); `node tests/e2e-sales.mjs http://localhost:5175` (the whole
 flow against a local server and database); `node tests/e2e-sales-edge.mjs http://localhost:5175`
 (underpayment, overlapping holds and bookings, billing dates, a stuck charge); `node tests/e2e-sales-manual.mjs http://localhost:5175`
-(spec requests and deals entered by hand); `tests/e2e-toro.mjs` (site + Toro module together).
+(spec requests and deals entered by hand); `node tests/e2e-service-intro.mjs http://localhost:5175` (the monthly service
+with an introductory price: the form's rules, the charges before and after the switch, a retry, the service off, a deal
+made before); `tests/e2e-toro.mjs` (site + Toro module together). `npm test` passes `tests/` as a directory, which
+Node 22 does not run; `node --test tests/*.test.mjs` does.

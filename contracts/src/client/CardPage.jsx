@@ -17,8 +17,11 @@ export default function CardPage({ token }) {
   if (s === null) return <Shell><Notice title={t("הקישור אינו פעיל")} text={t("ייתכן שהוראת הקבע הסתיימה או בוטלה. לשאלות אפשר לפנות אלינו.")} /></Shell>;
   if (s === "failed") return <Shell><LoadFailed /></Shell>;
 
-  const periods = (s.schedule || []).map((p, i) => ({
-    label: p.months ? t("{n} חודשים", { n: p.months }) : i ? t("בהמשך") : t("חודשי"),
+  // an introductory price is for the charges due before its date (`until`), the regular price from that date on
+  const periods = (s.schedule || []).map((p, i, all) => ({
+    label: p.until ? t("לחיובים לפני {date}", { date: dmy(p.until) })
+      : i && all[i - 1].until ? t("מ-{date}", { date: dmy(all[i - 1].until) })
+      : p.months ? t("{n} חודשים", { n: p.months }) : i ? t("בהמשך") : t("חודשי"),
     amount: Math.round(Number(p.amount) * (1 + s.vatRate / 100) * 100) / 100,
   }));
 
