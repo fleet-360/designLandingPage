@@ -155,13 +155,14 @@ test("a deal made before keeps its months, its included period and its agreement
   assert.ok(text.includes("ששולמו ב-12 החודשים שקדמו לאירוע, ובתקופה שעד תחילת החיוב החודשי – על הסכום שנקבע לכך בנספח ההזמנה."));
 });
 
-test("a deal with the introductory price: the agreement has no free period and names the switch date", () => {
+test("a deal with the introductory price: the agreement has no free period, and 6.2 names only the first charge", () => {
   const d = clean({ enabled: true, v: 2, periods: [{ until: "2027-09-01", price: 500 }, { months: null, price: 800 }] });
   const text = JSON.stringify(buildAgreement({ client: {}, data: d }, DEFAULT_SETTINGS));
   assert.ok(!text.includes("{{"));
   assert.ok(!text.includes("כלול במחיר הפרויקט"));
   assert.ok(!text.includes("בתקופה שעד תחילת החיוב החודשי"));
-  assert.ok(text.includes("החיוב החודשי יתחיל ב-01/01/2027. חיוב שמועדו לפני 01/09/2027 יהיה במחיר ההיכרות, וחיוב שמועדו ב-01/09/2027 או אחריו יהיה במחיר הקבוע"));
+  assert.ok(text.includes("ברכיבים ובמחירים שבנספח ההזמנה. החיוב החודשי יתחיל ב-01/01/2027. דמי השירות"));
+  assert.ok(!text.includes("מחיר ההיכרות")); // the prices and the switch date are in the order details only
   const regular = clean({ enabled: true, v: 2, periods: [{ months: null, price: 800 }] });
   const t2 = JSON.stringify(buildAgreement({ client: {}, data: regular }, DEFAULT_SETTINGS));
   assert.ok(t2.includes("החיוב החודשי יתחיל ב-01/01/2027. דמי השירות"));

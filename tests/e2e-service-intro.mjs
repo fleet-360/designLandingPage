@@ -73,7 +73,8 @@ const rows = view.order.service.rows;
 assert.deepEqual(rows.map((r) => [r.kind, r.from, r.to, r.price, r.priceWithVat]), [["intro", START, addDays(SWITCH, -1), 500, 590], ["regular", SWITCH, null, 800, 944]]);
 const clauses = JSON.stringify(view.agreement);
 assert.ok(!clauses.includes("כלול במחיר הפרויקט"), "no free period in the agreement");
-assert.ok(clauses.includes(`חיוב שמועדו לפני ${SWITCH.split("-").reverse().join("/")} יהיה במחיר ההיכרות`));
+assert.ok(clauses.includes(`החיוב החודשי יתחיל ב-${START.split("-").reverse().join("/")}. דמי השירות`));
+assert.ok(!clauses.includes("מחיר ההיכרות"), "the agreement names only the first charge; the prices are in the order");
 console.log("rows:", rows.map((r) => `${r.label} ${r.when} ${r.priceWithVat}`).join(" | "));
 
 step("signing creates the standing order priced by date");

@@ -252,8 +252,8 @@ The agreement text is `api/_lib/agreement-v1.js` (from the Word file), `agreemen
 v3 (clauses 5.2–5.4, 9.2א) describes payments set one by one: each with its date, amount and method, checks
 collected on the pickup day in the order. Deals made before that (deposit % and equal installments) keep v2. A deal shows the current version until it is signed; the signed text is frozen in its snapshot.
 In v2, clause 6.2 names the first charge date that sales sets on the deal ("{{firstChargeDate}}"). In v3, clauses 6.2,
-6.3 and 12.3 are filled per deal (`deal.js serviceTerms`): "{{serviceStart}}" (the first charge date, and the switch to
-the regular price), "{{aiReviewIncluded}}" and "{{liabilityIncluded}}" (the period included in the project price, empty
+6.3 and 12.3 are filled per deal (`deal.js serviceTerms`): "{{serviceStart}}" (the first charge date; the prices and the
+switch date are in the order details), "{{aiReviewIncluded}}" and "{{liabilityIncluded}}" (the period included in the project price, empty
 for deals with the introductory price; deals made before get the words they were sent with).
 A manager's edit of the current version's text (see above) keeps the version's name; the signed PDF prints the
 date of that edit next to it.

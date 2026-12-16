@@ -325,9 +325,10 @@ export function payInstructions(order) {
 
 // Per-deal values in the agreement's text. {{firstChargeDate}}: the first charge date (v2 clause 6.2, and
 // texts saved before the others). In v3, clauses 6.2, 6.3 and 12.3 say when the service starts being
-// charged: from the introductory price on (service v 2) there is no free period, and 6.2 names the switch
-// date when there is one; deals made before keep the service included in the project price until the
-// first charge, word for word as they were sent.
+// charged: from the introductory price on (service v 2) there is no free period, and 6.2 names only the
+// first charge date (the prices and the switch date are in the order details it refers to, as approved
+// on 2026-12-16); deals made before keep the service included in the project price until the first
+// charge, word for word as they were sent.
 export function serviceTerms(service, startDate) {
   const dmy = (iso) => iso.split("-").reverse().join("/");
   const date = startDate ? dmy(startDate) : "במועד שהחברה תודיע עליו בכתב";
@@ -339,13 +340,9 @@ export function serviceTerms(service, startDate) {
       liabilityIncluded: ", ובתקופה שעד תחילת החיוב החודשי – על הסכום שנקבע לכך בנספח ההזמנה",
     };
   }
-  // the switch date only with the service on (the form keeps what was typed while it is off)
-  const intro = service.enabled ? (service.periods || []).find((p) => p.until) : null;
   return {
     firstChargeDate: date,
-    serviceStart: `החיוב החודשי יתחיל ב-${date}.${intro
-      ? ` חיוב שמועדו לפני ${dmy(intro.until)} יהיה במחיר ההיכרות, וחיוב שמועדו ב-${dmy(intro.until)} או אחריו יהיה במחיר הקבוע, כמפורט בנספח ההזמנה.`
-      : ""}`,
+    serviceStart: `החיוב החודשי יתחיל ב-${date}.`,
     aiReviewIncluded: "",
     liabilityIncluded: "",
   };
