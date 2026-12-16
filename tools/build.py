@@ -718,8 +718,8 @@ UK_LOGO_FILES = {"bulthaup": "/assets/img/clients/bulthaup.webp"}
 def uk_logo_wall(heading):
     """The /uk client logos: the site's logo wall (as client_wall builds it) with the English logos of the /ai deck."""
     logos = [(UK_LOGO_FILES.get(n, src), n) for src, n in ai_partner_logos() if n not in UK_HIDDEN_LOGOS]
-    li = lambda src, name, hidden="": (f'<li{hidden}><img src="{src}" alt="{"" if hidden else esc(name)}" loading="lazy" '
-                                       f'decoding="async" width="180" height="80"></li>')
+    li = lambda src, name, hidden="": (f'<li{hidden}><img src="{src}" alt="{"" if hidden else esc(name)}" loading="eager" '
+                                       f'decoding="sync" fetchpriority="low" width="180" height="80"></li>')
     half = (len(logos) + 1) // 2
     rows = "".join(
         f'<ul class="logo-row{" logo-row--rev" if i else ""}">{"".join(li(*l) for l in row)}'
@@ -972,7 +972,8 @@ def product_cubes():
 
 def client_wall(clients, heading=True):
     logos = [c for c in clients if c.get("image")]
-    li = lambda c, hidden="": f'<li{hidden}><img src="{img(c["image"])}" alt="{"" if hidden else esc(c["name_he"])}"{"" if hidden else en_attr("alt", c.get("name_en"))} loading="lazy" decoding="async" width="180" height="80"></li>'
+    # loaded up front: lazy or async-decoded logos pop in blank as the mobile marquee brings them on screen
+    li = lambda c, hidden="": f'<li{hidden}><img src="{img(c["image"])}" alt="{"" if hidden else esc(c["name_he"])}"{"" if hidden else en_attr("alt", c.get("name_en"))} loading="eager" decoding="sync" fetchpriority="low" width="180" height="80"></li>'
     # two rows; each repeats its logos (aria-hidden) so the mobile marquee loops seamlessly
     half = (len(logos) + 1) // 2
     items = "".join(
