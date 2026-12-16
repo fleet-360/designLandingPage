@@ -373,4 +373,13 @@ export default {
   "חזרה ללקוחות": "Back to customers",
   "כל יצירה, עדכון ומחיקה — מי ביצע ומתי. אפשר לשחזר רשומה שנמחקה או להחזיר מצב קודם.": "Every create, update and delete: who did it and when. You can restore a deleted record or revert to a previous state.",
   "עדיין אין פעולות במערכת": "No activity yet",
+  // the monthly service: introductory and regular prices, no free period
+  "לחיובים לפני {date}": "for charges before {date}",
+  "{a} לחיובים לפני {date}": "{a} for charges before {date}",
+  "{a} לחודש מ-{date}": "{a}/month from {date}",
+  "חיובים לפני": "Charges before",
+  "במחיר": "at",
+  "תאריך המעבר למחיר הקבוע": "Date the regular price starts",
+  "תאריך מעבר אפשר רק בתקופה הראשונה, ואחריה תקופה אחת ללא הגבלה": "A switch date is allowed only on the first period, followed by one open-ended period",
+  "רק תקופה אחת ללא הגבלה, והיא האחרונה": "Only one open-ended period, and it must be the last",
 };

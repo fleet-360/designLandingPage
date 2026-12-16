@@ -39,6 +39,19 @@ CHANGES = [
     ("9.2/א",
      "המקדמה – 30% מהתמורה הקבועה.",
      "המקדמה – בסכום הנקוב לה בלוח התשלומים."),
+    # the monthly service without a free period, with an introductory price until a switch date (2026-12-15).
+    # The words now depend on the deal and are filled per deal (api/_lib/deal.js serviceTerms): deals made
+    # before get exactly the words replaced here; deals with the introductory price have no included period,
+    # and 6.2 names only the first charge date (prices and switch date are in the order details).
+    ("6.2",
+     "החיוב החודשי יתחיל ב-{{firstChargeDate}}, ועד אז השירות כלול במחיר הפרויקט. דמי השירות",
+     "{{serviceStart}} דמי השירות"),
+    ("6.3",
+     ", לרבות בתקופה שעד תחילת החיוב החודשי, זכאי",
+     "{{aiReviewIncluded}}, זכאי"),
+    ("12.3",
+     ", ובתקופה שעד תחילת החיוב החודשי – על הסכום שנקבע לכך בנספח ההזמנה.",
+     "{{liabilityIncluded}}."),
 ]
 
 # new items: (clause, sub item)

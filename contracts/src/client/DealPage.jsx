@@ -6,7 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import SignaturePad from "@/components/sign/SignaturePad";
 import { api, dmy, dateTime, errorText, FIELD_ERRORS, fileToDataUrl, fullNameOk, getWithRetry, isEmail, mobileIL, nis, taxIdIL, cleanText } from "@/sales/lib";
-import { Container, ErrorLine, Field, Loading, LoadFailed, METHOD_NAMES, Notice, PreviewStrip, PriceCard, ScheduleTable, Section, ServiceTimeline, Shell, Stepper } from "./ui.jsx";
+import { Container, ErrorLine, Field, Loading, LoadFailed, METHOD_NAMES, Notice, PreviewStrip, PriceCard, ScheduleTable, Section, ServicePrices, ServiceTimeline, Shell, Stepper } from "./ui.jsx";
 import { DealHero, JourneyRoad, PayHow } from "./deal-ui.jsx";
 import CardSetup from "./CardSetup.jsx";
 import DemoFilm, { ClientsStrip, VideoFilm } from "./DemoFilm.jsx";
@@ -32,7 +32,9 @@ export default function DealPage({ token, initial }) {
   if (d === "failed") return <Shell><LoadFailed /></Shell>;
 
   const so = d.order.standingOrder;
-  const needsCard = Boolean(so?.enabled);
+  // a card only for the monthly service: an order saved with the service off could still have its
+  // standing order switched on (the server creates none for it either, billing.js createDealSubscription)
+  const needsCard = Boolean(d.order.service?.enabled && so?.enabled);
   const steps = [
     { label: t("הזמנת העבודה"), done: Boolean(d.approvedAt) },
     { label: t("חתימה"), done: Boolean(d.signedAt) },
@@ -73,6 +75,7 @@ export default function DealPage({ token, initial }) {
               firstCharge={d.subscription.firstCharge}
               startKnown={d.subscription.startKnown}
               includes={d.order.service.includes}
+              rows={d.order.service.rows}
               open={() => api(url, { method: "POST", body: { action: "card" } })}
               check={async () => Boolean((await load()).subscription?.card)}
               onSkip={() => setSkipCard(true)}
@@ -156,6 +159,7 @@ function OrderStep({ d, post }) {
       <Container className="space-y-5 py-8 pb-16">
         {/* the price after what is built and the road ahead, right above how it is paid */}
         <PriceCard price={o.price} />
+        <ServicePrices service={o.service} vatRate={o.price.vatRate} />
         <Section title={t("לוח התשלומים")}>
           <p className="mb-3 text-sm text-muted-foreground">
             {o.payInfo
@@ -219,7 +223,7 @@ function OrderStep({ d, post }) {
 
 function so(o) {
   const s = o.standingOrder;
-  if (!s?.enabled) return "";
+  if (!o.service?.enabled || !s?.enabled) return "";
   return s.startDate
     ? t("התשלום החודשי בהוראת קבע בכרטיס אשראי, החל מ-{date}. את הכרטיס מזינים אחרי החתימה.", { date: dmy(s.startDate) })
     : t("התשלום החודשי בהוראת קבע בכרטיס אשראי, בתום החודשים הכלולים. את הכרטיס מזינים אחרי החתימה.");
@@ -395,10 +399,8 @@ const Rows = ({ rows }) => (
 function Appendix({ d }) {
   const ap = d.agreement.appendix;
   const o = d.order;
-  // the monthly service: the periods with a price, and the one included in the project's price
-  const service = o.service?.enabled ? o.service.rows || [] : [];
-  const monthly = service.filter((r) => r.price);
-  const included = service.find((r) => !r.price);
+  // the monthly service: the periods with a price (and, in deals made before, the one included in the project's price)
+  const monthly = o.service?.enabled ? (o.service.rows || []).filter((r) => r.price) : [];
   return (
     <section id="appendix" className="pa-card scroll-mt-4 space-y-5 p-5 sm:p-7">
       <div>
@@ -432,20 +434,7 @@ function Appendix({ d }) {
             <p className="mt-1 text-2xl font-black"><span className="pa-num">{nis(o.price.amount)}</span> <span className="text-sm font-medium text-[#E8DCC0]">{t('+ מע"מ')}</span></p>
             <p className="mt-0.5 text-sm text-[#E8DCC0]"><span className="pa-num">{nis(o.price.total)}</span> {t('כולל מע"מ')}</p>
           </div>
-          {monthly.length > 0 && (
-            <div className="rounded-xl border border-border bg-white/60 p-4">
-              <p className="text-sm font-bold text-muted-foreground">{t("השירות החודשי")}</p>
-              <ul className="mt-1 space-y-1.5">
-                {monthly.map((r, i) => (
-                  <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-3">
-                    <span className="text-2xl font-black"><span className="pa-num">{nis(r.price)}</span> <span className="text-sm font-medium text-muted-foreground">{t('לחודש + מע"מ')}</span></span>
-                    <span className="text-sm text-muted-foreground">{r.when}</span>
-                  </li>
-                ))}
-              </ul>
-              {included && <p className="mt-1.5 text-sm text-muted-foreground">{t("כלול במחיר הפרויקט {when}.", { when: included.when })}</p>}
-            </div>
-          )}
+          {monthly.length > 0 && <ServicePrices service={o.service} vatRate={o.price.vatRate} />}
         </div>
         <p className="mb-3 text-[15px]">{t("מחיר הפרויקט:")} <span className="pa-num font-semibold">{nis(o.price.amount)}</span> {t('לפני מע"מ')}{o.price.listAmount > o.price.amount && <> {t("אחרי הנחה של")} <span className="pa-num">{nis(o.price.discount)}</span> {t("ממחיר של")} <span className="pa-num">{nis(o.price.listAmount)}</span></>} (<span className="pa-num">{nis(o.price.total)}</span> {t('כולל מע"מ')}).
           {ap.hourlyRates?.length > 0 && <> {t('תעריפי שעה לשינויים ולחישוב בביטול, לפני מע"מ:')} {ap.hourlyRates.map((r, i) => <span key={i}>{i > 0 && " · "}{r.role} <span className="pa-num">{nis(r.rate)}</span></span>)}.</>}
@@ -514,7 +503,7 @@ function Done({ d }) {
           <li className="flex gap-3"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-secondary text-sm font-bold">{deposit ? 2 : 1}</span>
             <div><p className="font-semibold">{t("פגישת פתיחה")}</p><p className="text-sm text-muted-foreground">{t("ניצור קשר לתיאום פגישת הפתיחה ולקבלת החומרים והגישות.")}</p></div>
           </li>
-          {o.standingOrder?.enabled && (
+          {o.service?.enabled && o.standingOrder?.enabled && (
             <li className="flex gap-3"><CalendarClock className="mt-1 h-5 w-5 shrink-0 text-primary" />
               <div>
                 <p className="font-semibold">{t("הוראת קבע לשירות החודשי")}</p>

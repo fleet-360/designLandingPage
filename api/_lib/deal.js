@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { AGREEMENT as AGREEMENT_V1 } from "./agreement-v1.js";
 import { AGREEMENT as AGREEMENT_V2 } from "./agreement-v2.js";
 import { AGREEMENT as AGREEMENT_V3 } from "./agreement-v3.js";
-import { chargeDayOf, israelDate, PAYMENT_METHODS, paymentSchedule, servicePeriods, withVat } from "./sales-calc.js";
+import { chargeDayOf, introPricing, israelDate, PAYMENT_METHODS, paymentSchedule, servicePeriods, withVat } from "./sales-calc.js";
 import { HttpError } from "./http.js";
 import { str } from "./sales.js";
 
@@ -89,6 +89,21 @@ export const agreementBase = (settings, version = CURRENT_AGREEMENT) =>
 export const agreementVersionFor = (deal) => (deal.data?.price?.payments?.length ? CURRENT_AGREEMENT : "v2");
 
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+const isoDate = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "");
+const money = (v) => Math.round(num(v) * 100) / 100;
+
+// The monthly service as the form sends it from the introductory price on (v 2): the introductory price
+// with its switch date ({ until, price }, left out when it has no price) and the regular price
+// ({ months: null, price }). -> [{ until, price }?, { months: null, price }?]
+function introPeriods(list) {
+  const all = Array.isArray(list) ? list.slice(0, 2) : [];
+  const intro = all.find((x) => x && "until" in x);
+  const regular = all.find((x) => x && !("until" in x));
+  return [
+    ...(money(intro?.price) > 0 ? [{ until: isoDate(intro.until), price: money(intro.price) }] : []),
+    ...(money(regular?.price) > 0 ? [{ months: null, price: money(regular.price) }] : []),
+  ];
+}
 const contact = (c = {}) => ({ name: str(c.name, 100), role: str(c.role, 100), phone: str(c.phone, 30), email: str(c.email, 160) });
 
 // Normalizes what the sales form sent. Throws 400 on anything unusable.
@@ -137,10 +152,18 @@ export function cleanDealData(b, settings) {
         checksPickupDate: /^\d{4}-\d{2}-\d{2}$/.test(String(pr.checksPickupDate || "")) ? pr.checksPickupDate : "",
       }),
     },
-    service: {
+    // v 2 (every deal from the introductory price on): no free period, the first charge is on the first
+    // charge date, at the introductory price until its switch date and then at the regular price with no
+    // end. Deals made before keep their periods counted in months and the service included in the project
+    // price until the first charge date (standingOrder.startDate); includedMonths is kept only for deals
+    // made before that (agreement v1). A deal moves to v 2 only when sales re-enters its monthly service.
+    service: sv.v === 2 ? {
       enabled: sv.enabled !== false,
-      // the service is included in the project price until the first charge date (standingOrder.startDate);
-      // includedMonths is kept only for deals made before that (agreement v1)
+      v: 2,
+      includedMonths: null,
+      periods: introPeriods(sv.periods),
+    } : {
+      enabled: sv.enabled !== false,
       includedMonths: sv.includedMonths == null ? null : Math.max(0, Math.trunc(num(sv.includedMonths, 3))),
       periods: (sv.periods || []).slice(0, 4).map((x) => ({ months: x.months ? Math.trunc(num(x.months)) : null, price: Math.round(num(x.price) * 100) / 100 }))
         .filter((x) => x.price > 0),
@@ -148,8 +171,10 @@ export function cleanDealData(b, settings) {
     standingOrder: (() => {
       // a first charge date sets the billing day; without one, the day asked for is used when the
       // project starts (api/_routes/sales/deals.js mark_project_started)
-      const start = /^\d{4}-\d{2}-\d{2}$/.test(String(so.startDate || "")) ? so.startDate : "";
-      return { enabled: Boolean(so.enabled), startDate: start, dayOfMonth: chargeDayOf(start, so.dayOfMonth) };
+      const start = isoDate(so.startDate);
+      // no monthly service, no standing order (the form hides its switch with the service, so it could
+      // stay on: the client was then asked for a card)
+      return { enabled: sv.enabled !== false && Boolean(so.enabled), startDate: start, dayOfMonth: chargeDayOf(start, so.dayOfMonth) };
     })(),
     appendix: {
       notIncluded: str(a.notIncluded, 2000),
@@ -183,6 +208,14 @@ export function cleanDealData(b, settings) {
   if (data.service.enabled && !data.service.periods.length) throw new HttpError(400, "bad_service_periods");
   // the agreement (clause 6.2) names the date the monthly charge starts
   if (data.service.enabled && !data.standingOrder.startDate) throw new HttpError(400, "bad_first_charge_date");
+  if (data.service.enabled && data.service.v === 2) {
+    const intro = data.service.periods.find((p) => "until" in p);
+    const regular = data.service.periods.find((p) => !("until" in p));
+    // the introductory price needs the regular price after it, and a switch date after the first charge
+    if (!regular) throw new HttpError(400, "bad_regular_price");
+    if (intro && !intro.until) throw new HttpError(400, "bad_switch_date");
+    if (intro && intro.until <= data.standingOrder.startDate) throw new HttpError(400, "bad_switch_date_order");
+  }
   return data;
 }
 
@@ -253,6 +286,22 @@ export function buildOrder(deal, settings, from = israelDate()) {
   };
 }
 
+// The monthly service's terms in a sentence, for the PDF and the emails (Hebrew): when the first charge is,
+// and with an introductory price, which charges it is for. Only orders with the introductory price (their
+// rows have a kind); orders made or frozen before keep their old wording, and get null.
+export function serviceNote(order) {
+  const rows = order.service?.enabled ? order.service.rows || [] : [];
+  if (!rows.some((r) => r.kind)) return null;
+  const dmy = (iso) => iso.split("-").reverse().join("/");
+  const start = order.standingOrder?.startDate;
+  const intro = rows.find((r) => r.kind === "intro");
+  const regular = rows.find((r) => r.kind === "regular");
+  return [
+    start && `החיוב החודשי הראשון: ${dmy(start)}${order.standingOrder?.enabled ? ", בהוראת קבע בכרטיס אשראי" : ""}.`,
+    intro && regular?.from && `חיוב שמועדו לפני ${dmy(regular.from)} הוא במחיר ההיכרות, וחיוב שמועדו ב-${dmy(regular.from)} או אחריו במחיר הקבוע, ללא הגבלת זמן.`,
+  ].filter(Boolean).join(" ") || null;
+}
+
 // How to pay, as plain lines for the PDF and the emails (the client page says the same in its own layout).
 // Orders frozen before payInfo existed get null, and their old wording stays.
 export function payInstructions(order) {
@@ -274,14 +323,37 @@ export function payInstructions(order) {
   return lines;
 }
 
+// Per-deal values in the agreement's text. {{firstChargeDate}}: the first charge date (v2 clause 6.2, and
+// texts saved before the others). In v3, clauses 6.2, 6.3 and 12.3 say when the service starts being
+// charged: from the introductory price on (service v 2) there is no free period, and 6.2 names only the
+// first charge date (the prices and the switch date are in the order details it refers to, as approved
+// on 2026-12-16); deals made before keep the service included in the project price until the first
+// charge, word for word as they were sent.
+export function serviceTerms(service, startDate) {
+  const dmy = (iso) => iso.split("-").reverse().join("/");
+  const date = startDate ? dmy(startDate) : "במועד שהחברה תודיע עליו בכתב";
+  if (!introPricing(service)) {
+    return {
+      firstChargeDate: date,
+      serviceStart: `החיוב החודשי יתחיל ב-${date}, ועד אז השירות כלול במחיר הפרויקט.`,
+      aiReviewIncluded: ", לרבות בתקופה שעד תחילת החיוב החודשי",
+      liabilityIncluded: ", ובתקופה שעד תחילת החיוב החודשי – על הסכום שנקבע לכך בנספח ההזמנה",
+    };
+  }
+  return {
+    firstChargeDate: date,
+    serviceStart: `החיוב החודשי יתחיל ב-${date}.`,
+    aiReviewIncluded: "",
+    liabilityIncluded: "",
+  };
+}
+
 // The agreement with its parties and Appendix A, ready to render
 export function buildAgreement(deal, settings, version = agreementVersionFor(deal)) {
   const c = deal.client;
   const a = deal.data.appendix;
-  const start = deal.data.standingOrder?.startDate;
-  // per-deal values in the text (v2 clause 6.2)
-  const fill = (s) => String(s).replace(/\{\{firstChargeDate\}\}/g,
-    start ? start.split("-").reverse().join("/") : "במועד שהחברה תודיע עליו בכתב");
+  const values = serviceTerms(deal.data.service, deal.data.standingOrder?.startDate);
+  const fill = (s) => String(s).replace(/\{\{(firstChargeDate|serviceStart|aiReviewIncluded|liabilityIncluded)\}\}/g, (m, k) => values[k]);
   const custom = version === CURRENT_AGREEMENT && settings?.agreement?.text?.sections?.length ? settings.agreement : null;
   const text = applyEdits(JSON.parse(fill(JSON.stringify(agreementBase(settings, version)))), deal.data.agreement);
   const authorized = c.authorizedContact?.name || c.authorizedContact?.email ? c.authorizedContact : a.authorizedContact || {};

@@ -209,4 +209,13 @@ export default {
   "הזנת כרטיס אשראי": "Enter a credit card",
   "הזנת הכרטיס מתבצעת בחלון מאובטח של Grow. פרטי הכרטיס לא עוברים דרכנו.": "You enter the card in a secure Grow window. The card details never pass through us.",
   "אעשה את זה מאוחר יותר": "I'll do it later",
+  // the monthly service: introductory and regular prices, no free period
+  "מחיר היכרות": "Introductory price",
+  "מחיר קבוע": "Regular price",
+  "מחיר חודשי": "Monthly price",
+  "מ-{from} עד {to}": "{from} to {to}",
+  "עד {to}": "until {to}",
+  "מ-{date}": "from {date}",
+  "חיוב שמועדו לפני {date} הוא במחיר ההיכרות. מ-{date} ואילך המחיר הקבוע, ללא הגבלת זמן.": "Charges due before {date} are at the introductory price. From {date} on, the regular price applies, with no end date.",
+  "מחיר ההיכרות: {intro} כולל מע\"מ לחודש, לחיובים שמועדם לפני {date}. מ-{date} ואילך: {regular} כולל מע\"מ לחודש.": "Introductory price: {intro}/month incl. VAT, for charges due before {date}. From {date} on: {regular}/month incl. VAT.",
 };

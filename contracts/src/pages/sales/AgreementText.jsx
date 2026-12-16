@@ -25,7 +25,7 @@ const blankText = (x) => ({
   sections: (x.sections || []).map((s) => ({ title: s.title, clauses: s.clauses.map((c) => ({ text: c.text, sub: (c.sub || []).map((y) => ({ text: y.text })) })) })),
 });
 
-const PLACEHOLDER_HINT = () => t("{{firstChargeDate}} בטקסט מוחלף בכל הסכם בתאריך החיוב הראשון של השירות החודשי.");
+const PLACEHOLDER_HINT = () => t("בכל הסכם מוחלפים לפי השירות החודשי של העסקה: {{serviceStart}} (סעיף 6.2) במועד החיוב הראשון, {{aiReviewIncluded}} (6.3) ו-{{liabilityIncluded}} (12.3) בתקופה הכלולה במחיר הפרויקט של עסקאות ישנות (ריק בעסקאות חדשות), ו-{{firstChargeDate}} בתאריך החיוב הראשון.");
 
 export default function AgreementText() {
   const { data, error, reload, setData } = useApi("sales/agreement");

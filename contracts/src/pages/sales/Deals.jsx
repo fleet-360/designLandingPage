@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/use-toast";
-import { api, dateTime, dmy, errorText, fileToDataUrl, isEmail, mobileIL, nis, taxIdIL } from "@/sales/lib";
+import { api, dateTime, dmy, errorText, fileToDataUrl, isEmail, mobileIL, nis, serviceRowText, taxIdIL } from "@/sales/lib";
 import { Card, FieldRow, History, Info, LinkBox, LoadError, PageHeader, Pill, Spinner, run, useApi } from "./AdminUi.jsx";
 import { Confirm, EmailOffNote, PitchFields, pitchBody, pitchFrom, sentText, sentToast } from "./Discovery.jsx";
 import { PreviewButton, PreviewDialog, SendDialog, SendEmails, blankSend, sendBody, useMe } from "./SendUi.jsx";
@@ -14,6 +14,7 @@ import { DealAgreementEdits } from "./AgreementText.jsx";
 import { crmPrefill, inCrm, tellCrm, withTicket } from "@/sales/embed";
 import { agorot, isTier, isoAddMonths, paymentsReady, paymentsSig, soonWorkday, splitDeposit, splitFrom, splitPayments, splitReady, tierFor, todayIL } from "@/sales/split";
 import { accountingContact, fillEmpty, knownClient } from "@/sales/known";
+import { introFromLegacy, introProblem, introSlots, isIntro, previewService, withVat } from "@/sales/service";
 import { t } from "@/i18n";
 import SpecPagePicker from "./SpecPagePicker.jsx";
 import DealFilm from "./DealFilm.jsx";
@@ -392,8 +393,10 @@ const blankDeal = (s, pre = {}) => {
   data: {
     project: { name: "", summary: "", specName: "", specVersion: "", specDate: "", specFileId: null, specPages: null, specPageCount: null, targetWeeks: "", kickoffNeeds: "" },
     price: { amount: pre.price ? String(pre.price) : "", vatRate: s?.vatRate ?? 18, depositPercent: s?.depositPercent ?? 30, installments: s?.installments ?? 3, installmentDay: 1, balanceMethod: "transfer", payments: [], checksPickupDate: "" },
-    service: { enabled: true, periods: [{ months: 12, price: pre.monthly ? String(pre.monthly) : "" }, { months: null, price: "" }] },
-    standingOrder: { enabled: true, startDate: firstChargeDefault(s), dayOfMonth: 1 },
+    // the monthly service (sales/service.js): an introductory price with the date the regular price starts
+    // (optional), and the regular price with no end. The first charge date has no default: sales picks it.
+    service: { enabled: true, v: 2, periods: introSlots([{ months: null, price: pre.monthly || "" }]) },
+    standingOrder: { enabled: true, startDate: "", dayOfMonth: 1 },
     appendix: {
       notIncluded: "", exclusivity: "", stages: [], testPeriodDays: 14,
       hourlyRates: (s?.hourlyRates || []).map((r) => ({ ...r })),
@@ -430,12 +433,6 @@ const joinDot = (parts) => parts.filter(Boolean).join(" · ");
 const projectName = (f) => f.data.project.name.trim() || f.client.companyName.trim() || f.client.signerName.trim();
 const withName = (f) => ({ ...f, data: { ...f.data, project: { ...f.data.project, name: projectName(f) } } });
 
-// a new deal's first monthly charge: the 1st of the month, some months from today (settings)
-const firstChargeDefault = (s) => {
-  const today = todayIL();
-  return isoAddMonths(`${today.slice(0, 8)}01`, Math.max(1, Math.trunc(Number(s?.service?.firstChargeMonths ?? 3)) || 3));
-};
-
 function paymentsLine(price) {
   const amount = Number(price.amount);
   if (!(amount > 0)) return t("עוד אין מחיר.");
@@ -455,17 +452,101 @@ function paymentsLine(price) {
   return <>{head}<span className="block">{plan.replace(/\s+/g, " ")}</span>{gap !== 0 && <Warn>{t("סכום התשלומים לא שווה למחיר")}</Warn>}</>;
 }
 
+// The monthly service's prices (service.v 2): the first charge date, which sales always picks, an optional
+// introductory price with the date the regular price starts, and the regular price with no end. A charge due
+// before that date is at the introductory price, one due on it or after at the regular price.
+function IntroPrices({ f, setF, changes, undo }) {
+  const [intro, regular] = f.data.service.periods;
+  const start = f.data.standingOrder.startDate;
+  const vat = f.data.price.vatRate;
+  const set = (path) => (e) => setF((s) => setIn(s, path, e.target.value));
+  const withVatLine = (price) => (Number(price) > 0 ? t('{amount} לחודש כולל מע"מ', { amount: nis(withVat(price, vat)) }) : null);
+  const hasIntro = Number(intro.price) > 0;
+  return (
+    <div className="space-y-4">
+      {changes.length > 0 && (
+        <div role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p className="font-medium">{t("מה ישתנה בעסקה כשתשמרו:")}</p>
+          <ul className="mt-1 space-y-0.5">{changes.map((x) => <li key={x}>• {x}</li>)}</ul>
+          {undo && <button type="button" className="mt-1.5 font-medium underline" onClick={undo}>{t("ביטול: להשאיר את התנאים הקודמים")}</button>}
+        </div>
+      )}
+      <FieldRow label={t("תאריך החיוב הראשון *")} hint={start ? t("החיובים הבאים ב-{day} בכל חודש. התאריך נכתב בהסכם.", { day: Number(start.slice(8, 10)) }) : null}>
+        <Input value={start} onChange={set("data.standingOrder.startDate")} type="date" className="max-w-48" aria-invalid={!start} />
+        {!start && <span role="alert" className="block text-xs font-medium text-destructive">{t("יש לבחור תאריך: אין תאריך ברירת מחדל. ממנו מתחיל החיוב החודשי, והוא נכתב בהסכם.")}</span>}
+      </FieldRow>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FieldRow label={t('מחיר היכרות לחודש, לפני מע"מ (לא חובה)')} hint={withVatLine(intro.price) || t("ריק: המחיר הקבוע מהחיוב הראשון")}>
+          <Input value={intro.price} onChange={set("data.service.periods.0.price")} placeholder={t("₪ לחודש")} inputMode="decimal" dir="ltr" className="max-w-48" />
+        </FieldRow>
+        {hasIntro && (
+          <FieldRow label={t("המחיר הקבוע מתחיל ב- *")} hint={intro.until ? t("חיוב שמועדו לפני {date} יהיה במחיר ההיכרות, ומ-{date} ואילך במחיר הקבוע.", { date: dmy(intro.until) }) : null}>
+            <Input value={intro.until} onChange={set("data.service.periods.0.until")} type="date" min={start || undefined} className="max-w-48" aria-invalid={!intro.until || (start && intro.until <= start)} />
+            {!intro.until && <span role="alert" className="block text-xs font-medium text-destructive">{t("יש לבחור מתי מתחיל המחיר הקבוע")}</span>}
+            {intro.until && start && intro.until <= start && <span role="alert" className="block text-xs font-medium text-destructive">{INTRO_PROBLEMS.switch_date_order()}</span>}
+          </FieldRow>
+        )}
+      </div>
+      <FieldRow label={t('מחיר קבוע לחודש, לפני מע"מ *')} hint={withVatLine(regular.price) ? `${withVatLine(regular.price)} · ${t("ללא הגבלת זמן")}` : t("ללא הגבלת זמן, עד שמפסיקים את השירות")}>
+        <Input value={regular.price} onChange={set("data.service.periods.1.price")} placeholder={t("₪ לחודש")} inputMode="decimal" dir="ltr" className="max-w-48" />
+      </FieldRow>
+    </div>
+  );
+}
+
+// A deal made before the introductory price, as it was sent: shown, not edited. Re-entering it moves it to
+// the introductory and regular prices, without the period included in the project price.
+function LegacyService({ data, onReenter }) {
+  const sv = data.service;
+  const start = data.standingOrder.startDate;
+  return (
+    <div className="rounded-lg border border-border p-3 text-sm">
+      <p className="font-medium">{t("תנאי השירות של העסקה (מלפני מחיר ההיכרות)")}</p>
+      <ul className="mt-1 space-y-0.5 text-muted-foreground">
+        <li>{start ? t("כלול במחיר הפרויקט עד {date}", { date: dmy(start) }) : t("{n} החודשים הראשונים מתחילת הפרויקט כלולים במחיר הפרויקט", { n: sv.includedMonths ?? 3 })}</li>
+        <li>{legacyPrices(sv) ? `${legacyPrices(sv)} ${t('לפני מע"מ')}` : t("אין מחיר לשירות החודשי")}</li>
+        {start && <li>{t("חיוב ראשון ב-{date}", { date: dmy(start) })}</li>}
+      </ul>
+      <p className="mt-2 text-xs text-muted-foreground">{t("העסקה נשלחה עם התנאים האלה, והם לא משתנים מעצמם. מעבר למחיר היכרות ולמחיר קבוע, בלי תקופה כלולה, רק בהזנה מחדש של השירות.")}</p>
+      <Button type="button" size="sm" variant="outline" className="mt-2" onClick={onReenter}>{t("הזנה מחדש: מחיר היכרות ומחיר קבוע")}</Button>
+    </div>
+  );
+}
+
+// a deal made before the introductory price: its periods counted in months, as one line
+const legacyPrices = (service) => service.periods.filter((p) => Number(p.price) > 0).map((p, i) => (p.months
+  ? t("{m} חודשים ב-{amount}", { m: p.months, amount: nis(p.price) })
+  : i ? t("ואחר כך {amount} לחודש", { amount: nis(p.price) }) : t("{amount} לחודש", { amount: nis(p.price) }))).join(", ");
+
+// the introductory and regular prices as one line (before VAT); "" before the regular price is entered
+function introPrices(service) {
+  const [intro, regular] = introSlots(service.periods);
+  if (!(Number(regular.price) > 0)) return "";
+  return Number(intro.price) > 0
+    ? t("מחיר היכרות {intro} לחודש, ומ-{date} {regular} לחודש", { intro: nis(intro.price), date: intro.until ? dmy(intro.until) : "?", regular: nis(regular.price) })
+    : t("{amount} לחודש", { amount: nis(regular.price) });
+}
+
+// what is missing in the introductory price, for the form's line and its save button
+const INTRO_PROBLEMS = {
+  first_charge_date: () => t("יש לבחור את תאריך החיוב הראשון של השירות החודשי"),
+  regular_price: () => t("יש להזין את המחיר הקבוע לחודש, או לכבות את השירות החודשי"),
+  switch_date: () => t("יש לבחור מתי מתחיל המחיר הקבוע, או למחוק את מחיר ההיכרות"),
+  switch_date_order: () => t("המחיר הקבוע צריך להתחיל אחרי תאריך החיוב הראשון"),
+};
+
 function serviceLine(d, settings) {
   if (!d.service.enabled) return t("ללא שירות חודשי.");
-  const periods = d.service.periods.filter((p) => Number(p.price) > 0);
-  const prices = periods.map((p, i) => (p.months
-    ? t("{m} חודשים ב-{amount}", { m: p.months, amount: nis(p.price) })
-    : i ? t("ואחר כך {amount} לחודש", { amount: nis(p.price) }) : t("{amount} לחודש", { amount: nis(p.price) }))).join(", ");
+  const intro = isIntro(d.service);
+  const prices = intro ? introPrices(d.service) : legacyPrices(d.service);
+  const problem = intro && d.standingOrder.startDate ? introProblem(d.service, d.standingOrder.startDate) : null;
   const n = d.appendix.serviceComponents.length;
   const all = (settings?.service?.includes || []).length;
   return (
     <>
       {prices ? `${prices} ${t('לפני מע"מ')}` : <Warn>{t("אין מחיר לשירות החודשי")}</Warn>}
+      {!intro && <span className="block">{t("תנאים מלפני מחיר ההיכרות: השירות כלול במחיר הפרויקט עד החיוב הראשון")}</span>}
+      {problem && problem !== "regular_price" && <Warn>{INTRO_PROBLEMS[problem]()}</Warn>}
       <span className="block">{joinDot([
         d.standingOrder.startDate ? t("חיוב ראשון ב-{date}", { date: dmy(d.standingOrder.startDate) }) : null,
         d.standingOrder.enabled ? t("הוראת קבע באשראי") : t("בלי הוראת קבע"),
@@ -511,6 +592,9 @@ export function DealForm() {
   const [error, setError] = useState("");
   const [specFile, setSpecFile] = useState(null); // a spec PDF waiting for its pages to be picked
   const [confirm, setConfirm] = useState(null);
+  // a deal made before the introductory price whose service sales re-entered: its service and first charge
+  // date as they were (to undo, and to say what changes before saving), with introFromLegacy's notes
+  const [serviceWas, setServiceWas] = useState(null);
   const [film, setFilm] = useState(id ? undefined : null); // for the warning on what is missing
   const [filmOpen, setFilmOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
@@ -528,6 +612,9 @@ export function DealForm() {
         client: { ...client, authorizedContact: { ...emptyContact, ...(client.authorizedContact || data.appendix?.authorizedContact || {}) } },
         data: {
           ...data,
+          // the introductory price is edited in its two slots; a deal made before keeps its service as it was
+          // sent until sales re-enters it (reenterService)
+          service: isIntro(data.service) ? { ...data.service, periods: introSlots(data.service.periods) } : data.service,
           // deals made before payments were set one by one: the salesperson fills the table (quick split)
           price: { ...data.price, payments: data.price.payments || [], checksPickupDate: data.price.checksPickupDate || "" },
           appendix: {
@@ -548,7 +635,8 @@ export function DealForm() {
       setOpen({
         client: !isEmail(b.client.email),
         price: !(Number(b.data.price.amount) > 0),
-        service: !b.data.service.periods.some((p) => Number(p.price) > 0),
+        // always: the first charge date has no default
+        service: true,
       });
     }
   }, [id, existing.data, settings.data, f]);
@@ -625,7 +713,7 @@ export function DealForm() {
     if (!f || !(Number(f.data.price.amount) > 0)) { setPreview(null); return; }
     // the payments show from the first change: what is still missing elsewhere in the form does not hold them back
     const { project, service, standingOrder } = f.data;
-    const body = { ...f, data: { ...f.data, project: { ...project, name: project.name || "-" }, service: { ...service, enabled: service.enabled && Boolean(standingOrder.startDate) } } };
+    const body = { ...f, data: { ...f.data, project: { ...project, name: project.name || "-" }, service: previewService(service, standingOrder.startDate) } };
     const t = setTimeout(() => {
       api("sales/deals?preview=1", { method: "POST", body }).then((r) => setPreview(r.order)).catch((e) => setPreview({ error: errorText(e) }));
     }, 400);
@@ -680,6 +768,8 @@ export function DealForm() {
     setError("");
     if (!projectName(f)) { openPart("project"); return setError(t("יש להזין שם לפרויקט")); }
     if (!(Number(f.data.price.amount) > 0)) { openPart("price"); return setError(t("יש להזין מחיר")); }
+    const serviceError = serviceProblem();
+    if (serviceError) { openPart("service"); return setError(serviceError); }
     setLooking(true);
     try {
       const { view } = await api("sales/deals?preview=page", { method: "POST", body: { ...withName(f), client: cleanClient(), ...(id ? { id } : { pitch: pitchBody(pitch), filmDraft: filmDraft || undefined }) } });
@@ -693,7 +783,47 @@ export function DealForm() {
   const missing = manual.on || existing.data?.item.signedAt ? [] : dealMissing(sp.specFileId, film);
   const fix = () => { openPart("project"); };
 
-  const save = async ({ reopen, incomplete } = {}) => {
+  // what in the monthly service stops the deal from being saved or shown, in words; "" when nothing
+  const serviceProblem = () => {
+    const sv = f.data.service;
+    if (!sv.enabled) return "";
+    if (!f.data.standingOrder.startDate) return INTRO_PROBLEMS.first_charge_date();
+    if (!isIntro(sv)) return sv.periods.some((p) => Number(p.price) > 0) ? "" : t("יש להזין מחיר לשירות החודשי, או לכבות אותו");
+    const problem = introProblem(sv, f.data.standingOrder.startDate);
+    return problem ? INTRO_PROBLEMS[problem]() : "";
+  };
+
+  // A deal made before the introductory price keeps its service (periods counted in months, included in the
+  // project price until the first charge) until sales asks to re-enter it here. What changes is shown in the
+  // part and once more before saving; until then it can be undone.
+  const reenterService = () => {
+    const next = introFromLegacy(f.data.service);
+    setServiceWas({ service: f.data.service, startDate: f.data.standingOrder.startDate, carried: next.carried, months: next.months });
+    setF((s) => setIn(setIn(s, "data.service", next.service), "data.standingOrder.startDate", ""));
+  };
+  const undoReenter = () => {
+    setF((s) => setIn(setIn(s, "data.service", serviceWas.service), "data.standingOrder.startDate", serviceWas.startDate));
+    setServiceWas(null);
+  };
+  const serviceChanges = () => {
+    if (!serviceWas) return [];
+    const was = serviceWas.service;
+    const start = f.data.standingOrder.startDate;
+    const included = serviceWas.startDate
+      ? t("עד {to}", { to: dmy(serviceWas.startDate) })
+      : t("{n} החודשים הראשונים מתחילת הפרויקט", { n: was.includedMonths ?? 3 });
+    const now = f.data.service.enabled ? introPrices(f.data.service) : t("ללא שירות חודשי");
+    return [
+      t("התקופה הכלולה במחיר הפרויקט מוסרת: עד עכשיו השירות היה כלול {included}, ומעכשיו הוא בתשלום מהחיוב הראשון.", { included }),
+      t("תאריך החיוב הראשון: {date} (היה {was}).", { date: start ? dmy(start) : t("עוד לא נבחר"), was: serviceWas.startDate ? dmy(serviceWas.startDate) : t("לא נקבע") }),
+      t("המחירים לפני מע\"מ: {now} (היה: {was}).", { now: now || t("עוד לא הוזנו"), was: legacyPrices(was) || "—" }),
+      !serviceWas.carried && t("המחירים הקודמים לא מתאימים לשני מחירים, ולכן צריך להזין מחדש מחיר היכרות ומחיר קבוע. עד השמירה לא משתנה דבר."),
+      serviceWas.months && t("מחיר ההיכרות היה ל-{n} חודשים: בחרו מתי מתחיל המחיר הקבוע.", { n: serviceWas.months }),
+      t("ההסכם ייכתב בלי התקופה הכלולה (סעיפים 6.2, 6.3 ו-12.3)."),
+    ].filter(Boolean);
+  };
+
+  const save = async ({ reopen, incomplete, serviceOk } = {}) => {
     setError("");
     // only what breaks the agreement stops it; the rest is shown as a warning and left out
     if (!f.client.companyName.trim() && !f.client.signerName.trim()) { openPart("client"); return setError(t("יש להזין שם חברה או שם החותם")); }
@@ -708,8 +838,8 @@ export function DealForm() {
     if (payError) { openPart("price"); return setError(payError); }
     const gap = agorot(f.data.price.amount) - pays.reduce((a, p) => a + agorot(p.amount), 0);
     if (gap) { openPart("price"); return setError(t('סכום התשלומים לא שווה למחיר: {diff} {amount} לפני מע"מ', { diff: gap > 0 ? t("חסרים") : t("עודף של"), amount: nis(Math.abs(gap) / 100) })); }
-    if (f.data.service.enabled && !f.data.service.periods.some((p) => Number(p.price) > 0)) { openPart("service"); return setError(t("יש להזין מחיר לשירות החודשי, או לכבות אותו")); }
-    if (f.data.service.enabled && !f.data.standingOrder.startDate) { openPart("service"); return setError(t("יש לבחור את תאריך החיוב הראשון של השירות החודשי")); }
+    const serviceError = serviceProblem();
+    if (serviceError) { openPart("service"); return setError(serviceError); }
     const client = cleanClient();
     // one mobile, the client's; a copy to the sales person whenever their address is known
     const to = !id && !manual.on ? sendBody(
@@ -718,6 +848,15 @@ export function DealForm() {
     ) : {};
     if (to.error) { setOpen((o) => ({ ...o, send: true })); return setError(to.error); }
     if (!id && !manual.on && !sendEmail && !to.sms?.length) { setOpen((o) => ({ ...o, send: true })); return setError(t("המייל כבוי ואין SMS: הקישור לא יגיע ללקוח")); }
+    // an older deal's service re-entered: what changes for the client, once more before it is saved (and the
+    // approval it takes back, in the same question)
+    if (serviceWas && !serviceOk) {
+      return setConfirm({
+        title: t("תנאי השירות החודשי בעסקה ישתנו"),
+        description: [...serviceChanges(), approved && t("הלקוח כבר אישר את ההזמנה: השמירה מחזירה אותה לאישור, והלקוח יצטרך לאשר אותה שוב לפני החתימה.")].filter(Boolean).map((x) => `• ${x}`).join("\n"),
+        onConfirm: () => save({ reopen: approved || reopen, incomplete, serviceOk: true }),
+      });
+    }
     // the client already approved this order: saving takes the approval back, so ask first
     if (approved && !reopen) {
       return setConfirm({
@@ -731,7 +870,9 @@ export function DealForm() {
     setBusy(true);
     leaving.current = true;
     await saving.current;
-    const body = withName(f);
+    // no monthly service, no standing order: its switch is hidden with the service and could stay on
+    const named = withName(f);
+    const body = { ...named, data: { ...named.data, standingOrder: { ...named.data.standingOrder, enabled: named.data.service.enabled && named.data.standingOrder.enabled } } };
     try {
       if (id) {
         await api(`sales/deals?id=${id}`, { method: "PATCH", body: { action: "update", ...body, client, ...(approved && { reopen: true }) } });
@@ -753,7 +894,6 @@ export function DealForm() {
   });
   const stages = list("data.appendix.stages", { name: "", deliverable: "", testFiles: "", criteria: "", target: "" });
   const rates = list("data.appendix.hourlyRates", { role: "", rate: "" });
-  const periods = list("data.service.periods", { months: null, price: "" });
   const pitchShown = pitch.headline.trim() || pitch.lines.some((l) => l.trim());
 
   return (
@@ -871,22 +1011,8 @@ export function DealForm() {
             <label className="mb-4 flex items-center gap-2 text-sm font-medium"><Switch checked={f.data.service.enabled} onCheckedChange={(x) => setF((s) => setIn(s, "data.service.enabled", x))} />{t("שירות חודשי")}</label>
             {f.data.service.enabled ? (
               <div className="space-y-4">
-                <div className="space-y-2">
-                  <p className="text-sm font-medium">{t('תקופות בתשלום (לפני מע"מ)')}</p>
-                  {f.data.service.periods.map((p, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <Input value={p.months ?? ""} onChange={(e) => setF((s) => setIn(s, `data.service.periods.${i}.months`, e.target.value ? Number(e.target.value) : null))} placeholder={t("ללא הגבלה")} inputMode="numeric" dir="ltr" className="w-28" aria-label={t("חודשים")} />
-                      <span className="text-sm text-muted-foreground">{t("חודשים ב-")}</span>
-                      <Input value={p.price} onChange={(e) => setF((s) => setIn(s, `data.service.periods.${i}.price`, e.target.value))} placeholder={t("₪ לחודש")} inputMode="decimal" dir="ltr" className="w-32" aria-label={t("מחיר לחודש")} />
-                      <Button type="button" size="icon" variant="ghost" onClick={() => periods.remove(i)} aria-label={t("הסרה")}><Trash2 className="h-4 w-4" /></Button>
-                    </div>
-                  ))}
-                  <Button type="button" size="sm" variant="outline" onClick={periods.add}><Plus className="ms-1 h-4 w-4" />{t("תקופה")}</Button>
-                  <p className="text-xs text-muted-foreground">{t("תקופה בלי מספר חודשים נמשכת עד שמפסיקים. התקופה האחרונה היא בדרך כלל כזו.")}</p>
-                </div>
-                <FieldRow label={t("תאריך החיוב הראשון *")} hint={f.data.standingOrder.startDate ? t("עד אז השירות כלול במחיר הפרויקט. החיובים הבאים ב-{day} בכל חודש. התאריך נכתב בהסכם.", { day: Number(f.data.standingOrder.startDate.slice(8, 10)) }) : t("עד התאריך הזה השירות כלול במחיר הפרויקט. התאריך נכתב בהסכם.")}>
-                  <Input {...bind("data.standingOrder.startDate")} type="date" className="max-w-48" />
-                </FieldRow>
+                {isIntro(f.data.service) ? <IntroPrices f={f} setF={setF} changes={serviceChanges()} undo={serviceWas && undoReenter} />
+                  : <LegacyService data={f.data} onReenter={reenterService} />}
                 <FieldRow label={t("מה השירות החודשי כולל")}>
                   <div className="grid gap-1.5 sm:grid-cols-2">
                     {(st?.service?.includes || []).map((x) => {
@@ -989,7 +1115,10 @@ export function DealForm() {
                 {preview.schedule.rows.some((r) => r.dateNote && r.method === "transfer") && <p className="text-xs text-amber-700">{t("העברה בתאריך שאינו יום עסקים בנקאי צריכה להגיע ביום העסקים שלפניו.")}</p>}
                 {preview.service.rows?.length > 0 && (
                   <div className="space-y-1 border-t border-border pt-3">
-                    {preview.service.rows.map((r, i) => <p key={i} className="flex justify-between"><span className="text-muted-foreground">{r.when}</span><span className="tabular-nums">{r.price ? t("{amount} לחודש", { amount: nis(r.priceWithVat) }) : t("ללא עלות")}</span></p>)}
+                    {preview.service.rows.map((r, i) => {
+                      const x = serviceRowText(r);
+                      return <p key={i} className="flex justify-between gap-3"><span className="text-muted-foreground">{x.label ? `${x.label} · ` : ""}{x.when}</span><span className="tabular-nums">{r.price ? t('{amount} לחודש כולל מע"מ', { amount: nis(r.priceWithVat) }) : t("ללא עלות")}</span></p>;
+                    })}
                   </div>
                 )}
               </div>
@@ -1127,7 +1256,7 @@ export function DealDetail() {
               if (r) { setClosing(null); reload(); }
             }}>
               <p className="text-sm font-medium">{t("סגירה ידנית: הלקוח חתם מחוץ לקישור")}</p>
-              <p className="text-xs text-muted-foreground">{x.approvedAt ? t("ההזמנה כבר אושרה בקישור, ולוח התשלומים שאושר נשאר.") : t("ההזמנה תסומן כמאושרת ולוח התשלומים יחושב מתאריך החתימה.")} {t("הקישור ללקוח ימשיך לעבוד{card}.", { card: x.data.standingOrder?.enabled ? t(" להגדרת כרטיס להוראת הקבע") : "" })}</p>
+              <p className="text-xs text-muted-foreground">{x.approvedAt ? t("ההזמנה כבר אושרה בקישור, ולוח התשלומים שאושר נשאר.") : t("ההזמנה תסומן כמאושרת ולוח התשלומים יחושב מתאריך החתימה.")} {t("הקישור ללקוח ימשיך לעבוד{card}.", { card: x.data.service?.enabled && x.data.standingOrder?.enabled ? t(" להגדרת כרטיס להוראת הקבע") : "" })}</p>
               <ManualClose m={closing} setM={setClosing} />
               <OrderMailOptions m={closing} setM={setClosing} hasFile={Boolean(closing.file)} />
               <div className="flex gap-2"><Button type="submit" size="sm">{t("סימון כנחתם")}</Button><Button type="button" size="sm" variant="ghost" onClick={() => setClosing(null)}>{t("ביטול")}</Button></div>

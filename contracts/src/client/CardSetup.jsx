@@ -10,13 +10,16 @@ import { ErrorLine } from "./ui.jsx";
 // Toro), so after the widget closes we wait until the server shows the card as saved.
 // open(): asks the server to open Grow's card page -> { authCode, url }
 // check(): reloads and returns true once the card is saved
-export default function CardSetup({ firstCharge, startKnown, includes, open, check, onDone, onSkip }) {
+// rows: the order's monthly service (servicePeriods), to say when the introductory price ends
+export default function CardSetup({ firstCharge, startKnown, includes, rows, open, check, onDone, onSkip }) {
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState("");
   const stop = useRef(false);
 
   useEffect(() => { warmUp(); return () => { stop.current = true; }; }, []);
+  const intro = (rows || []).find((r) => r.kind === "intro");
+  const regular = (rows || []).find((r) => r.kind === "regular");
 
   const wait = async () => {
     setWaiting(true);
@@ -62,6 +65,9 @@ export default function CardSetup({ firstCharge, startKnown, includes, open, che
             <p className="text-sm text-muted-foreground">{t("החיוב הראשון")}</p>
             <p className="text-xl font-bold"><span className="pa-num">{nis(firstCharge.amount)}</span> <span className="text-sm font-medium text-muted-foreground">{t('כולל מע"מ')}</span></p>
             <p className="text-sm">{startKnown ? t("ב-{date}", { date: dmy(firstCharge.date) }) : t("בסיום החודשים הכלולים במחיר הפרויקט. נעדכן אתכם במייל לפני החיוב הראשון.")}</p>
+            {regular?.from && intro && (
+              <p className="mt-2 text-sm">{t("מחיר ההיכרות: {intro} כולל מע\"מ לחודש, לחיובים שמועדם לפני {date}. מ-{date} ואילך: {regular} כולל מע\"מ לחודש.", { intro: nis(intro.priceWithVat), regular: nis(regular.priceWithVat), date: dmy(regular.from) })}</p>
+            )}
           </>
         ) : (
           <p className="text-sm">{t("החיוב מתחיל רק בתום החודשים הכלולים במחיר הפרויקט. נעדכן אתכם במייל לפני החיוב הראשון.")}</p>

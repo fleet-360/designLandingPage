@@ -5,9 +5,9 @@
 import { json, route } from "../../_lib/http.js";
 import { query, transaction } from "../../_lib/db.js";
 import { requireToro } from "../../_lib/toro.js";
-import { chargeAmountAt, withVat } from "../../_lib/sales-calc.js";
+import { withVat } from "../../_lib/sales-calc.js";
 import { logEvent } from "../../_lib/sales.js";
-import { today } from "../../_lib/billing.js";
+import { nextChargeAmount, today } from "../../_lib/billing.js";
 
 export default route(["GET"], async (req, res) => {
   requireToro(req);
@@ -21,7 +21,8 @@ export default route(["GET"], async (req, res) => {
         ORDER BY next_charge_date FOR UPDATE SKIP LOCKED LIMIT 50`, [day]);
     const out = [];
     for (const s of due.rows) {
-      const before = chargeAmountAt(s.schedule, s.charges_done);
+      // an introductory price goes by the charge's original due date, also when it is retried later
+      const { before } = await nextChargeAmount(db, s);
       if (before == null) {
         await db.query("UPDATE billing.subscriptions SET status = 'ended', next_charge_date = NULL, updated_at = now() WHERE id = $1", [s.id]);
         await logEvent("subscription", s.id, "ended", null, db);

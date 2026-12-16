@@ -65,8 +65,8 @@ export const DEFAULT_SETTINGS = {
   service: {
     // the options sales picks from for each deal's monthly service
     includes: ["תמיכה ומענה", "הדרכות", "תיקון תקלות", "אירוח ועדכוני אבטחה", "סקירת AI רבעונית ללא עלות"],
-    // a new deal's first monthly charge: the 1st of the month this many months from the day it is made
-    firstChargeMonths: 3,
+    // (firstChargeMonths, the months to a new deal's first charge, is gone: sales picks the date in each
+    // deal. A settings row saved with it still loads, and the value is not used.)
   },
 };
 
@@ -83,6 +83,11 @@ const merge = (base, over) => {
 // for the text as written (api/_lib/deal.js). Kept in its own row, saved by saveAgreementText only.
 export async function getSettings() {
   const { rows } = await query("SELECT key, value FROM sales.settings WHERE key IN ('main', 'agreement')");
+  return settingsFrom(rows);
+}
+
+// the settings from their rows ({ key, value }): the defaults with what was saved over them
+export function settingsFrom(rows) {
   const of = (k) => rows.find((r) => r.key === k)?.value;
   return { ...merge(DEFAULT_SETTINGS, of("main") || {}), agreement: of("agreement") || null };
 }

@@ -12,8 +12,11 @@ import { Confirm } from "./Discovery.jsx";
 import { subStatus } from "./Deals.jsx";
 import { t, isEn } from "@/i18n";
 
-const scheduleText = (s, vat) => (s || []).map((p) => {
+// an introductory price ({ until }) is for the charges due before its date; the regular price is from it on
+const scheduleText = (s, vat) => (s || []).map((p, i) => {
   const a = nis(Math.round(p.amount * (1 + vat / 100) * 100) / 100);
+  if (p.until) return t("{a} לחיובים לפני {date}", { a, date: dmy(p.until) });
+  if (i && s[i - 1].until) return t("{a} לחודש מ-{date}", { a, date: dmy(s[i - 1].until) });
   return p.months ? t("{a} × {n} ח'", { a, n: p.months }) : t("{a} לחודש", { a });
 }).join(isEn ? " → " : " ← ");
 
@@ -81,8 +84,15 @@ function ScheduleEditor({ value, onChange }) {
     <div className="space-y-2">
       {value.map((p, i) => (
         <div key={i} className="flex items-center gap-2">
-          <Input value={p.months ?? ""} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, months: e.target.value ? Number(e.target.value) : null } : x)))} placeholder={t("ללא הגבלה")} inputMode="numeric" dir="ltr" className="w-28" aria-label={t("חודשים")} />
-          <span className="text-sm text-muted-foreground">{t("חודשים ב-")}</span>
+          {/* a deal's introductory price: priced by the charge's date, up to the day the regular price starts */}
+          {"until" in p ? <>
+            <span className="text-sm text-muted-foreground">{t("חיובים לפני")}</span>
+            <Input type="date" value={p.until} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, until: e.target.value } : x)))} className="w-40" aria-label={t("תאריך המעבר למחיר הקבוע")} />
+            <span className="text-sm text-muted-foreground">{t("במחיר")}</span>
+          </> : <>
+            <Input value={p.months ?? ""} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, months: e.target.value ? Number(e.target.value) : null } : x)))} placeholder={t("ללא הגבלה")} inputMode="numeric" dir="ltr" className="w-28" aria-label={t("חודשים")} />
+            <span className="text-sm text-muted-foreground">{t("חודשים ב-")}</span>
+          </>}
           <Input value={p.amount} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))} placeholder={t('₪ לפני מע"מ')} inputMode="decimal" dir="ltr" className="w-32" aria-label={t("סכום לחודש")} />
           {value.length > 1 && <Button type="button" size="icon" variant="ghost" onClick={() => onChange(value.filter((_, j) => j !== i))} aria-label={t("הסרה")}><Trash2 className="h-4 w-4" /></Button>}
         </div>

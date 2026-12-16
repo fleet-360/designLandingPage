@@ -1,8 +1,8 @@
 // Emails of the sales system (queued with sales.js sendMail, sent by Toro from info@pro-algo.com).
 // Hebrew, RTL, inline styles (mail clients ignore <style>). Every value from a person is escaped.
 
-import { payInstructions } from "./deal.js";
-import { PAYMENT_METHODS } from "./sales-calc.js";
+import { payInstructions, serviceNote } from "./deal.js";
+import { PAYMENT_METHODS, withVat } from "./sales-calc.js";
 
 // the colors of the client pages: a mint header, tomato buttons, cream around, coffee ink
 const BRAND = "#9ED9C3";
@@ -125,8 +125,12 @@ export function dealOrderMail(deal, settings, { pdf = null, cardUrl = null } = {
   const o = deal.snapshot.order;
   const c = deal.client;
   const project = deal.data.project?.name || "";
+  // the introductory and regular prices with their dates and VAT; orders made before keep their rows as they were
+  const note = serviceNote(o);
   const service = o.service?.enabled && o.service.rows?.length
-    ? `<h2 style="margin:22px 0 4px;font-size:17px;color:#3A2418;">שירות חודשי</h2>${table(o.service.rows.map((r) => [esc(r.when), r.price ? `${nis(r.priceWithVat)} לחודש כולל מע"מ` : "ללא עלות"]))}`
+    ? `<h2 style="margin:22px 0 4px;font-size:17px;color:#3A2418;">שירות חודשי</h2>${table(o.service.rows.map((r) => (r.kind
+      ? [esc(`${r.label} · ${r.when}`), `${nis(r.priceWithVat)} לחודש כולל מע"מ (${nis(r.price)} + מע"מ)`]
+      : [esc(r.when), r.price ? `${nis(r.priceWithVat)} לחודש כולל מע"מ` : "ללא עלות"])))}${note ? `<p style="margin:6px 0 0;">${esc(note)}</p>` : ""}`
     : "";
   return {
     to: [c.email],
@@ -153,6 +157,14 @@ ${cardUrl ? "<p>לשירות החודשי נשאר להגדיר כרטיס אש�
 
 // ---------------- Standing orders ----------------
 
+// an introductory price ({ until } in the schedule): until when, and the regular price after it; "" otherwise
+function introLine(sub) {
+  const [intro, regular] = sub.schedule || [];
+  if (!intro?.until || !regular) return "";
+  const date = ddmmyyyy(intro.until);
+  return `<p>מחיר ההיכרות: ${nis(withVat(intro.amount, sub.vatRate))} כולל מע"מ לחודש, לחיובים שמועדם לפני ${date}. מ-${date} ואילך: <strong>${nis(withVat(regular.amount, sub.vatRate))}</strong> כולל מע"מ לחודש.</p>`;
+}
+
 export function cardSetMail(sub, settings, firstCharge) {
   return {
     to: [sub.customer.email],
@@ -162,7 +174,7 @@ export function cardSetMail(sub, settings, firstCharge) {
     html: layout({
       title: "אמצעי התשלום הוגדר",
       body: `<p>הכרטיס${sub.card?.suffix ? ` המסתיים ב-${esc(sub.card.suffix)}` : ""} נשמר אצל ספק הסליקה לחיוב החודשי של ${esc(sub.description)}.</p>
-<p>${firstCharge ? `החיוב הראשון: <strong>${ddmmyyyy(firstCharge.date)}</strong>, ${nis(firstCharge.amount)} כולל מע"מ.` : "מועד החיוב הראשון ייקבע עם תחילת הפרויקט, ונעדכן אתכם בכתב."} הכרטיס לא יחויב לפני כן. על כל חיוב תישלח אליכם חשבונית מס קבלה.</p>`,
+<p>${firstCharge ? `החיוב הראשון: <strong>${ddmmyyyy(firstCharge.date)}</strong>, ${nis(firstCharge.amount)} כולל מע"מ.` : "מועד החיוב הראשון ייקבע עם תחילת הפרויקט, ונעדכן אתכם בכתב."} הכרטיס לא יחויב לפני כן. על כל חיוב תישלח אליכם חשבונית מס קבלה.</p>${introLine(sub)}`,
     }),
   };
 }
