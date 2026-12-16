@@ -324,7 +324,7 @@ def org_schema(lang="he", uk=False, us=False):
                 "slogan": "חברת AI לארגונים. דיוק ברמת השרטוט." if he else "An enterprise AI company. Drawing-grade precision.",
                 "knowsAbout": KNOWS_ABOUT,
                 "email": ORG["email"],
-                "telephone": ORG["office_phone_intl"],
+                "telephone": ORG["phone_intl"],
                 "address": address,
                 "location": {"@type": "Place", "address": address},
                 "areaServed": [{"@type": "Country", "name": c} for c in served],
@@ -347,7 +347,7 @@ def org_schema(lang="he", uk=False, us=False):
                 "description": desc,
                 "image": f"{SITE}/assets/img/brand/og.jpg",
                 "url": SITE + "/",
-                "telephone": ORG["office_phone_intl"],
+                "telephone": ORG["phone_intl"],
                 "email": ORG["email"],
                 "priceRange": "$$",
                 "address": address,
@@ -913,7 +913,7 @@ def emit(rel, path, he, en_=None):
 # ---------------------------------------------------------------- shared blocks
 
 def contact_form(source):
-    # posted as JSON to the contact API the previous buildalgo site used; it accepts exactly name, phone and email
+    # posted as JSON to api/_routes/contact.js, which hands it to the contact API the previous buildalgo site used
     return f"""<form class="form reveal" data-form data-endpoint="{ORG['form_api']}" novalidate>
           <input type="hidden" name="source" value="{source}">
           <p class="hp" aria-hidden="true"><input name="bot-field" tabindex="-1" autocomplete="off" aria-label="bot-field"></p>
@@ -1727,7 +1727,6 @@ def build_contact(d):
           {contact_info()}
           <dl class="spec" style="margin-top:48px">
             <div><dt data-i18n="contact.hours">שעות פעילות</dt><dd data-i18n="contact.hours.v">ראשון עד חמישי, 09:00 עד 18:00</dd></div>
-            <div><dt data-i18n="contact.office">משרד</dt><dd class="ltr"><a href="tel:{ORG['office_phone_intl']}">{ORG['office_phone']}</a></dd></div>
           </dl>
         </div>
         {contact_form('contact-page')}

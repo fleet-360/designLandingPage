@@ -313,7 +313,7 @@
     pixel("Contact", { method: kind });
   });
 
-  /* ---------- Contact form (JSON to the fleet360 contact API) ---------- */
+  /* ---------- Contact form (JSON to /api/contact) ---------- */
 
   document.querySelectorAll("[data-form]").forEach((form) => {
     const status = form.querySelector("[data-status]");

@@ -18,10 +18,8 @@
   "email": "info@pro-algo.com",
   "phone": "053-946-2842",
   "phone_intl": "+972539462842",
-  "office_phone": "072-393-5596",
-  "office_phone_intl": "+972-72-393-5596",
   "whatsapp": "https://wa.me/972539462842",
-  "form_api": "https://api.fleet360.co.il/contact/buildings"
+  "form_api": "/api/contact"
  },
  "sites": {
   "buildalgo": "https://www.buildalgo.co.il/",

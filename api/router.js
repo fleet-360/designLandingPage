@@ -31,6 +31,8 @@ export const ROUTES = {
 
   "conferences/intake": () => import("./_routes/conferences/intake.js"),
 
+  "contact": () => import("./_routes/contact.js"),
+
   "contracts/files": () => import("./_routes/contracts/files.js"),
   "contracts/forms": () => import("./_routes/contracts/forms.js"),
   "contracts/notice": () => import("./_routes/contracts/notice.js"),
