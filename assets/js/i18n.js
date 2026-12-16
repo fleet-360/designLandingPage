@@ -101,9 +101,6 @@ window.I18N_EN = {
   "lead.t.i": "TD",
   "lead.t.n": "Tzach Dabush",
   "lead.t.p": "Over a decade developing advanced systems and leading teams, specializing in deploying breakthrough technologies.",
-  "lead.i.i": "IT",
-  "lead.i.n": "Ido Tabib",
-  "lead.i.p": "Owns the relationship with the group's clients and the service experience across the full project lifecycle.",
 
   "contact.title": "Let's build <span class=\"thin\">your AI advantage.</span>",
   "contact.wa": "Chat on WhatsApp",
