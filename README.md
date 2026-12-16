@@ -52,5 +52,5 @@ Events: `generate_lead` + Pixel `Lead` on form submit, `contact_click` + Pixel `
 
 ## Contact form
 
-Posts `{name, phone, email}` as JSON to `https://api.fleet360.co.il/contact/buildings` (fleet-360/cars-server, `landingContact`),
+Posts `{name, phone, email}` as JSON to `/api/contact`, which hands it from the server to `https://api.fleet360.co.il/contact/buildings` (fleet-360/cars-server, `landingContact`; called from the browser it refuses domains missing from its CORS list, such as www.pro-algorithm.co.il),
 the same endpoint the previous buildalgo site used. The API rejects any other field.

@@ -355,7 +355,6 @@ Object.assign(window.I18N_EN, {
   "contact.h1lead": "Tell us about your organization and the process you want to transform. Our AI team will get back to you within one business day.",
   "contact.hours": "Hours",
   "contact.hours.v": "Sunday to Thursday, 09:00 to 18:00",
-  "contact.office": "Office",
 
   "acc.h1": "Accessibility <span class=\"thin\">statement.</span>",
   "acc.h1lead": "Pro Algorithm is committed to making this site accessible to everyone.",
