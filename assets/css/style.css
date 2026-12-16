@@ -979,13 +979,16 @@ html.a11y-motion .reveal { opacity: 1; transform: none; }
   .trio { grid-template-columns: 1fr; }
   .article__aside { position: static; }
   .prose { font-size: 17px; }
-  /* mobile: each row is a marquee, the second runs the other way */
-  .logo-wall { gap: 8px; overflow: hidden; direction: ltr; mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
-  .logo-row { width: max-content; justify-content: flex-start; gap: 0; animation: logo-marquee 32s linear infinite; }
+  /* mobile: each row is a marquee, the second runs the other way. No mask, blending or shadows on the moving
+     rows: phones repaint those on every frame and the logos flicker. The edges fade under two overlays. */
+  .logo-wall { gap: 8px; overflow: hidden; direction: ltr; position: relative; }
+  .logo-wall::before, .logo-wall::after { content: ""; position: absolute; z-index: 1; inset-block: 0; left: 0; width: 8%; background: linear-gradient(90deg, var(--ink), transparent); pointer-events: none; }
+  .logo-wall::after { left: auto; right: 0; transform: scaleX(-1); }
+  .logo-row { width: max-content; justify-content: flex-start; gap: 0; animation: logo-marquee 32s linear infinite; will-change: transform; backface-visibility: hidden; }
   .logo-row--rev { animation-direction: reverse; }
   .logo-row li[aria-hidden] { display: grid; }
-  .logo-wall li { flex: 0 0 156px; margin-inline-end: 10px; height: 88px; padding: 12px 14px; }
-  .logo-wall img { max-height: 58px; }
+  .logo-wall li { flex: 0 0 156px; margin-inline-end: 10px; height: 88px; padding: 12px 14px; box-shadow: none; transition: none; }
+  .logo-wall img { max-height: 58px; mix-blend-mode: normal; }
   .logo-wall li:hover { transform: none; }
   .pod-list .ep { grid-template-columns: 128px minmax(0, 1fr); }
 }
@@ -1138,8 +1141,9 @@ html.a11y-contrast .leader-t__img { filter: none; }
 
 @keyframes logo-marquee { to { transform: translateX(-50%); } }
 /* no motion: the rows stop and scroll by hand instead */
-@media (prefers-reduced-motion: reduce) { .logo-row { animation: none; } .logo-wall { overflow-x: auto; } }
+@media (prefers-reduced-motion: reduce) { .logo-row { animation: none; } .logo-wall { overflow-x: auto; } .logo-wall::before, .logo-wall::after { display: none; } }
 html.a11y-motion .logo-wall { overflow-x: auto; }
+html.a11y-motion .logo-wall::before, html.a11y-motion .logo-wall::after { display: none; }
 
 /* wide screens: each marquee row wraps into rows of six (seven on /uk, which has more logos) */
 @media (min-width: 861px) {
@@ -1332,3 +1336,11 @@ table.compare tbody th { color: var(--muted); font-weight: 400; background: none
 .ticks--wide { gap: 18px; }
 .ticks--wide li { color: var(--faint); max-width: 90ch; }
 .ticks--wide strong { display: block; color: var(--text); font-size: 1.1rem; margin-block-end: 2px; }
+
+/* phones: the logo shrinks to leave room for the language and menu buttons (otherwise the page scrolls sideways) */
+@media (max-width: 520px) {
+  .header__bar { gap: 12px; }
+  .header__bar .logo { flex: 0 1 auto; min-width: 0; }
+  .header__bar .logo img { max-width: 100%; height: auto; }
+  .header__actions { gap: 8px; flex-shrink: 0; }
+}
