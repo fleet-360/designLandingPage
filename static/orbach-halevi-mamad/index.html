@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>אורבך הלוי · מרחבים מוגנים · דמו</title>
+<meta name="claude:search" content="דמו של תוסף Revit למרחבים מוגנים: בדיקת תקינות הממ״ד, חישוב והצבה של הפריטים, והפקת גיליון תיעוד. שלושה שלבים בלשוניות, עם שרטוט תוכנית וחתך בסגנון גיליון קונסטרוקציה ולוח בדיקות לצדו.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef0f2;--pane:#fff;--ink:#1d2227;--mut:#5d6670;--line:#d5d9de;--acc:#e8711c;--accl:#fdf0e6;--ok:#1f7a4d;--okl:#e7f4ed;--bad:#c0322b;--badl:#fbeae9;--sel:#1f5fa8;--sell:#e8f0fa}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Heebo,system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+header{background:#22272d;color:#fff;padding:12px 22px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+header b{font-weight:800;font-size:18px}
+header .meta{color:#b9c0c8;font-size:14px}
+header .rv{margin-inline-start:auto;font-size:13px;color:#b9c0c8;border:1px solid #444c55;border-radius:4px;padding:3px 9px}
+nav{display:flex;background:#2c3239;padding:0 14px;overflow-x:auto}
+nav button{background:none;border:0;color:#c9d0d7;padding:13px 18px 11px;border-bottom:3px solid transparent;white-space:nowrap;font-weight:500}
+nav button[aria-selected=true]{color:#fff;border-bottom-color:var(--acc)}
+nav button span{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#444c55;font-size:13px;margin-inline-end:7px}
+nav button[aria-selected=true] span{background:var(--acc)}
+.src{background:var(--accl);border-bottom:1px solid #f3d3b8;padding:8px 22px;font-size:13.5px;color:#6b3a12}
+main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr);gap:14px;padding:14px;max-width:1500px;margin:0 auto}
+@media(max-width:980px){main{grid-template-columns:1fr}}
+.pane{background:var(--pane);border:1px solid var(--line);border-radius:6px;display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ph h2{font-size:16px;margin:0;font-weight:700}
+.ph small{color:var(--mut)}
+.seg{display:flex;border:1px solid var(--line);border-radius:5px;overflow:hidden;margin-inline-start:auto}
+.seg button{background:#fff;border:0;padding:6px 12px;font-size:13.5px}
+.seg button+button{border-inline-start:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--sell);color:var(--sel);font-weight:600}
+.dw{padding:8px;flex:1;display:grid;place-items:center;background:#fafbfc;min-height:420px}
+.dw svg{width:100%;height:min(640px,72vh)}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+.list{padding:6px 0}
+.row{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 14px;border:0;border-bottom:1px solid #eef0f2;background:none;width:100%;text-align:start}
+.row:hover{background:#f7f8f9}
+.row[aria-current=true]{background:var(--sell);box-shadow:inset -3px 0 0 var(--sel)}
+.row b{display:block;font-weight:600}
+.row small{display:block;color:var(--mut);font-size:13px}
+.st{font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.st.ok{background:var(--okl);color:var(--ok)}.st.bad{background:var(--badl);color:var(--bad)}.st.pend{background:#eef0f2;color:var(--mut)}
+.ic{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;margin-top:2px}
+.ic.ok{background:var(--ok);color:#fff}.ic.bad{background:var(--bad);color:#fff}.ic.pend{background:#c7cdd3;color:#fff}
+.det{margin:10px 14px 4px;padding:12px;border:1px solid var(--line);border-radius:5px;background:#fbfcfd;font-size:14px}
+.det h3{margin:0 0 6px;font-size:15px}
+.det table{width:100%;border-collapse:collapse;font-size:13.5px}
+.det td{padding:4px 0;border-bottom:1px dashed #e3e6ea;vertical-align:top}
+.det td:first-child{color:var(--mut);width:42%}
+.act{display:flex;gap:8px;flex-wrap:wrap;padding:12px 14px;border-top:1px solid var(--line);margin-top:auto}
+.btn{border:1px solid var(--line);background:#fff;border-radius:5px;padding:8px 14px;font-weight:500}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btn[aria-pressed=true]{background:var(--badl);border-color:#e9b3af;color:var(--bad)}
+.sum{display:flex;gap:16px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px;flex-wrap:wrap}
+.sum b{font-size:20px;font-weight:800;margin-inline-end:4px}
+table.it{width:100%;border-collapse:collapse;font-size:14px}
+table.it th{font-weight:600;color:var(--mut);text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px}
+table.it td{padding:9px 10px;border-bottom:1px solid #eef0f2;vertical-align:top}
+table.it tr{cursor:pointer}table.it tr:hover td{background:#f7f8f9}
+table.it tr[aria-current=true] td{background:var(--sell)}
+table.it td small{display:block;color:var(--mut);font-size:12.5px}
+.q{font-weight:800;font-size:16px;text-align:center}
+.chk{display:flex;flex-direction:column;gap:2px;padding:8px 14px}
+.chk label{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #eef0f2;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--sel)}
+.types{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;padding:12px 14px}
+.ty{border:1px solid var(--line);border-radius:5px;padding:8px 10px;font-size:13.5px;background:#fff}
+.ty b{display:block}
+.ty small{color:var(--mut)}
+.ty.done{border-color:#bfe0cd;background:var(--okl)}
+.ty.done small{color:var(--ok);font-weight:600}
+.hide{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><b>Pro Algorithm · מרחבים מוגנים</b><span class="meta">תוסף Revit · פרויקט מעיין צבי · בניין C-D</span><span class="rv">דמו לאורבך הלוי</span></header>
+<nav role="tablist" aria-label="שלבים">
+<button role="tab" id="t1" aria-selected="true" data-s="1"><span>1</span>תקינות המרחב</button>
+<button role="tab" id="t2" aria-selected="false" data-s="2"><span>2</span>פריטים</button>
+<button role="tab" id="t3" aria-selected="false" data-s="3"><span>3</span>תיעוד וגיליונות</button>
+</nav>
+<div class="src">הגאומטריה, המפלסים והפריטים לקוחים מגיליון <bdi dir="ltr">1757-98-C-D</bdi> (מעיין צבי, ממ״ד דגם C,D, משה סיטון מהנדסים, 13.2.2025), בשרטוט מפושט. ערכי הדרישות בעמוד הם לדוגמה: בפרויקט ייכנסו הכללים שהמשרד מאשר.</div>
+<main>
+<section class="pane" aria-label="שרטוט">
+<div class="ph"><h2 id="dwt">ממ״ד D · תוכנית במפלס −0.15</h2><small id="dws">קנ״מ 1:50</small>
+<div class="seg" id="vw"><button data-v="plan" aria-pressed="true">תוכנית</button><button data-v="sect" aria-pressed="false">חתך 2-2</button></div></div>
+<div class="dw" id="dw"></div>
+<div class="cap" id="cap">לחצו על בדיקה ברשימה, והאלמנט שלה יסומן בשרטוט.</div>
+</section>
+<section class="pane" aria-label="לוח" id="side"></section>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const fx=t=>String(t).replace(/[−+\-]?[0-9A-Za-zØ″"./:×=+−\-]*[0-9A-Za-z][0-9A-Za-zØ″"./:×=+−\-]*/g,m=>'\u2066'+m+'\u2069');
+const S={step:1,view:'plan',sel:'w',scn:false,item:null,lay:{dim:true,tag:true,txt:true,sch:true},gen:false};
+
+/* ---------- geometry (cm), from sheet 1757-98-C-D, simplified ---------- */
+const P={W:348,H:408,tl:25,tr:30,tt:25,tb:20,door:[30,116],win:[218,318]};
+const IN={x0:P.tl,x1:P.W-P.tr,y0:P.tt,y1:P.H-P.tb};
+const ITEMS=[
+ {id:'door',n:'דלת הדף ורסיסים',q:1,ref:'פתח 86 ס״מ, בקיר 20',why:'פתח כניסה אחד לממ״ד',pos:'בקיר הכניסה, 30 ס״מ מהפינה'},
+ {id:'win',n:'חלון הדף 100/100',q:1,ref:'פתח 100 ס״מ, בקיר 30',why:'פתח חלון אחד בקיר החוץ',pos:'בקיר 30, במרכז הפתח'},
+ {id:'vent',n:'צינור אוורור Ø4″ עם שסתום הדף ומסנן קדם',q:1,ref:'ת״י 4570, h=+255',why:'כניסת אוויר למערכת האוורור והסינון: אחד לכל ממ״ד דירתי',pos:'בקיר 30, מעל החלון',x:P.W-P.tr/2,y:170},
+ {id:'rel',n:'צינור שחרור אוויר Ø4″ עם שסתום לחץ יתר',q:1,ref:'ת״י 5075, h=+255',why:'שחרור אוויר: אחד לכל ממ״ד',pos:'בקיר העליון, 48 ס״מ מהפינה',x:270,y:P.tt/2},
+ {id:'cab',n:'שרוול Ø4″ לכבילה ותקשורת',q:1,ref:'ת״י 4570, h=+255',why:'מעבר כבילה ותקשורת: אחד לכל ממ״ד',pos:'בקיר העליון, 83 ס״מ מהפינה',x:235,y:P.tt/2}];
+
+/* ---------- checks (stage 1) ---------- */
+const CHK=()=>[
+ {id:'w',n:'עובי קירות',v:'30 · 25 · 25 · 20 ס״מ',r:'20 ס״מ לפחות, לפי סוג הקיר',ok:true,src:'תוכנית −0.15, מידות 25 · 293 · 30 ו-25 · 363 · 20',note:'כל קיר נמדד בנפרד, והמינימום נקבע לפי סוג הקיר (חוץ או פנים) בכללי המשרד.'},
+ {id:'dw',n:'מרחק בין הדלת לחלון',v:S.scn?'34 ס״מ':'214 ס״מ',r:'100 ס״מ לפחות',ok:!S.scn,src:S.scn?'תרחיש: החלון הוזז לקיר הכניסה':'פתח דלת 86 בקיר 20, פתח חלון 100 בקיר 30',note:S.scn?'החלון הוזז לאותו קיר עם הדלת, והמרחק בין הפתחים קטן מהנדרש. הבדיקה מסמנת את שני הפתחים ואת המרחק ביניהם.':'המרחק נמדד בקו ישר בין הקצוות הקרובים של שני הפתחים.'},
+ {id:'dt',n:'סוג הדלת לפי מפתחי ההגנה',v:'דלת הדף ורסיסים',r:'לפי טבלת הפתחים של המשרד',ok:true,src:'פתח 86 ס״מ בקיר 20',note:'סוג הדלת נבחר מהטבלה לפי רוחב הפתח, כיוון הפתיחה והקיר שבו היא נמצאת.'},
+ {id:'cl',n:'עובי תקרה בממ״ד העליון',v:'25 ס״מ',r:'25 ס״מ לפחות כשאין ממ״ד מעל',ok:true,src:'חתך 2-2, תקרה במפלס +3.08',note:'ממ״ד D הוא העליון בערימה: מעליו אין ממ״ד, ולכן נבדק עובי התקרה שלו בנפרד מהתקרות שמתחת.'},
+ {id:'wd',n:'קירות יורדים',v:'רציפים מ-+3.08 עד −6.61',r:'כל קיר ממ״ד יושב על קיר בקומה מתחת',ok:true,src:'חתך 2-2: ממ״ד D · חדר · ממ״ד C',note:'בין ממ״ד D לממ״ד C יש חדר רגיל. הקירות של D ממשיכים דרכו ויורדים עד היסוד של C.'}];
+
+/* ---------- drawing helpers ---------- */
+const hatch=`<defs><pattern id="h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#6b7178" stroke-width="1"/></pattern><pattern id="g" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#b6bcc2" stroke-width=".8"/></pattern></defs>`;
+const T=(x,y,t,o='')=>`<text x="${x}" y="${y}" font-size="${o.fs||11}" text-anchor="${o.a||'middle'}" fill="${o.c||'#1d2227'}" font-weight="${o.w||400}" font-family="Heebo,sans-serif"${o.r?` transform="rotate(${o.r} ${x} ${y})"`:''}>${fx(t)}</text>`;
+let DF=10;const dimH=(x1,x2,y,t,c='#1d2227')=>`<g stroke="${c}" stroke-width=".8"><line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}"/><line x1="${x1}" y1="${y-5}" x2="${x1}" y2="${y+5}"/><line x1="${x2}" y1="${y-5}" x2="${x2}" y2="${y+5}"/></g>${T((x1+x2)/2,y-4,t,{fs:DF,c})}`;
+const dimV=(y1,y2,x,t,c='#1d2227')=>`<g stroke="${c}" stroke-width=".8"><line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}"/><line x1="${x-5}" y1="${y1}" x2="${x+5}" y2="${y1}"/><line x1="${x-5}" y1="${y2}" x2="${x+5}" y2="${y2}"/></g>${T(x-4,(y1+y2)/2,t,{fs:DF,c,r:-90})}`;
+const HL='#1f5fa8',BAD='#c0322b',ACC='#e8711c';
+
+function plan(o={}){
+ const{x0,x1,y0,y1}=IN,sel=o.sel,scn=o.scn,win=scn?null:P.win;
+ const hlW=sel==='w',hlC=sel==='cl';
+ let s='';
+ // wall ring with openings: draw 4 walls as rects split by openings
+ const wf=k=>hlW?'rgba(31,95,168,.18)':'url(#h)',ws=hlW?HL:'#1d2227';
+ const R=(x,y,w,h,k)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${wf(k)}" stroke="${ws}" stroke-width="1.4"/>`;
+ s+=R(0,0,P.W,P.tt);                       // top
+ s+=R(0,P.tt,P.tl,P.H-P.tt);               // left
+ if(win){s+=R(x1,P.tt,P.tr,win[0]-P.tt)+R(x1,win[1],P.tr,P.H-win[1]);}else s+=R(x1,P.tt,P.tr,P.H-P.tt);
+ const sw=scn?[150,250]:null;                  // scenario: window moved to door wall
+ const bot=[[P.tl,P.door[0]],[P.door[1],sw?sw[0]:x1],...(sw?[[sw[1],x1]]:[])];
+ bot.forEach(([a,b])=>s+=R(a,y1,b-a,P.tb));
+ // door leaf + swing
+ const d=P.door,dl=d[1]-d[0],dsel=sel==='dw'||sel==='dt'||o.item==='door';
+ s+=`<path d="M${d[0]} ${y1} L${d[0]} ${y1-dl} A${dl} ${dl} 0 0 1 ${d[1]} ${y1}" fill="none" stroke="${dsel?(scn&&sel==='dw'?BAD:HL):'#5d6670'}" stroke-width="${dsel?2:1}" stroke-dasharray="${dsel?'':'4 3'}"/><line x1="${d[0]}" y1="${y1}" x2="${d[0]}" y2="${y1-dl}" stroke="${dsel?HL:'#1d2227'}" stroke-width="3"/>`;
+ // window
+ const wsel=sel==='dw'||o.item==='win';
+ if(win)s+=`<g stroke="${wsel?HL:'#1d2227'}" stroke-width="${wsel?2:1.2}" fill="#fff"><rect x="${x1}" y="${win[0]}" width="${P.tr}" height="${win[1]-win[0]}"/><line x1="${x1+P.tr/2}" y1="${win[0]}" x2="${x1+P.tr/2}" y2="${win[1]}"/></g>`;
+ if(sw)s+=`<g stroke="${BAD}" stroke-width="2" fill="#fff"><rect x="${sw[0]}" y="${y1}" width="${sw[1]-sw[0]}" height="${P.tb}"/><line x1="${sw[0]}" y1="${y1+P.tb/2}" x2="${sw[1]}" y2="${y1+P.tb/2}"/></g>`;
+ // door-window distance
+ if(sel==='dw'){
+  if(scn){s+=`<line x1="${d[1]}" y1="${y1+P.tb+16}" x2="${sw[0]}" y2="${y1+P.tb+16}" stroke="${BAD}" stroke-width="1.6"/>`+T((d[1]+sw[0])/2,y1+P.tb+30,'34',{fs:13,c:BAD,w:700});}
+  else{s+=`<line x1="${d[1]}" y1="${y1}" x2="${x1}" y2="${win[1]}" stroke="${HL}" stroke-width="1.6" stroke-dasharray="6 4"/>`+T((d[1]+x1)/2-14,(y1+win[1])/2+4,'214',{fs:13,c:HL,w:700});}
+ }
+ // items
+ if(o.items)ITEMS.filter(i=>i.x).forEach(i=>{const on=o.item===i.id;s+=`<circle cx="${i.x}" cy="${i.y}" r="${on?9:7}" fill="${on?HL:'#fff'}" stroke="${on?HL:ACC}" stroke-width="2.2"/>`;});
+ // room label
+ s+=T((x0+x1)/2,(y0+y1)/2-6,'ממ״ד '+(o.name||'D'),{fs:17,w:700})+T((x0+x1)/2,(y0+y1)/2+14,'293 × 363 · גובה 298',{fs:11,c:'#5d6670'});
+ // dims
+ if(o.dims!==false){
+  s+=dimH(0,P.tl,-22,'25')+dimH(P.tl,x1,-22,'293')+dimH(x1,P.W,-22,'30')+dimH(0,P.W,-44,'348');
+  s+=dimV(0,P.tt,P.W+24,'25')+dimV(P.tt,y1,P.W+24,'363')+dimV(y1,P.H,P.W+24,'20')+dimV(0,P.H,P.W+46,'408');
+  s+=dimH(P.tl,d[0],P.H+22,'5')+dimH(d[0],d[1],P.H+22,'86')+(win?dimV(win[0],win[1],P.W+68,'100'):'');
+ }
+ if(hlW)s+=T(P.tl/2,P.H/2,'25',{fs:12,c:HL,w:700,r:-90})+T(P.W-P.tr/2,90,'30',{fs:12,c:HL,w:700,r:-90})+T(P.W/2,P.tt/2+4,'25',{fs:12,c:HL,w:700})+T(240,y1+P.tb/2+4,'20',{fs:12,c:HL,w:700});
+ return s;
+}
+
+function sect(o={}){
+ const L=[[-661,'ממ״ד C'],[-338,'חדר'],[-15,'ממ״ד D']],W=343,wl=30,wr=20,sel=o.sel;
+ const y=l=>-l; let s='';DF=20;
+ const slabs=[-686,-363,-40,283];   // bottom of each slab (cm)
+ slabs.forEach((b,i)=>{const top=b+25,on=sel==='cl'&&i===3;s+=`<rect x="0" y="${y(top)}" width="${W}" height="25" fill="${on?'rgba(31,95,168,.18)':'url(#h)'}" stroke="${on?HL:'#1d2227'}" stroke-width="${on?2:1.2}"/>`;});
+ const wd=sel==='wd';
+ s+=`<rect x="0" y="${y(308)}" width="${wl}" height="${308+686}" fill="${wd?'rgba(31,95,168,.15)':'url(#h)'}" stroke="${wd?HL:'#1d2227'}" stroke-width="${wd?2:1.2}"/>`;
+ s+=`<rect x="${W-wr}" y="${y(308)}" width="${wr}" height="${308+686}" fill="${wd?'rgba(31,95,168,.15)':'url(#h)'}" stroke="${wd?HL:'#1d2227'}" stroke-width="${wd?2:1.2}"/>`;
+ s+=`<rect x="-40" y="${y(-686)}" width="${W+80}" height="30" fill="url(#g)" stroke="none"/>`;
+ L.forEach(([f,n],i)=>{const mid=f+149;s+=T(W/2,y(mid),n,{fs:30,w:700});
+  s+=`<path d="M${W/2+70} ${y(f)} l-12 -18 h24 z" fill="#1d2227"/>`+T(W/2+100,y(f)-2,(f<0?'−':'+')+(Math.abs(f)/100).toFixed(2),{fs:20,a:'end'});
+  if(o.dims!==false)s+=dimV(y(f+298),y(f),wl+20,'298');});
+ s+=`<path d="M${W/2+70} ${y(308)} l-12 -18 h24 z" fill="#1d2227"/>`+T(W/2+100,y(308)-2,'+3.08',{fs:20,a:'end'});
+ // pipes at h=+255 from finished floor (+0.02 in D, −6.44 in C)
+ const pc=o.items;[[257,'rel'],[257,'cab'],[-389,'vent']].forEach(([lv,id],k)=>{const cx=W-wr-40-(k===1?28:0),on=o.item===id;s+=`<circle cx="${cx}" cy="${y(lv)}" r="${on?13:10}" fill="${on?HL:'#fff'}" stroke="${pc?ACC:'#1d2227'}" stroke-width="${pc?2.2:1.2}"/>`;});
+ if(sel==='cl')s+=T(W/2,y(296),'25',{fs:22,c:HL,w:700});
+ if(o.dims!==false)s+=dimH(wl,W-wr,y(-15)-60,'293');
+ DF=10;return s;
+}
+const svg=(body,vb)=>`<svg viewBox="${vb}" role="img" aria-label="שרטוט ממ״ד">${hatch}${body}</svg>`;
+
+/* ---------- stage renderers ---------- */
+function draw(){
+ const s=S.step,v=s===3?null:S.view;
+ $('vw').classList.toggle('hide',s===3);
+ if(s===3){$('dwt').textContent=fx('גיליון ממ״ד C-D · תצוגה מקדימה');$('dws').textContent='פורמט הגיליון של המשרד';$('dw').innerHTML=sheet();$('cap').textContent='השכבות שמסומנות ברשימה נוספות לגיליון מיד.';return}
+ const o={sel:s===1?S.sel:null,scn:s===1&&S.scn,items:s===2,item:S.item};
+ if(v==='plan'){$('dwt').textContent=fx('ממ״ד D · תוכנית במפלס −0.15');$('dw').innerHTML=svg(plan(o),'-70 -70 530 540')}
+ else{$('dwt').textContent=fx('חתך 2-2 · ממ״ד D, חדר, ממ״ד C');$('dw').innerHTML=svg(sect(o),'-70 -340 520 1060')}
+ $('dws').textContent='קנ״מ 1:50';
+ $('cap').textContent=s===1?'לחצו על בדיקה ברשימה, והאלמנט שלה יסומן בשרטוט.':'לחצו על פריט בטבלה, והמיקום שלו יסומן בשרטוט.';
+}
+const pick=(v)=>{S.view=v;document.querySelectorAll('#vw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));draw()};
+
+function side1(){
+ const C=CHK(),c=C.find(x=>x.id===S.sel),bad=C.filter(x=>!x.ok).length;
+ $('side').innerHTML=`<div class="ph"><h2>בדיקות תקינות · ממ״ד D</h2><span class="st ${bad?'bad':'ok'}">${bad?bad+' חריגה':'כל הבדיקות עברו'}</span></div>
+ <div class="list">${C.map(x=>`<button class="row" data-c="${x.id}" aria-current="${x.id===S.sel}"><span class="ic ${x.ok?'ok':'bad'}">${x.ok?'✓':'!'}</span><span><b>${x.n}</b><small>${fx(x.v)}</small></span><span class="st ${x.ok?'ok':'bad'}">${x.ok?'תקין':'חריגה'}</span></button>`).join('')}</div>
+ <div class="det"><h3>${c.n}</h3><table><tr><td>נמדד בשרטוט</td><td>${fx(c.v)}</td></tr><tr><td>הדרישה (לדוגמה)</td><td>${fx(c.r)}</td></tr><tr><td>מקור</td><td>${fx(c.src)}</td></tr></table><p style="margin:8px 0 0">${fx(c.note)}</p></div>
+ <div class="act"><button class="btn" id="scn" aria-pressed="${S.scn}">${S.scn?'ביטול התרחיש':'תרחיש: להזיז את החלון לקיר הדלת'}</button><button class="btn pri" data-go="2">לשלב הפריטים</button></div>`;
+ $('side').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{S.sel=b.dataset.c;if(['cl','wd'].includes(S.sel))pick('sect');else if(S.view!=='plan')pick('plan');render()});
+ $('scn').onclick=()=>{S.scn=!S.scn;S.sel='dw';pick('plan');render()};
+}
+function side2(){
+ const it=ITEMS.find(i=>i.id===S.item);
+ $('side').innerHTML=`<div class="ph"><h2>פריטים · כמות והצבה</h2></div>
+ <div class="sum"><span><b>5</b>פריטים בממ״ד D</span><span><b>10</b>בבניין C-D</span><span><b>2</b>ממ״דים</span></div>
+ <table class="it"><thead><tr><th>פריט</th><th>לממ״ד</th><th>לבניין</th></tr></thead><tbody>${ITEMS.map(i=>`<tr data-i="${i.id}" tabindex="0" aria-current="${i.id===S.item}"><td><b>${fx(i.n)}</b><small>${fx(i.ref)}</small></td><td class="q">${i.q}</td><td class="q">${i.q*2}</td></tr>`).join('')}</tbody></table>
+ ${it?`<div class="det"><h3>${fx(it.n)}</h3><table><tr><td>למה ${it.q}</td><td>${it.why}</td></tr><tr><td>הצבה</td><td>${fx(it.pos)}</td></tr><tr><td>משפחת Revit</td><td>מספריית המשפחות של המשרד</td></tr></table></div>`:'<div class="det">בחרו פריט כדי לראות איך חושבה הכמות ואיפה הוא הוצב.</div>'}
+ <div class="act"><button class="btn" data-go="1">חזרה לתקינות</button><button class="btn pri" data-go="3">לתיעוד וגיליונות</button></div>`;
+ $('side').querySelectorAll('[data-i]').forEach(r=>{const f=()=>{S.item=r.dataset.i;if(['rel','cab','vent'].includes(S.item)&&S.view==='sect');else if(S.view!=='plan')pick('plan');render()};r.onclick=f;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});
+}
+const TY=[['A-B','1757-99'],['C-D','1757-98'],['CR-DR','1757-98'],['E','1757-499'],['ER','1757-499'],['F','1757-499'],['FR','1757-499'],['G','1757-499'],['GR','1757-499'],['H','1757-499'],['HR','1757-499']];
+function side3(){
+ const L=[['dim','מידות'],['tag','תיוג פריטים ומפלסים'],['txt','טקסט והערות בנוסח המשרד'],['sch','רשימת פריטים']];
+ $('side').innerHTML=`<div class="ph"><h2>תיעוד וגיליונות</h2></div>
+ <div class="chk">${L.map(([k,n])=>`<label><input type="checkbox" data-l="${k}" ${S.lay[k]?'checked':''}>${n}</label>`).join('')}</div>
+ <div class="ph" style="border-top:1px solid var(--line)"><h2>כל הממ״דים בפרויקט</h2><small>${S.gen?'11 גיליונות נוצרו':'לפי הגיליונות בתיקיית הממ״דים'}</small></div>
+ <div class="types">${TY.map(([t,src],i)=>`<div class="ty ${S.gen?'done':''}" style="transition-delay:${i*60}ms"><b>ממ״ד ${fx(t)}</b><small>${S.gen?"גיליון נוצר":fx(src)}</small></div>`).join('')}</div>
+ <div class="act"><button class="btn" data-go="2">חזרה לפריטים</button><button class="btn pri" id="gen">${S.gen?'הגיליונות מוכנים לבדיקה':'יצירת גיליונות לכל הממ״דים'}</button></div>`;
+ $('side').querySelectorAll('[data-l]').forEach(c=>c.onchange=()=>{S.lay[c.dataset.l]=c.checked;draw()});
+ $('gen').onclick=()=>{S.gen=true;side3()};
+}
+
+/* ---------- sheet preview (stage 3) ---------- */
+function sheet(){
+ const l=S.lay,W=1189,H=841;
+ let s=`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff" stroke="#1d2227" stroke-width="2"/><rect x="14" y="14" width="${W-28}" height="${H-28}" fill="none" stroke="#1d2227"/>`;
+ // title block, left, like the office sheets
+ const tb=170;s+=`<rect x="14" y="14" width="${tb}" height="${H-28}" fill="#fafbfc" stroke="#1d2227"/>`;
+ s+=T(99,70,'אורבך הלוי',{fs:22,w:800})+T(99,92,'אדריכלים',{fs:12,c:'#5d6670'});
+ [['פרויקט','מעיין צבי'],['גיליון','ממ״ד C-D'],['תוכן','תוכניות, חתך, פריטים'],['קנ״מ','1:50'],['מספר גיליון','לדוגמה'],['מהדורה','0']].forEach(([a,b],i)=>{const yy=560+i*40;s+=`<line x1="14" y1="${yy-24}" x2="${14+tb}" y2="${yy-24}" stroke="#c7cdd3"/>`+T(170,yy-8,a,{fs:10,a:'start',c:'#5d6670'})+T(170,yy+9,b,{fs:13,a:'start',w:600});});
+ // legend
+ s+=T(170,150,'מקרא',{fs:12,a:'start',w:700})+`<rect x="138" y="162" width="32" height="14" fill="url(#h)" stroke="#1d2227"/>`+T(130,174,'בטון',{fs:10,a:'start'})+`<circle cx="154" cy="196" r="6" fill="#fff" stroke="${ACC}" stroke-width="2"/>`+T(130,200,'צינור Ø4″',{fs:10,a:'start'});
+ // drawings: two plans + section
+ const pl=(tx,ty,ttl,nm)=>`<g transform="translate(${tx} ${ty}) scale(.62)">${plan({items:true,dims:l.dim,name:nm})}</g>`+T(tx+108,ty+300,ttl,{fs:14,w:700})+T(tx+108,ty+316,'קנ״מ 1:50',{fs:10,c:'#5d6670'});
+ s+=pl(880,90,'ממ״ד D · מפלס −0.15','D')+pl(600,90,'ממ״ד C · מפלס −6.61','C');
+ s+=`<g transform="translate(300 245) scale(.5)">${sect({items:true,dims:l.dim})}</g>`+T(386,630,'חתך 2-2',{fs:14,w:700})+T(386,646,'קנ״מ 1:50',{fs:10,c:'#5d6670'});
+ // tags
+ if(l.tag){[[880+.62*270,90+.62*12,'צינור שחרור אוויר Ø4″ h=+255'],[880+.62*235,90+.62*12,'שרוול כבילה ותקשורת Ø4″ h=+255'],[880+.62*333,90+.62*170,'צ״א Ø4″ עם שסתום הדף h=+255']].forEach(([x,y,t],i)=>{const ty2=y-34-i*22;s+=`<line x1="${x}" y1="${y}" x2="${x+40}" y2="${ty2}" stroke="#1d2227" stroke-width=".7"/>`+T(x+44,ty2+3,t,{fs:9,a:'start'});});}
+ // notes text
+ if(l.txt)s+=T(1160,430,'הערות',{fs:12,a:'start',w:700})+['1. מידות בס״מ.','2. פריטי האוורור והסינון לפי ת״י 4570.','3. צינור שחרור אוויר לפי ת״י 5075.','4. מידות פתחים לפי פרטי הקונסטרוקציה.'].map((t,i)=>T(1160,450+i*16,t,{fs:10,a:'start'})).join('');
+ // schedule
+ if(l.sch){const x0=600,y0=430,cw=[220,50,50];s+=T(x0+320,y0,'רשימת פריטים · ממ״ד',{fs:12,a:'start',w:700});
+  const rows=[['פריט','לממ״ד','סה״כ'],...ITEMS.map(i=>[i.n.replace('עם שסתום הדף ומסנן קדם','+ שסתום הדף').replace('עם שסתום לחץ יתר','+ שסתום'),i.q,i.q*2])];
+  rows.forEach((r,i)=>{const yy=y0+14+i*20;s+=`<rect x="${x0}" y="${yy}" width="320" height="20" fill="${i?'#fff':'#eef0f2'}" stroke="#c7cdd3"/>`;let xx=x0+320;r.forEach((c,j)=>{s+=T(xx-6,yy+14,c,{fs:9.5,a:'start',w:i?400:600});xx-=cw[j]});});}
+ return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="תצוגה מקדימה של גיליון הממ״ד">${hatch}${s}</svg>`;
+}
+
+/* ---------- shell ---------- */
+function render(){
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',+b.dataset.s===S.step));
+ ({1:side1,2:side2,3:side3})[S.step]();draw();
+ $('side').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
+}
+function go(n){S.step=n;if(n===2&&!S.item)S.item='vent';if(n!==3)S.view='plan';document.querySelectorAll('#vw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.view));render();try{history.replaceState(null,'','#step'+n)}catch(e){}}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(+b.dataset.s));
+document.querySelectorAll('#vw button').forEach(b=>b.onclick=()=>pick(b.dataset.v));
+addEventListener('keydown',e=>{if(e.target.closest('input,table'))return;if(e.key==='ArrowLeft'&&S.step<3)go(S.step+1);if(e.key==='ArrowRight'&&S.step>1)go(S.step-1)});
+const h=+(location.hash.match(/step(\d)/)||[])[1];go(h>=1&&h<=3?h:1);
+}
+</script>
+</body>
+</html>

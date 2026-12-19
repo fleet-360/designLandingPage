@@ -5,3 +5,4 @@ a fixed address and that must not move.
 | --- | --- |
 | `.well-known/apple-developer-merchantid-domain-association` | Apple, verifying www.pro-algo.com for Apple Pay in Grow's payment window. Grow's production file, byte for byte, from developers.grow.business/reference/sdk-apple |
 | `images/logo/Vertical-logo-white.png` | Toro's Pro Algorithm receipt email (cars-server `services/mail/mails/paymentRecivedAiAdvisor.mail.js`) |
+| `orbach-halevi-mamad/index.html` | Protected-spaces demo for Orbach Halevi Architects (`/orbach-halevi-mamad`). Self-contained, noindex |
