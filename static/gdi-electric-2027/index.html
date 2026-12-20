@@ -316,10 +316,10 @@ footer b{font:700 34px/1 var(--disp)}
 <div class="ph" data-r><div><span class="mk">התשלום</span><h2>השקעה אחת בפיתוח, וליווי עד שזה עובד</h2></div>
 <p>הפיתוח משולם פעם אחת. בחצי השנה שאחריו אנחנו לצד הצוותים בכל צעד, עד שהמערכת היא חלק מהעבודה השוטפת.</p></div>
 <div class="cost" id="cost">
-<div class="c1"><span>ינואר עד פברואר 2027, חודשיים</span><b>42,500 ₪</b><p>פיתוח המערכת, תשלום התחלתי. בלי תשלום חודשי.</p></div>
-<div class="c2"><span>מרץ עד אוגוסט 2027, 6 חודשים</span><b>6,850 ₪ <small>לחודש</small></b><p>הטמעה מלאה וליווי צמוד, 4,850 ₪, ורישיון המנוע, 2,000 ₪</p>
+<div class="c1"><span>ינואר עד פברואר 2027, חודשיים</span><b>60,500 ₪</b><p>פיתוח המערכת, תשלום התחלתי. כולל שנת אחריות על המערכת.</p></div>
+<div class="c2"><span>מרץ עד אוגוסט 2027, 6 חודשים</span><b>5,350 ₪ <small>לחודש</small></b><p>הטמעה מלאה וליווי צמוד, 4,850 ₪, ורישיון המנוע, 500 ₪</p>
 <div class="months"><i style="--d:.2s">מרץ</i><i style="--d:.4s">אפריל</i><i style="--d:.6s">מאי</i><i style="--d:.8s">יוני</i><i style="--d:1s">יולי</i><i style="--d:1.2s">אוג׳</i></div></div>
-<div class="lc"><span>מספטמבר 2027</span><b>2,000 ₪ <small>לחודש</small></b><p>רישיון למנוע ה-AI, כולל שירותי ענן ושירות תמיכה</p></div>
+<div class="lc"><span>מספטמבר 2027</span><b>500 ₪ <small>לחודש</small></b><p>רישיון למנוע ה-AI, כולל שירותי ענן ושירות תמיכה</p></div>
 </div>
 
 <div class="care" data-r><h3>מה כולל התשלום החודשי על ההטמעה</h3><ul><li>ליווי צמוד של הצוותים</li><li>סיוע בפרויקטים ובמכרזים חיים</li><li>כיול ושדרוגים של המערכת אונליין</li></ul></div>
@@ -342,9 +342,10 @@ footer b{font:700 34px/1 var(--disp)}
 <li>המחירון שלכם ללוחות</li>
 <li>איש קשר ושעה קבועה למפגש השבועי</li></ul></div>
 <div data-r><h2>תנאים</h2><ul>
-<li>פיתוח: 42,500 ₪, ינואר ופברואר 2027.</li>
+<li>פיתוח: 60,500 ₪, ינואר ופברואר 2027.</li>
+<li>אחריות: שנה על המערכת, מההתקנה הראשונה במרץ 2027.</li>
 <li>הטמעה וליווי: 4,850 ₪ לחודש, ממרץ עד אוגוסט 2027.</li>
-<li>רישיון מנוע ה-AI, כולל שירותי ענן ושירות תמיכה: 2,000 ₪ לחודש, מההתקנה הראשונה במרץ 2027, כל עוד המערכת בשימוש.</li>
+<li>רישיון מנוע ה-AI, כולל שירותי ענן ושירות תמיכה: 500 ₪ לחודש, מההתקנה הראשונה במרץ 2027, כל עוד המערכת בשימוש.</li>
 <li>שינוי במועד החתימה מזיז את לוח הזמנים ואת התשלומים באותה מידה.</li>
 <li>המחירים אינם כוללים מע״מ.</li></ul></div>
 </div></section>
@@ -382,10 +383,10 @@ const row=(p,i)=>`<button class="gr row" data-id="${p.id}"><span class="lb">${p.
 const grp=(s,k,c,o)=>`<div class="${c}"><div class="gh"><b>${s}</b><span>${k}</span></div>${P.filter(p=>p.sys===s).map((p,i)=>row(p,i+o)).join('')}</div>`;
 let dots='';const dot=x=>dots+=`<span class="dotm" style="inset-inline-start:${pc(x)}"></span>`;
 for(let i=0;i<8;i++)dot(i*.25+.125);for(let i=0;i<6;i++)dot(2.25+i*.5);for(let i=0;i<3;i++)dot(5.5+i);
-$('rows').innerHTML=grp(A,'ינואר–פברואר · 42,500 ₪','a',0)+grp(B,'מרץ–אוגוסט','b',5)
+$('rows').innerHTML=grp(A,'ינואר–פברואר · 60,500 ₪','a',0)+grp(B,'מרץ–אוגוסט','b',5)
 +`<button class="gr row" data-x="sup"><span class="lb">ליווי צמוד</span><span class="tr"><span class="sup" style="inset-inline-start:${pc(2)};width:${pc(6)}"></span></span></button>
-<div class="gh"><b>רישיון</b><span>ממרץ 2027 · 2,000 ₪ לחודש</span></div>
-<button class="gr row" data-x="lic"><span class="lb">רישיון מנוע ה-AI</span><span class="tr"><span class="lic" style="inset-inline-start:${pc(2)}">2,000 ₪ לחודש ←</span></span></button>
+<div class="gh"><b>רישיון</b><span>ממרץ 2027 · 500 ₪ לחודש</span></div>
+<button class="gr row" data-x="lic"><span class="lb">רישיון מנוע ה-AI</span><span class="tr"><span class="lic" style="inset-inline-start:${pc(2)}">500 ₪ לחודש ←</span></span></button>
 <div class="gh"><b>אצלכם בחברה</b></div><button class="gr row" data-x="ver"><span class="lb">גרסאות מותקנות</span><span class="tr vt">${REL.map((r,i)=>`<span class="${big(r)?'rel':'sub'+(i%2?'':' up')}" style="right:${pc(r[1])}">${r[0]}${big(r)?`<small>${V[r[0]][0]}</small>`:''}</span>`).join('')}</span></button>
 <button class="gr row" data-x="met"><span class="lb">מפגשי עבודה</span><span class="tr">${dots}</span></button>`;
 
@@ -394,7 +395,7 @@ const ul=a=>`<ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul>`;
 const at=n=>REL.find(r=>r[0]===n)[1];
 const X={
 sup:()=>`<div><div class="when">מרץ עד אוגוסט 2027</div><h3>ליווי צמוד</h3>${ul(['ליווי צמוד של הצוותים','סיוע בפרויקטים ובמכרזים חיים','כיול ושדרוגים של המערכת אונליין'])}</div><div><h4>לאורך הזמן</h4><p>4,850 ₪ לחודש, ממרץ עד אוגוסט 2027.</p></div>`,
-lic:()=>`<div><div class="when">ממרץ 2027</div><h3>רישיון מנוע ה-AI</h3><p>2,000 ₪ לחודש, מההתקנה הראשונה וכל עוד המערכת בשימוש. מספטמבר זה התשלום היחיד.</p></div><div><h4>מה כלול</h4>${ul(['מנוע ה-AI לניתוח שרטוטים','שירותי ענן','שירות תמיכה','עדכוני גרסה של המנוע','המערכת שבנינו לכם, מותקנת בכל העמדות'])}</div>`,
+lic:()=>`<div><div class="when">ממרץ 2027</div><h3>רישיון מנוע ה-AI</h3><p>500 ₪ לחודש, מההתקנה הראשונה וכל עוד המערכת בשימוש. מספטמבר זה התשלום היחיד.</p></div><div><h4>מה כלול</h4>${ul(['מנוע ה-AI לניתוח שרטוטים','שירותי ענן','שירות תמיכה','עדכוני גרסה של המנוע','המערכת שבנינו לכם, מותקנת בכל העמדות'])}</div>`,
 met:()=>`<div><div class="when">ינואר עד אוגוסט</div><h3>מפגשי עבודה</h3>${ul(['ינואר עד פברואר: כל שבוע','מרץ עד מאי: כל שבועיים','יוני עד אוגוסט: פעם בחודש'])}</div>`,
 ver:()=>`<div><div class="when">פברואר עד אוגוסט</div><h3>גרסאות מותקנות</h3><p>כל גרסה מותקנת אצלכם ונותנת ערך מהיום הראשון. ביניהן יוצאים עדכונים עם שיפורים והתאמות.</p></div>`+Object.keys(V).map(n=>`<div><h4>גרסה ${n}, סוף ${M[at(n)-1]}: ${V[n][0]}</h4><p>${V[n][1]}</p></div>`).join('')};
 const panel=()=>{const[k,v]=sel;
