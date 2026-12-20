@@ -9,3 +9,4 @@ a fixed address and that must not move.
 | `orbach-halevi-mamad/index.html` | Protected-spaces demo for Orbach Halevi Architects (`/orbach-halevi-mamad`). Self-contained, noindex |
 | `orbach-halevi-superposition/` | Short Superposition tutorial video for Orbach Halevi Architects (`/orbach-halevi-superposition`): page, MP4 and poster. noindex |
 | `gdi-electric-2027/index.html` | The AI rollout offer and Gantt sent to G.D.I Electric (`/gdi-electric-2027`). Self-contained, images inline, noindex |
+| `gdi-takeoff-demo/` | Electrical takeoff demo for G.D.I Electric: Yishkar and Golf Caesarea tenders (`/gdi-takeoff-demo`). Page plus `lib/` (pdf.js) and `samples/` (sheet images for the lab view). noindex |
