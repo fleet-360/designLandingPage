@@ -7,3 +7,4 @@ a fixed address and that must not move.
 | `images/logo/Vertical-logo-white.png` | Toro's Pro Algorithm receipt email (cars-server `services/mail/mails/paymentRecivedAiAdvisor.mail.js`) |
 | `orbach-halevi-mamad/index.html` | Protected-spaces demo for Orbach Halevi Architects (`/orbach-halevi-mamad`). Self-contained, noindex |
 | `orbach-halevi-superposition/` | Short Superposition tutorial video for Orbach Halevi Architects (`/orbach-halevi-superposition`): page, MP4 and poster. noindex |
+| `gdi-takeoff-demo/` | Electrical takeoff demo for G.D.I Electric: Yishkar and Golf Caesarea tenders (`/gdi-takeoff-demo`). Page plus `lib/` (pdf.js) and `samples/` (sheet images for the lab view). noindex |
