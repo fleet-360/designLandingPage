@@ -34,8 +34,11 @@ main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr);gap:1
 .seg button{background:#fff;border:0;padding:6px 12px;font-size:13.5px}
 .seg button+button{border-inline-start:1px solid var(--line)}
 .seg button[aria-pressed=true]{background:var(--sell);color:var(--sel);font-weight:600}
-.dw{padding:8px;flex:1;display:grid;place-items:center;background:#fafbfc;min-height:420px}
-.dw svg{width:100%;height:min(640px,72vh)}
+.dwr{position:relative;flex:1;display:flex}
+.dw{padding:6px;flex:1;display:grid;place-items:center;background:#fff;min-height:420px}
+.dw svg{width:100%;height:min(680px,74vh);cursor:grab;touch-action:none;user-select:none}
+.zm{position:absolute;left:10px;bottom:10px;display:flex;border:1px solid var(--line);border-radius:4px;background:#fff;overflow:hidden}
+.zm button{border:0;background:#fff;padding:4px 10px;font-size:14px;min-width:32px}.zm button+button{border-inline-start:1px solid var(--line)}.zm button:hover{background:#f2f4f6}
 .cap{padding:8px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
 .list{padding:6px 0}
 .row{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 14px;border:0;border-bottom:1px solid #eef0f2;background:none;width:100%;text-align:start}
@@ -90,7 +93,7 @@ table.it td small{display:block;color:var(--mut);font-size:12.5px}
 <section class="pane" aria-label="שרטוט">
 <div class="ph"><h2 id="dwt">ממ״ד D · תוכנית במפלס −0.15</h2><small id="dws">קנ״מ 1:50</small>
 <div class="seg" id="vw"><button data-v="plan" aria-pressed="true">תוכנית</button><button data-v="sect" aria-pressed="false">חתך 2-2</button></div></div>
-<div class="dw" id="dw"></div>
+<div class="dwr"><div class="dw" id="dw"></div><div class="zm" aria-label="זום"><button id="zi" title="הגדלה">+</button><button id="zo" title="הקטנה">−</button><button id="zf" title="התאמה לחלון">התאמה</button></div></div>
 <div class="cap" id="cap">לחצו על בדיקה ברשימה, והאלמנט שלה יסומן בשרטוט.</div>
 </section>
 <section class="pane" aria-label="לוח" id="side"></section>
@@ -103,101 +106,181 @@ const fx=t=>String(t).replace(/[−+\-]?[0-9A-Za-zØ″"./:×=+−\-]*[0-9A-Za-z
 const S={step:1,view:'plan',sel:'w',scn:false,item:null,lay:{dim:true,tag:true,txt:true,sch:true},gen:false};
 
 /* ---------- geometry (cm), from sheet 1757-98-C-D, simplified ---------- */
-const P={W:348,H:408,tl:25,tr:30,tt:25,tb:20,door:[30,116],win:[218,318]};
-const IN={x0:P.tl,x1:P.W-P.tr,y0:P.tt,y1:P.H-P.tb};
 const ITEMS=[
- {id:'door',n:'דלת הדף ורסיסים',q:1,ref:'פתח 86 ס״מ, בקיר 20',why:'פתח כניסה אחד לממ״ד',pos:'בקיר הכניסה, 30 ס״מ מהפינה'},
- {id:'win',n:'חלון הדף 100/100',q:1,ref:'פתח 100 ס״מ, בקיר 30',why:'פתח חלון אחד בקיר החוץ',pos:'בקיר 30, במרכז הפתח'},
- {id:'vent',n:'צינור אוורור Ø4″ עם שסתום הדף ומסנן קדם',q:1,ref:'ת״י 4570, h=+255',why:'כניסת אוויר למערכת האוורור והסינון: אחד לכל ממ״ד דירתי',pos:'בקיר 30, מעל החלון',x:P.W-P.tr/2,y:170},
- {id:'rel',n:'צינור שחרור אוויר Ø4″ עם שסתום לחץ יתר',q:1,ref:'ת״י 5075, h=+255',why:'שחרור אוויר: אחד לכל ממ״ד',pos:'בקיר העליון, 48 ס״מ מהפינה',x:270,y:P.tt/2},
- {id:'cab',n:'שרוול Ø4″ לכבילה ותקשורת',q:1,ref:'ת״י 4570, h=+255',why:'מעבר כבילה ותקשורת: אחד לכל ממ״ד',pos:'בקיר העליון, 83 ס״מ מהפינה',x:235,y:P.tt/2}];
+ {id:'door',n:'דלת הדף ורסיסים',std:'פתח 86',q:1,ref:'פתח 86 ס״מ, בקיר 20',why:'פתח כניסה אחד לממ״ד',pos:'בקיר 20, 10 ס״מ מהפינה הפנימית, נפתחת החוצה'},
+ {id:'win',n:'חלון הדף 100/100',std:'ת״י 4422',q:1,ref:'פתח 100 ס״מ, בקיר 30',why:'פתח חלון אחד בקיר החוץ',pos:'בקיר 30, כנף פלדה בפנים הקיר'},
+ {id:'vent',n:'צינור אוורור Ø4″ עם שסתום הדף ומסנן קדם',std:'ת״י 4570',q:1,ref:'ת״י 4570, h=+255',why:'כניסת אוויר למערכת האוורור והסינון: אחד לכל ממ״ד דירתי',pos:'בקיר 30, 145 ס״מ מהפינה העליונה'},
+ {id:'rel',n:'צינור שחרור אוויר Ø4″ עם שסתום לחץ יתר',std:'ת״י 5075',q:1,ref:'ת״י 5075, h=+255',why:'שחרור אוויר: אחד לכל ממ״ד',pos:'בקיר העליון, 48 ס״מ מהפינה'},
+ {id:'cab',n:'שרוול Ø4″ לכבילה ותקשורת',std:'ת״י 4570',q:1,ref:'ת״י 4570, h=+255',why:'מעבר כבילה ותקשורת: אחד לכל ממ״ד',pos:'בקיר העליון, 83 ס״מ מהפינה'}];
 
 /* ---------- checks (stage 1) ---------- */
 const CHK=()=>[
- {id:'w',n:'עובי קירות',v:'30 · 25 · 25 · 20 ס״מ',r:'20 ס״מ לפחות, לפי סוג הקיר',ok:true,src:'תוכנית −0.15, מידות 25 · 293 · 30 ו-25 · 363 · 20',note:'כל קיר נמדד בנפרד, והמינימום נקבע לפי סוג הקיר (חוץ או פנים) בכללי המשרד.'},
- {id:'dw',n:'מרחק בין הדלת לחלון',v:S.scn?'34 ס״מ':'214 ס״מ',r:'100 ס״מ לפחות',ok:!S.scn,src:S.scn?'תרחיש: החלון הוזז לקיר הכניסה':'פתח דלת 86 בקיר 20, פתח חלון 100 בקיר 30',note:S.scn?'החלון הוזז לאותו קיר עם הדלת, והמרחק בין הפתחים קטן מהנדרש. הבדיקה מסמנת את שני הפתחים ואת המרחק ביניהם.':'המרחק נמדד בקו ישר בין הקצוות הקרובים של שני הפתחים.'},
+ {id:'w',n:'עובי קירות',v:'30 · 25 · 25/20 · 20 ס״מ',r:'20 ס״מ לפחות, לפי סוג הקיר',ok:true,src:'תוכנית −0.15: 25 · 293 · 30 למעלה, 20 · 293 · 30 למטה',note:'כל קיר נמדד בנפרד, והמינימום נקבע לפי סוג הקיר (חוץ או פנים) בכללי המשרד.'},
+ {id:'dw',n:'מרחק בין הדלת לחלון',v:S.scn?'29 ס״מ':'209 ס״מ',r:'100 ס״מ לפחות',ok:!S.scn,src:S.scn?'תרחיש: החלון הוזז לקיר הכניסה':'פתח דלת 86 בקיר 20, פתח חלון 100 בקיר 30',note:S.scn?'החלון הוזז לאותו קיר עם הדלת, והמרחק בין הפתחים קטן מהנדרש. הבדיקה מסמנת את שני הפתחים ואת המרחק ביניהם.':'המרחק נמדד בקו ישר בין הקצוות הקרובים של שני הפתחים.'},
  {id:'dt',n:'סוג הדלת לפי מפתחי ההגנה',v:'דלת הדף ורסיסים',r:'לפי טבלת הפתחים של המשרד',ok:true,src:'פתח 86 ס״מ בקיר 20',note:'סוג הדלת נבחר מהטבלה לפי רוחב הפתח, כיוון הפתיחה והקיר שבו היא נמצאת.'},
  {id:'cl',n:'עובי תקרה בממ״ד העליון',v:'25 ס״מ',r:'25 ס״מ לפחות כשאין ממ״ד מעל',ok:true,src:'חתך 2-2, תקרה במפלס +3.08',note:'ממ״ד D הוא העליון בערימה: מעליו אין ממ״ד, ולכן נבדק עובי התקרה שלו בנפרד מהתקרות שמתחת.'},
  {id:'wd',n:'קירות יורדים',v:'רציפים מ-+3.08 עד −6.61',r:'כל קיר ממ״ד יושב על קיר בקומה מתחת',ok:true,src:'חתך 2-2: ממ״ד D · חדר · ממ״ד C',note:'בין ממ״ד D לממ״ד C יש חדר רגיל. הקירות של D ממשיכים דרכו ויורדים עד היסוד של C.'}];
 
-/* ---------- drawing helpers ---------- */
-const hatch=`<defs><pattern id="h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#6b7178" stroke-width="1"/></pattern><pattern id="g" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#b6bcc2" stroke-width=".8"/></pattern></defs>`;
-const T=(x,y,t,o='')=>`<text x="${x}" y="${y}" font-size="${o.fs||11}" text-anchor="${o.a||'middle'}" fill="${o.c||'#1d2227'}" font-weight="${o.w||400}" font-family="Heebo,sans-serif"${o.r?` transform="rotate(${o.r} ${x} ${y})"`:''}>${fx(t)}</text>`;
-let DF=10;const dimH=(x1,x2,y,t,c='#1d2227')=>`<g stroke="${c}" stroke-width=".8"><line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}"/><line x1="${x1}" y1="${y-5}" x2="${x1}" y2="${y+5}"/><line x1="${x2}" y1="${y-5}" x2="${x2}" y2="${y+5}"/></g>${T((x1+x2)/2,y-4,t,{fs:DF,c})}`;
-const dimV=(y1,y2,x,t,c='#1d2227')=>`<g stroke="${c}" stroke-width=".8"><line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}"/><line x1="${x-5}" y1="${y1}" x2="${x+5}" y2="${y1}"/><line x1="${x-5}" y1="${y2}" x2="${x+5}" y2="${y2}"/></g>${T(x-4,(y1+y2)/2,t,{fs:DF,c,r:-90})}`;
-const HL='#1f5fa8',BAD='#c0322b',ACC='#e8711c';
+/* ---------- drawing engine: model units are cm, strokes in screen px ---------- */
+const K='#111',HL='#0b62c4',BAD='#c62828',FONT='Arial,Helvetica,sans-serif',VE=' vector-effect="non-scaling-stroke"';
+const DEFS=`<defs>
+<pattern id="conc" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#d2d2d2"/><line x1="0" y1="0" x2="0" y2="8" stroke="#2a2a2a" stroke-width=".5"/></pattern>
+<pattern id="concS" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#d3e4f8"/><line x1="0" y1="0" x2="0" y2="8" stroke="${HL}" stroke-width=".6"/></pattern>
+<pattern id="soil" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M0 30L30 0M8 30L30 8M0 22L22 0" stroke="#666" stroke-width=".45" fill="none"/></pattern>
+</defs>`;
+const ln=(x1,y1,x2,y2,w=.7,c=K,da='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}"${da?` stroke-dasharray="${da}"`:''}${VE}/>`;
+const pth=(d,w=.7,c=K,f='none',da='')=>`<path d="${d}" fill="${f}" stroke="${c}" stroke-width="${w}"${da?` stroke-dasharray="${da}"`:''} stroke-linejoin="miter"${VE}/>`;
+const T=(x,y,t,o={})=>`<text x="${x}" y="${y}" font-size="${(o.fs||11)*TS}" text-anchor="${o.a||'middle'}" fill="${o.c||K}" font-weight="${o.w||400}" font-family="${FONT}"${o.r?` transform="rotate(${o.r} ${x} ${y})"`:''}>${fx(t)}</text>`;
+let TS=1;
+const dot=(x,y,c=K)=>`<circle cx="${x}" cy="${y}" r="1.6" fill="${c}"/>`;
+/* dimension chains, ticks at 45°, extension lines from the object */
+function dH(xs,y,ref,o={}){const c=o.c||K,up=y<ref;let s=ln(xs[0]-5,y,xs[xs.length-1]+5,y,.6,c);
+ xs.forEach((x,i)=>{const r=Array.isArray(ref)?ref[i]:ref;s+=ln(x,r+(up?-5:5),x,y+(up?-4:4),.6,c)+ln(x-3,y+3,x+3,y-3,1.4,c)});
+ for(let i=0;i<xs.length-1;i++){const a=xs[i],b=xs[i+1];s+=T((a+b)/2,y-3.5,o.t?o.t[i]:Math.round(b-a),{fs:o.fs||11,c})}return s}
+function dV(ys,x,ref,o={}){const c=o.c||K,lf=x<ref;let s=ln(x,ys[0]-5,x,ys[ys.length-1]+5,.6,c);
+ ys.forEach((y,i)=>{const r=Array.isArray(ref)?ref[i]:ref;s+=ln(r+(lf?-5:5),y,x+(lf?-4:4),y,.6,c)+ln(x-3,y+3,x+3,y-3,1.4,c)});
+ for(let i=0;i<ys.length-1;i++){const a=ys[i],b=ys[i+1];s+=T(x-3.5,(a+b)/2,o.t?o.t[i]:Math.round(Math.abs(b-a)),{fs:o.fs||11,c,r:-90})}return s}
+/* section mark: circle with number and a black pointer */
+const secMark=(x,y,n,dir)=>`<path d="M${x-11} ${y}L${x+11} ${y}L${x} ${y+dir*21}Z" fill="${K}"/><circle cx="${x}" cy="${y}" r="11" fill="#fff" stroke="${K}" stroke-width="1"${VE}/>`+T(x,y+4.5,n,{fs:13,w:700});
+/* leader with a two-line callout, text sits on the shoulder like the office sheets */
+function tag(pts,lines,side,c=K){const[x,y]=pts[pts.length-1],L=side==='l'?-1:1,end=x+L*6;
+ let s=pth('M'+pts.map(p=>p.join(' ')).join('L')+`H${end}`,.6,c)+dot(pts[0][0],pts[0][1],c);
+ lines.forEach((t,i)=>s+=T(end+L*2,y-4-(lines.length-1-i)*12,t,{fs:10,a:side==='l'?'start':'end',c}));return s}
 
+/* plan geometry, from sheet 1757-98-C-D (level −0.15), simplified */
+const G={W:348,H:408,step:123,x0:25,x1:318,y0:25,y1:388,door:[35,121],win:[218,318],swin:[150,250]};
 function plan(o={}){
- const{x0,x1,y0,y1}=IN,sel=o.sel,scn=o.scn,win=scn?null:P.win;
- const hlW=sel==='w',hlC=sel==='cl';
+ const{W,H,x0,x1,y0,y1}=G,[d0,d1]=G.door,scn=o.scn,win=scn?null:G.win,sw=scn?G.swin:null,sel=o.sel,it=o.item,hlW=sel==='w';
  let s='';
- // wall ring with openings: draw 4 walls as rects split by openings
- const wf=k=>hlW?'rgba(31,95,168,.18)':'url(#h)',ws=hlW?HL:'#1d2227';
- const R=(x,y,w,h,k)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${wf(k)}" stroke="${ws}" stroke-width="1.4"/>`;
- s+=R(0,0,P.W,P.tt);                       // top
- s+=R(0,P.tt,P.tl,P.H-P.tt);               // left
- if(win){s+=R(x1,P.tt,P.tr,win[0]-P.tt)+R(x1,win[1],P.tr,P.H-win[1]);}else s+=R(x1,P.tt,P.tr,P.H-P.tt);
- const sw=scn?[150,250]:null;                  // scenario: window moved to door wall
- const bot=[[P.tl,P.door[0]],[P.door[1],sw?sw[0]:x1],...(sw?[[sw[1],x1]]:[])];
- bot.forEach(([a,b])=>s+=R(a,y1,b-a,P.tb));
- // door leaf + swing
- const d=P.door,dl=d[1]-d[0],dsel=sel==='dw'||sel==='dt'||o.item==='door';
- s+=`<path d="M${d[0]} ${y1} L${d[0]} ${y1-dl} A${dl} ${dl} 0 0 1 ${d[1]} ${y1}" fill="none" stroke="${dsel?(scn&&sel==='dw'?BAD:HL):'#5d6670'}" stroke-width="${dsel?2:1}" stroke-dasharray="${dsel?'':'4 3'}"/><line x1="${d[0]}" y1="${y1}" x2="${d[0]}" y2="${y1-dl}" stroke="${dsel?HL:'#1d2227'}" stroke-width="3"/>`;
- // window
- const wsel=sel==='dw'||o.item==='win';
- if(win)s+=`<g stroke="${wsel?HL:'#1d2227'}" stroke-width="${wsel?2:1.2}" fill="#fff"><rect x="${x1}" y="${win[0]}" width="${P.tr}" height="${win[1]-win[0]}"/><line x1="${x1+P.tr/2}" y1="${win[0]}" x2="${x1+P.tr/2}" y2="${win[1]}"/></g>`;
- if(sw)s+=`<g stroke="${BAD}" stroke-width="2" fill="#fff"><rect x="${sw[0]}" y="${y1}" width="${sw[1]-sw[0]}" height="${P.tb}"/><line x1="${sw[0]}" y1="${y1+P.tb/2}" x2="${sw[1]}" y2="${y1+P.tb/2}"/></g>`;
- // door-window distance
- if(sel==='dw'){
-  if(scn){s+=`<line x1="${d[1]}" y1="${y1+P.tb+16}" x2="${sw[0]}" y2="${y1+P.tb+16}" stroke="${BAD}" stroke-width="1.6"/>`+T((d[1]+sw[0])/2,y1+P.tb+30,'34',{fs:13,c:BAD,w:700});}
-  else{s+=`<line x1="${d[1]}" y1="${y1}" x2="${x1}" y2="${win[1]}" stroke="${HL}" stroke-width="1.6" stroke-dasharray="6 4"/>`+T((d[1]+x1)/2-14,(y1+win[1])/2+4,'214',{fs:13,c:HL,w:700});}
- }
- // items
- if(o.items)ITEMS.filter(i=>i.x).forEach(i=>{const on=o.item===i.id;s+=`<circle cx="${i.x}" cy="${i.y}" r="${on?9:7}" fill="${on?HL:'#fff'}" stroke="${on?HL:ACC}" stroke-width="2.2"/>`;});
- // room label
- s+=T((x0+x1)/2,(y0+y1)/2-6,'ממ״ד '+(o.name||'D'),{fs:17,w:700})+T((x0+x1)/2,(y0+y1)/2+14,'293 × 363 · גובה 298',{fs:11,c:'#5d6670'});
- // dims
+ /* concrete */
+ let f=`M0 0H${W}V${H}H5V${G.step}H0Z M${x0} ${y0}H${x1}V${y1}H${x0}Z M${d0} ${y1}H${d1}V${H}H${d0}Z`;
+ if(win)f+=` M${x1} ${win[0]}H${W}V${win[1]}H${x1}Z`;if(sw)f+=` M${sw[0]} ${y1}H${sw[1]}V${H}H${sw[0]}Z`;
+ s+=`<path d="${f}" fill="url(#${hlW?'concS':'conc'})" fill-rule="evenodd"/>`;
+ /* cut lines */
+ const outer=`M${d0} ${H}H5V${G.step}H0V0H${W}V${win?win[0]:H}`+(win?`M${W} ${win[1]}V${H}`:'')+(sw?`M${W} ${H}H${sw[1]}M${sw[0]} ${H}H${d1}`:`M${W} ${H}H${d1}`);
+ const inner=`M${d0} ${y1}H${x0}V${y0}H${x1}V${win?win[0]:y1}`+(win?`M${x1} ${win[1]}V${y1}`:'')+(sw?`M${x1} ${y1}H${sw[1]}M${sw[0]} ${y1}H${d1}`:`M${x1} ${y1}H${d1}`);
+ const jamb=`M${d0} ${y1}V${H}M${d1} ${y1}V${H}`+(win?`M${x1} ${win[0]}H${W}M${x1} ${win[1]}H${W}`:'')+(sw?`M${sw[0]} ${y1}V${H}M${sw[1]} ${y1}V${H}`:'');
+ s+=pth(outer+inner+jamb,hlW?2.2:1.8,hlW?HL:K);
+ /* blast window: steel wing on the inner face, glazing, sill */
+ const wn=(a,b,c,w)=>ln(331,a,331,b,w,c)+ln(335,a,335,b,w,c)+`<rect x="320" y="${a}" width="4" height="${b-a}" fill="${c}"/>`+ln(W,a,W,b,w,c);
+ if(win){const on=sel==='dw'||it==='win';s+=wn(win[0],win[1],on?HL:K,on?1.4:.7)}
+ if(sw)s+=ln(sw[0],397,sw[1],397,1.4,BAD)+ln(sw[0],401,sw[1],401,1.4,BAD)+`<rect x="${sw[0]}" y="${y1+2}" width="${sw[1]-sw[0]}" height="4" fill="${BAD}"/>`+ln(sw[0],H,sw[1],H,1.4,BAD);
+ /* blast door, opens outward */
+ {const on=sel==='dt'||sel==='dw'||it==='door',c=on?HL:K,r=d1-d0;
+  s+=`<rect x="${d0}" y="${H}" width="5" height="${r}" fill="#fff" stroke="${c}" stroke-width="${on?1.5:.8}"${VE}/>`+pth(`M${d1} ${H}A${r} ${r} 0 0 1 ${d0} ${H+r}`,on?1:.5,c);}
+ /* Ø4″ sleeves at h=+255, above the cut plane: hidden lines */
+ [['rel',270,'t'],['cab',235,'t'],['vent',170,'r']].forEach(([id,v,wl])=>{const on=it===id,c=on?HL:K,w=on?1.5:.7;
+  s+=wl==='t'?pth(`M${v-5} -4V${y0+4}M${v+5} -4V${y0+4}`,w,c,'none','4 3')+ln(v,-12,v,y0+12,.4,c,'12 3 2 3')
+             :pth(`M${x1-4} ${v-5}H${W+4}M${x1-4} ${v+5}H${W+4}`,w,c,'none','4 3')+ln(x1-12,v,W+12,v,.4,c,'12 3 2 3')});
+ /* check overlays */
+ if(sel==='dw'){if(scn)s+=dH([d1,sw[0]],y1-24,y1,{c:BAD,fs:12});
+  else s+=pth(`M${d1} ${y1}L${x1} ${win[1]}`,1.3,HL,'none','7 4')+dot(d1,y1,HL)+dot(x1,win[1],HL)+T((d1+x1)/2+6,(y1+win[1])/2-9,'209',{fs:13,c:HL,w:700})}
+ if(hlW)s+=T(W/2,y0/2+4,'25',{fs:12,c:HL,w:700})+T(W-15,110,'30',{fs:12,c:HL,w:700,r:-90})+T(250,y1+14,'20',{fs:12,c:HL,w:700})+T(16,70,'25',{fs:12,c:HL,w:700,r:-90})+T(19,300,'20',{fs:12,c:HL,w:700,r:-90});
+ /* room tag */
+ s+=T((x0+x1)/2,252,'ממ״ד '+(o.name||'D'),{fs:13,w:700})+T((x0+x1)/2,267,'שטח 10.64 מ״ר',{fs:10})+T((x0+x1)/2,280,'H=298',{fs:10});
+ /* callouts */
+ if(o.tags!==false){const c=id=>it===id?HL:K;
+  s+=tag([[270,-4],[270,-92]],['צינור שחרור אוויר Ø4″ עם שסתום לחץ יתר','ת״י 5075 · h=+255'],'r',c('rel'));
+  s+=tag([[235,-4],[235,-92]],['שרוול Ø4″ לכבילה ותקשורת','ת״י 4570 · h=+255'],'l',c('cab'));
+  s+=tag([[x1-6,170],[262,140]],['צינור אוורור Ø4″ עם שסתום הדף ומסנן קדם','ת״י 4570 · h=+255'],'l',c('vent'));
+  s+=tag([[x1+2,300],[262,330]],['חלון הדף 100/100','ת״י 4422'],'l',c('win'));
+  s+=tag([[78,H+40],[150,H+66]],['דלת הדף ורסיסים','פתח 86'],'r',c('door'));}
+ /* slab tag and section marks */
+ s+=`<rect x="-158" y="-74" width="84" height="40" fill="#fff" stroke="${K}" stroke-width=".8"${VE}/>`+ln(-158,-54,-74,-54,.6)+`<circle cx="-145" cy="-54" r="7" fill="#fff" stroke="${K}" stroke-width=".8"${VE}/><path d="M-145 -54V-61A7 7 0 0 1 -138 -54Z M-145 -54V-47A7 7 0 0 1 -152 -54Z" fill="${K}"/>`+T(-104,-58,'−0.15',{fs:11})+T(-104,-39,'D=25',{fs:11})+pth('M-74 -54L40 45',.5)+dot(40,45);
+ s+=ln(-58,360,-14,360,2)+ln(W+14,360,W+58,360,2)+secMark(-72,360,'2',-1)+secMark(W+72,360,'2',-1);
+ /* dimensions */
  if(o.dims!==false){
-  s+=dimH(0,P.tl,-22,'25')+dimH(P.tl,x1,-22,'293')+dimH(x1,P.W,-22,'30')+dimH(0,P.W,-44,'348');
-  s+=dimV(0,P.tt,P.W+24,'25')+dimV(P.tt,y1,P.W+24,'363')+dimV(y1,P.H,P.W+24,'20')+dimV(0,P.H,P.W+46,'408');
-  s+=dimH(P.tl,d[0],P.H+22,'5')+dimH(d[0],d[1],P.H+22,'86')+(win?dimV(win[0],win[1],P.W+68,'100'):'');
- }
- if(hlW)s+=T(P.tl/2,P.H/2,'25',{fs:12,c:HL,w:700,r:-90})+T(P.W-P.tr/2,90,'30',{fs:12,c:HL,w:700,r:-90})+T(P.W/2,P.tt/2+4,'25',{fs:12,c:HL,w:700})+T(240,y1+P.tb/2+4,'20',{fs:12,c:HL,w:700});
+  s+=dH([0,x0,x1,W],-30,0)+dH([0,W],-54,0);
+  s+=dH([5,x0,d0,d1,x1,W],524,H)+dH([5,W],548,H);
+  s+=dV(win?[0,y0,win[0],win[1],y1,H]:[0,y0,y1,H],W+30,W)+dV([0,H],W+52,W);
+  s+=dV([0,G.step,H],-28,[0,0,5])+dV([0,y0,y1,H],-50,[0,0,5,5]);}
  return s;
 }
+const VB_PLAN='-172 -142 668 716';
 
+/* section 2-2, looking toward the top wall: left wall 20, right wall 30 */
+const LV=[-661,-338,-15,308];
 function sect(o={}){
- const L=[[-661,'ממ״ד C'],[-338,'חדר'],[-15,'ממ״ד D']],W=343,wl=30,wr=20,sel=o.sel;
- const y=l=>-l; let s='';DF=20;
- const slabs=[-686,-363,-40,283];   // bottom of each slab (cm)
- slabs.forEach((b,i)=>{const top=b+25,on=sel==='cl'&&i===3;s+=`<rect x="0" y="${y(top)}" width="${W}" height="25" fill="${on?'rgba(31,95,168,.18)':'url(#h)'}" stroke="${on?HL:'#1d2227'}" stroke-width="${on?2:1.2}"/>`;});
- const wd=sel==='wd';
- s+=`<rect x="0" y="${y(308)}" width="${wl}" height="${308+686}" fill="${wd?'rgba(31,95,168,.15)':'url(#h)'}" stroke="${wd?HL:'#1d2227'}" stroke-width="${wd?2:1.2}"/>`;
- s+=`<rect x="${W-wr}" y="${y(308)}" width="${wr}" height="${308+686}" fill="${wd?'rgba(31,95,168,.15)':'url(#h)'}" stroke="${wd?HL:'#1d2227'}" stroke-width="${wd?2:1.2}"/>`;
- s+=`<rect x="-40" y="${y(-686)}" width="${W+80}" height="30" fill="url(#g)" stroke="none"/>`;
- L.forEach(([f,n],i)=>{const mid=f+149;s+=T(W/2,y(mid),n,{fs:30,w:700});
-  s+=`<path d="M${W/2+70} ${y(f)} l-12 -18 h24 z" fill="#1d2227"/>`+T(W/2+100,y(f)-2,(f<0?'−':'+')+(Math.abs(f)/100).toFixed(2),{fs:20,a:'end'});
-  if(o.dims!==false)s+=dimV(y(f+298),y(f),wl+20,'298');});
- s+=`<path d="M${W/2+70} ${y(308)} l-12 -18 h24 z" fill="#1d2227"/>`+T(W/2+100,y(308)-2,'+3.08',{fs:20,a:'end'});
- // pipes at h=+255 from finished floor (+0.02 in D, −6.44 in C)
- const pc=o.items;[[257,'rel'],[257,'cab'],[-389,'vent']].forEach(([lv,id],k)=>{const cx=W-wr-40-(k===1?28:0),on=o.item===id;s+=`<circle cx="${cx}" cy="${y(lv)}" r="${on?13:10}" fill="${on?HL:'#fff'}" stroke="${pc?ACC:'#1d2227'}" stroke-width="${pc?2.2:1.2}"/>`;});
- if(sel==='cl')s+=T(W/2,y(296),'25',{fs:22,c:HL,w:700});
- if(o.dims!==false)s+=dimH(wl,W-wr,y(-15)-60,'293');
- DF=10;return s;
+ const W=343,wl=20,wr=30,Y=l=>-l,sel=o.sel,it=o.item;let s='';TS=o.ts||1.55;
+ s+=`<rect x="-40" y="${Y(-686)}" width="${W+80}" height="40" fill="url(#soil)"/>`+ln(-40,Y(-686),W+40,Y(-686),.6);
+ const rooms=[[283,-15],[-40,-338],[-363,-661]];
+ const f=`M0 ${Y(308)}H${W}V${Y(-686)}H0Z`+rooms.map(([t,b])=>` M${wl} ${Y(t)}H${W-wr}V${Y(b)}H${wl}Z`).join('');
+ s+=`<path d="${f}" fill="url(#conc)" fill-rule="evenodd"/>`+pth(f,1.8);
+ if(sel==='cl')s+=`<rect x="0" y="${Y(308)}" width="${W}" height="25" fill="url(#concS)" stroke="${HL}" stroke-width="2.2"${VE}/>`+T(W/2,Y(308)+17,'D=25',{fs:12,c:HL,w:700});
+ if(sel==='wd')s+=[[0,wl],[W-wr,wr]].map(([x,w])=>`<rect x="${x}" y="${Y(308)}" width="${w}" height="${994}" fill="url(#concS)" stroke="${HL}" stroke-width="2.2"${VE}/>`).join('');
+ /* back-wall sleeves (seen) and the ventilation sleeve inside the cut wall (hidden), at h=+255 */
+ [[-15,'D'],[-661,'C']].forEach(([lv])=>{const h=Y(lv+255);
+  [['rel',265],['cab',230]].forEach(([id,x])=>{const c=it===id?HL:K;s+=`<circle cx="${x}" cy="${h}" r="5" fill="#fff" stroke="${c}" stroke-width="${it===id?1.5:.8}"${VE}/>`+ln(x-8,h,x+8,h,.4,c)+ln(x,h-8,x,h+8,.4,c)});
+  const c=it==='vent'?HL:K;s+=pth(`M${W-wr-4} ${h-5}H${W+4}M${W-wr-4} ${h+5}H${W+4}`,it==='vent'?1.5:.7,c,'none','4 3')});
+ /* rooms and levels */
+ [['ממ״ד D',134],['חדר',-189],['ממ״ד C',-512]].forEach(([n,m])=>s+=T(W/2-20,Y(m),n,{fs:13,w:700}));
+ LV.forEach(l=>{const y=Y(l),t=(l<0?'−':'+')+(Math.abs(l)/100).toFixed(2);s+=ln(W+6,y,W+92,y,.6)+`<path d="M${W+60} ${y}l-6 -9h12z" fill="${K}"/>`+T(W+68,y-4,t,{fs:11,a:'end'})});
+ if(o.tags!==false){s+=tag([[230,Y(-15+255)],[170,Y(-15+255)+55]],['שרוולים Ø4″','h=+255'],'l',(it==='rel'||it==='cab')?HL:K)}
+ /* dimensions */
+ if(o.dims!==false){const ys=[308,283,-15,-40,-338,-363,-661,-686].map(Y);
+  s+=dV(ys,-30,0)+dV([Y(308),Y(-686)],-54,0)+dH([0,wl,W-wr,W],Y(308)-30,Y(308))+dH([0,W],Y(308)-54,Y(308));}
+ TS=1;return s;
 }
-const svg=(body,vb)=>`<svg viewBox="${vb}" role="img" aria-label="שרטוט ממ״ד">${hatch}${body}</svg>`;
+const VB_SECT='-88 -392 560 1150';
+const svg=(body,vb,label)=>`<svg viewBox="${vb}" role="img" aria-label="${label}" style="font-family:${FONT}">${DEFS}${body}</svg>`;
+
+/* ---------- sheet (stage 3): A2 landscape, mm; views at 1:50 → cm × 0.2 ---------- */
+function sheet(){
+ const l=S.lay,W=594,H=420,t=(x,y,s,o)=>T(x,y,s,o);
+ let s=`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>`+`<rect x="10" y="10" width="${W-20}" height="${H-20}" fill="none" stroke="${K}" stroke-width="1.6"${VE}/>`;
+ /* title block, left strip as on the office sheets */
+ const bx=10,bw=66,R=bx+bw-4;s+=`<rect x="${bx}" y="10" width="${bw}" height="${H-20}" fill="none" stroke="${K}" stroke-width="1"${VE}/>`;
+ const hr=y=>ln(bx,y,bx+bw,y,.7);
+ s+=t(R,19,'פרויקט',{fs:2.4,a:'start',c:'#555'})+t(R,27,'מעיין צבי',{fs:5.2,a:'start',w:700})+t(R,32.5,'בניין C-D · מרחבים מוגנים',{fs:2.6,a:'start'})+hr(37);
+ if(l.txt)s+=t(R,44,'הערות',{fs:3,a:'start',w:700})+['1. כל המידות בס״מ, מפני בטון','2. פריטי האוורור והסינון: ת״י 4570','3. שחרור אוויר: ת״י 5075','4. חלון הדף: ת״י 4422','5. פתחים ושרוולים לפי פרטי הקונסטרוקציה','6. גיליון לדוגמה, הופק מהמודל'].map((x,i)=>t(R,50+i*4.6,x,{fs:2.4,a:'start'})).join('');
+ s+=hr(80)+t(R,86,'מהדורות',{fs:3,a:'start',w:700});
+ const cx=[R,R-8,R-26];s+=hr(89)+t(cx[0],93,'מס׳',{fs:2.3,a:'start',w:700})+t(cx[1],93,'תאריך',{fs:2.3,a:'start',w:700})+t(cx[2],93,'תיאור',{fs:2.3,a:'start',w:700});
+ for(let i=0;i<7;i++){const y=95+i*5.5;s+=hr(y);if(i===0)s+=t(cx[0],y+4,'0',{fs:2.3,a:'start'})+t(cx[1],y+4,'20/12/26',{fs:2.3,a:'start'})+t(cx[2],y+4,'הפקה ראשונה',{fs:2.3,a:'start'})}
+ s+=ln(R-6,89,R-6,133.5,.5)+ln(R-24,89,R-24,133.5,.5)+hr(133.5);
+ s+=t(R,142,'מקרא',{fs:3,a:'start',w:700})+`<g transform="translate(${R-12} 145) scale(.2)"><rect width="60" height="25" fill="url(#conc)" stroke="${K}" stroke-width=".8"${VE}/></g>`+t(R-15,149.5,'בטון מזוין',{fs:2.4,a:'start'})
+  +pth(`M${R-12} 157H${R}M${R-12} 159H${R}`,.6,K,'none','1 .7')+t(R-15,159.5,'שרוול מעל מישור החיתוך',{fs:2.4,a:'start'})
+  +`<path d="M${R-6} 167l-1.3 -2h2.6z" fill="${K}"/>`+ln(R-12,167,R,167,.6)+t(R-15,167.5,'מפלס פני בטון',{fs:2.4,a:'start'})+hr(174);
+ s+=`<rect x="${bx+10}" y="300" width="${bw-20}" height="30" fill="none" stroke="${K}" stroke-width=".8"${VE}/>`+t(bx+bw/2,315,'אורבך הלוי',{fs:6,w:700})+t(bx+bw/2,321,'AUERBACH HALEVY',{fs:2.6,w:700})+t(bx+bw/2,325.5,'Architects & Engineers',{fs:2})+hr(338);
+ [['תוכן הגיליון','ממ״ד C-D · תוכניות וחתך'],['קנ״מ','1:50'],['תאריך','20/12/2026']].forEach(([a,b],i)=>s+=t(R,345+i*10,a,{fs:2.3,a:'start',c:'#555'})+t(R,350+i*10,b,{fs:3,a:'start',w:700}));
+ s+=hr(374)+t(R,380,'מספר גיליון',{fs:2.3,a:'start',c:'#555'})+t(bx+bw/2,396,'לדוגמה',{fs:8,w:700});
+ /* view titles, office style: number in a circle, underlined title, scale */
+ const vt=(x,y,n,ttl)=>`<circle cx="${x+30}" cy="${y-1.2}" r="4" fill="none" stroke="${K}" stroke-width=".9"${VE}/>`+t(x+30,y+.3,n,{fs:3.6,w:700})+t(x+24,y,ttl,{fs:3.6,a:'start',w:700})+ln(x-30,y+2,x+24,y+2,.7)+t(x+24,y+6,'קנ״מ 1:50',{fs:2.4,a:'start'});
+ const view=(tx,ty,body)=>`<g transform="translate(${tx} ${ty}) scale(.2)">${body}</g>`;
+ const pl={dims:l.dim,tags:l.tag};
+ s+=view(480,48,plan({...pl,name:'D'}))+vt(510,176,'1','ממ״ד D · תוכנית מפלס −0.15');
+ s+=view(342,48,plan({...pl,name:'C'}))+vt(372,176,'2','ממ״ד C · תוכנית מפלס −6.61');
+ s+=view(122,106,sect({...pl,ts:1.2}))+vt(165,268,'3','חתך 2-2');
+ /* schedule */
+ if(l.sch){const x0=314,x1=576,y0=206,cw=[x1,x1-128,x1-190,x1-226];
+  s+=t(x1,y0-4,'רשימת פריטים · ממ״ד C-D',{fs:3.4,a:'start',w:700});
+  const rows=[['פריט','תקן / פתח','לממ״ד','בבניין'],...ITEMS.map(i=>[i.n,i.std,i.q,i.q*2])];
+  rows.forEach((r,i)=>{const y=y0+i*6.5;if(!i)s+=`<rect x="${x0}" y="${y}" width="${x1-x0}" height="6.5" fill="#ececec"/>`;s+=ln(x0,y,x1,y,i<2?.9:.5);r.forEach((c,j)=>s+=t(cw[j]-2,y+4.6,c,{fs:2.5,a:'start',w:i?400:700}))});
+  const yb=y0+rows.length*6.5;s+=ln(x0,yb,x1,yb,.9)+cw.map(x=>ln(x,y0,x,yb,.5)).join('')+ln(x0,y0,x0,yb,.5);}
+ return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="גיליון ממ״ד C-D" style="font-family:${FONT}">${DEFS}${s}</svg>`;
+}
 
 /* ---------- stage renderers ---------- */
 function draw(){
  const s=S.step,v=s===3?null:S.view;
  $('vw').classList.toggle('hide',s===3);
- if(s===3){$('dwt').textContent=fx('גיליון ממ״ד C-D · תצוגה מקדימה');$('dws').textContent='פורמט הגיליון של המשרד';$('dw').innerHTML=sheet();$('cap').textContent='השכבות שמסומנות ברשימה נוספות לגיליון מיד.';return}
- const o={sel:s===1?S.sel:null,scn:s===1&&S.scn,items:s===2,item:S.item};
- if(v==='plan'){$('dwt').textContent=fx('ממ״ד D · תוכנית במפלס −0.15');$('dw').innerHTML=svg(plan(o),'-70 -70 530 540')}
- else{$('dwt').textContent=fx('חתך 2-2 · ממ״ד D, חדר, ממ״ד C');$('dw').innerHTML=svg(sect(o),'-70 -340 520 1060')}
+ if(s===3){$('dwt').textContent=fx('גיליון ממ״ד C-D · תצוגה מקדימה');$('dws').textContent='פורמט הגיליון של המשרד';$('dw').innerHTML=sheet();$('cap').textContent='השכבות שמסומנות ברשימה נוספות לגיליון מיד. Ctrl+גלגלת לזום, גרירה להזזה, לחיצה כפולה לחזרה.';pz();return}
+ const o={sel:s===1?S.sel:null,scn:s===1&&S.scn,item:s===2?S.item:null};
+ if(v==='plan'){$('dwt').textContent=fx('ממ״ד D · תוכנית במפלס −0.15');$('dw').innerHTML=svg(plan(o),VB_PLAN,'תוכנית ממ״ד D')}
+ else{$('dwt').textContent=fx('חתך 2-2 · ממ״ד D, חדר, ממ״ד C');$('dw').innerHTML=svg(sect(o),VB_SECT,'חתך 2-2')}
  $('dws').textContent='קנ״מ 1:50';
- $('cap').textContent=s===1?'לחצו על בדיקה ברשימה, והאלמנט שלה יסומן בשרטוט.':'לחצו על פריט בטבלה, והמיקום שלו יסומן בשרטוט.';
+ $('cap').textContent=s===1?'לחצו על בדיקה ברשימה, והאלמנט שלה יסומן בשרטוט.':'לחצו על פריט בטבלה, והמיקום שלו יסומן בשרטוט.';pz();
 }
+const Z={};
+function pz(){const sv=$('dw').querySelector('svg');if(!sv)return;const key=S.step===3?'sheet':S.view,vb=sv.viewBox.baseVal,base=[vb.x,vb.y,vb.width,vb.height];
+ if(Z[key])[vb.x,vb.y,vb.width,vb.height]=Z[key];const save=()=>Z[key]=[vb.x,vb.y,vb.width,vb.height];
+ const at=(cx,cy,k)=>{const nw=vb.width*k;if(nw<base[2]/16||nw>base[2]*1.5)return;const p=new DOMPoint(cx,cy).matrixTransform(sv.getScreenCTM().inverse());vb.x=p.x-(p.x-vb.x)*k;vb.y=p.y-(p.y-vb.y)*k;vb.width=nw;vb.height*=k;save()};
+ sv.onwheel=e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();at(e.clientX,e.clientY,e.deltaY>0?1.2:1/1.2)};
+ let d=null;sv.onpointerdown=e=>{d={x:e.clientX,y:e.clientY};sv.setPointerCapture(e.pointerId);sv.style.cursor='grabbing'};
+ sv.onpointermove=e=>{if(!d)return;const m=sv.getScreenCTM();vb.x-=(e.clientX-d.x)/m.a;vb.y-=(e.clientY-d.y)/m.d;d={x:e.clientX,y:e.clientY};save()};
+ sv.onpointerup=sv.onpointercancel=()=>{d=null;sv.style.cursor=''};
+ const fit=()=>{[vb.x,vb.y,vb.width,vb.height]=base;delete Z[key]};sv.ondblclick=fit;
+ const c=()=>{const r=sv.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
+ $('zi').onclick=()=>at(...c(),1/1.4);$('zo').onclick=()=>at(...c(),1.4);$('zf').onclick=fit;}
 const pick=(v)=>{S.view=v;document.querySelectorAll('#vw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));draw()};
 
 function side1(){
@@ -228,31 +311,6 @@ function side3(){
  <div class="act"><button class="btn" data-go="2">חזרה לפריטים</button><button class="btn pri" id="gen">${S.gen?'הגיליונות מוכנים לבדיקה':'יצירת גיליונות לכל הממ״דים'}</button></div>`;
  $('side').querySelectorAll('[data-l]').forEach(c=>c.onchange=()=>{S.lay[c.dataset.l]=c.checked;draw()});
  $('gen').onclick=()=>{S.gen=true;side3()};
-}
-
-/* ---------- sheet preview (stage 3) ---------- */
-function sheet(){
- const l=S.lay,W=1189,H=841;
- let s=`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff" stroke="#1d2227" stroke-width="2"/><rect x="14" y="14" width="${W-28}" height="${H-28}" fill="none" stroke="#1d2227"/>`;
- // title block, left, like the office sheets
- const tb=170;s+=`<rect x="14" y="14" width="${tb}" height="${H-28}" fill="#fafbfc" stroke="#1d2227"/>`;
- s+=T(99,70,'אורבך הלוי',{fs:22,w:800})+T(99,92,'אדריכלים',{fs:12,c:'#5d6670'});
- [['פרויקט','מעיין צבי'],['גיליון','ממ״ד C-D'],['תוכן','תוכניות, חתך, פריטים'],['קנ״מ','1:50'],['מספר גיליון','לדוגמה'],['מהדורה','0']].forEach(([a,b],i)=>{const yy=560+i*40;s+=`<line x1="14" y1="${yy-24}" x2="${14+tb}" y2="${yy-24}" stroke="#c7cdd3"/>`+T(170,yy-8,a,{fs:10,a:'start',c:'#5d6670'})+T(170,yy+9,b,{fs:13,a:'start',w:600});});
- // legend
- s+=T(170,150,'מקרא',{fs:12,a:'start',w:700})+`<rect x="138" y="162" width="32" height="14" fill="url(#h)" stroke="#1d2227"/>`+T(130,174,'בטון',{fs:10,a:'start'})+`<circle cx="154" cy="196" r="6" fill="#fff" stroke="${ACC}" stroke-width="2"/>`+T(130,200,'צינור Ø4″',{fs:10,a:'start'});
- // drawings: two plans + section
- const pl=(tx,ty,ttl,nm)=>`<g transform="translate(${tx} ${ty}) scale(.62)">${plan({items:true,dims:l.dim,name:nm})}</g>`+T(tx+108,ty+300,ttl,{fs:14,w:700})+T(tx+108,ty+316,'קנ״מ 1:50',{fs:10,c:'#5d6670'});
- s+=pl(880,90,'ממ״ד D · מפלס −0.15','D')+pl(600,90,'ממ״ד C · מפלס −6.61','C');
- s+=`<g transform="translate(300 245) scale(.5)">${sect({items:true,dims:l.dim})}</g>`+T(386,630,'חתך 2-2',{fs:14,w:700})+T(386,646,'קנ״מ 1:50',{fs:10,c:'#5d6670'});
- // tags
- if(l.tag){[[880+.62*270,90+.62*12,'צינור שחרור אוויר Ø4″ h=+255'],[880+.62*235,90+.62*12,'שרוול כבילה ותקשורת Ø4″ h=+255'],[880+.62*333,90+.62*170,'צ״א Ø4″ עם שסתום הדף h=+255']].forEach(([x,y,t],i)=>{const ty2=y-34-i*22;s+=`<line x1="${x}" y1="${y}" x2="${x+40}" y2="${ty2}" stroke="#1d2227" stroke-width=".7"/>`+T(x+44,ty2+3,t,{fs:9,a:'start'});});}
- // notes text
- if(l.txt)s+=T(1160,430,'הערות',{fs:12,a:'start',w:700})+['1. מידות בס״מ.','2. פריטי האוורור והסינון לפי ת״י 4570.','3. צינור שחרור אוויר לפי ת״י 5075.','4. מידות פתחים לפי פרטי הקונסטרוקציה.'].map((t,i)=>T(1160,450+i*16,t,{fs:10,a:'start'})).join('');
- // schedule
- if(l.sch){const x0=600,y0=430,cw=[220,50,50];s+=T(x0+320,y0,'רשימת פריטים · ממ״ד',{fs:12,a:'start',w:700});
-  const rows=[['פריט','לממ״ד','סה״כ'],...ITEMS.map(i=>[i.n.replace('עם שסתום הדף ומסנן קדם','+ שסתום הדף').replace('עם שסתום לחץ יתר','+ שסתום'),i.q,i.q*2])];
-  rows.forEach((r,i)=>{const yy=y0+14+i*20;s+=`<rect x="${x0}" y="${yy}" width="320" height="20" fill="${i?'#fff':'#eef0f2'}" stroke="#c7cdd3"/>`;let xx=x0+320;r.forEach((c,j)=>{s+=T(xx-6,yy+14,c,{fs:9.5,a:'start',w:i?400:600});xx-=cw[j]});});}
- return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="תצוגה מקדימה של גיליון הממ״ד">${hatch}${s}</svg>`;
 }
 
 /* ---------- shell ---------- */
