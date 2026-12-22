@@ -42,6 +42,7 @@ export const ROUTES = {
   "contracts/submit": () => import("./_routes/contracts/submit.js"),
 
   "crm/docs": () => import("./_routes/crm/docs.js"),
+  "crm/missed-calls": () => import("./_routes/crm/missed-calls.js"),
 
   "outbox/item": () => import("./_routes/outbox/item.js"),
   "outbox/result": () => import("./_routes/outbox/result.js"),

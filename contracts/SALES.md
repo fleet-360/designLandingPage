@@ -201,6 +201,8 @@ The site trusts Toro's calls by its IP (`api/_lib/toro.js`), the same as `/api/p
   not arrive is in the document's history as "הסטטוס ב-CRM לא התעדכן"; the document itself is never held back.
 - **The card's list:** the CRM's server reads a client's documents from `POST /api/crm/docs { clientId, emails }`
   (Bearer `CRM_LINK_SECRET`).
+- **Missed calls:** the CRM's server sends incoming calls nobody answered to `POST /api/crm/missed-calls`
+  (same Bearer), and they are emailed to the two addresses fixed in that file, through the same outbox.
 - **Who gets the link:** the forms and "שליחה ללקוח" on a document's screen take `to` (more of the client's
   addresses), `cc` (the sender), `sms` (mobiles), `skipMain` and `emailOff`. Text messages go through InforU
   the way Toro sends them (`api/_lib/sms.js`), and are kept in `sales.sms`.
