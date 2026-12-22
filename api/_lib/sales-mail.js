@@ -435,6 +435,31 @@ export function meetingIcs(d, settings) {
   return lines.join("\r\n");
 }
 
+// ---------------- Missed calls (api/_routes/crm/missed-calls.js), to the office ----------------
+
+const CRM_CARD = "https://pro-quote-00dee155.base44.app/SalesManager?openClient=";
+
+// calls: [{ time, phone, line, clientId, clientName }]; an empty phone is a caller who hid the number
+export function missedCallsMail(calls) {
+  const one = calls.length === 1 ? calls[0] : null;
+  const card = (c) => `${CRM_CARD}${encodeURIComponent(c.clientId)}`;
+  const block = (c) => table([
+    ["מי התקשר", c.clientName ? (c.clientId && !one ? `<a href="${esc(card(c))}" style="color:${ACCENT};">${esc(c.clientName)}</a>` : esc(c.clientName)) : "לא נמצא ב-CRM"],
+    ["טלפון", c.phone ? `<a href="tel:${esc(c.phone)}" dir="ltr" style="color:${ACCENT};">${esc(c.phone)}</a>` : "מספר חסוי"],
+    ["מתי", esc(israelDateTime(c.time))],
+    ["לאיזה קו", `<span dir="ltr">${esc(c.line)}</span>`],
+  ]);
+  return {
+    subject: one ? `שיחה שלא נענתה: ${one.clientName || one.phone || "מספר חסוי"}` : `${calls.length} שיחות שלא נענו`,
+    html: layout({
+      preheader: one ? israelDateTime(one.time) : "",
+      title: one ? "שיחה שלא נענתה" : `${calls.length} שיחות שלא נענו`,
+      body: calls.map(block).join(""),
+      button: one?.clientId ? { href: card(one), label: "לכרטיס הלקוח" } : null,
+    }),
+  };
+}
+
 // ---- Text messages (api/_lib/sms.js): one short line and the link ----
 
 const firstName = (name) => String(name || "").trim().split(/\s+/)[0] || "";
