@@ -5,9 +5,11 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search, FileText } from "lucide-react";
+import { useToast } from "@/components/ui/use-toast";
+import { Plus, Search, FileText, FileCode2 } from "lucide-react";
 import FormRow from "@/components/forms/FormRow";
 import FormCard from "@/components/forms/FormCard";
+import CustomPageDialog from "@/components/forms/CustomPageDialog";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import Loader from "@/components/Loader";
 import { defaultForm } from "@/lib/formUtils";
@@ -21,6 +23,8 @@ export default function Home() {
   const [q, setQ] = useState("");
   const [creating, setCreating] = useState(false);
   const [confirm, setConfirm] = useState(null);
+  const [customPage, setCustomPage] = useState(null); // {} for a new one, the form when editing
+  const { toast } = useToast();
 
   const { data: forms = [], isLoading } = useQuery({ queryKey: ["forms"], queryFn: () => base44.entities.Form.filter({ created_by_id: user.id }, "-created_date") });
   const refresh = () => qc.invalidateQueries({ queryKey: ["forms"] });
@@ -37,6 +41,9 @@ export default function Home() {
     base44.entities.Form.create({ title: t("{title} - עותק", { title: f.title }), blocks: f.blocks, is_published: false, submission_count: 0 }).then(refresh);
   const remove = (f) => base44.entities.Form.delete(f.id).then(refresh);
 
+  const copyLink = (f) =>
+    navigator.clipboard.writeText(`${window.location.origin}/${f.slug}`).then(() => toast({ title: t("הקישור הועתק") }));
+
   // אישור לפני מחיקה או שינוי סטטוס פרסום
   const confirmPublish = (f, v) => setConfirm({
     title: v ? t("פרסום טופס?") : t("העברה לטיוטה?"),
@@ -50,7 +57,9 @@ export default function Home() {
   });
   const confirmDelete = (f) => setConfirm({
     title: t("מחיקת טופס?"),
-    description: t('האם אתה בטוח שברצונך למחוק את „{title}"? פעולה זו אינה הפיכה וכל החתימות שנאספו יימחקו גם הן.', { title: f.title }),
+    description: f.kind === "custom"
+      ? t('האם אתה בטוח שברצונך למחוק את „{title}"? הדף יימחק והקישור יפסיק לעבוד. פעולה זו אינה הפיכה.', { title: f.title })
+      : t('האם אתה בטוח שברצונך למחוק את „{title}"? פעולה זו אינה הפיכה וכל החתימות שנאספו יימחקו גם הן.', { title: f.title }),
     actions: [
       { label: t("ביטול"), variant: "outline", onClick: () => setConfirm(null) },
       { label: t("מחיקה"), variant: "destructive", onClick: () => { remove(f); setConfirm(null); } },
@@ -70,9 +79,14 @@ export default function Home() {
           <h1 className="text-4xl font-semibold tracking-tight">{t("הטפסים שלי")}</h1>
           <p className="mt-1.5 text-sm text-muted-foreground">{t("צרו טפסים, שתפו עם לקוחות וקבלו חתימות דיגיטליות")}</p>
         </div>
-        <Button onClick={create} disabled={creating} className="gap-2 rounded-full px-5 shadow-sm">
-          <Plus className="h-4 w-4" /> {t("יצירת טופס חדש")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setCustomPage({})} className="gap-2 rounded-full px-5">
+            <FileCode2 className="h-4 w-4" /> {t("העלאת דף מותאם")}
+          </Button>
+          <Button onClick={create} disabled={creating} className="gap-2 rounded-full px-5 shadow-sm">
+            <Plus className="h-4 w-4" /> {t("יצירת טופס חדש")}
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -109,17 +123,18 @@ export default function Home() {
             </div>
             <div className="space-y-2">
               {filtered.map((f) => (
-                <FormRow key={f.id} form={f} count={f.submission_count || 0} onPublish={confirmPublish} onDuplicate={duplicate} onDelete={confirmDelete} />
+                <FormRow key={f.id} form={f} count={f.submission_count || 0} onPublish={confirmPublish} onDuplicate={duplicate} onDelete={confirmDelete} onEditCustom={setCustomPage} onCopyLink={copyLink} />
               ))}
             </div>
           </div>
           <div className="space-y-3 xl:hidden">
             {filtered.map((f) => (
-              <FormCard key={f.id} form={f} count={f.submission_count || 0} onPublish={confirmPublish} onDuplicate={duplicate} onDelete={confirmDelete} />
+              <FormCard key={f.id} form={f} count={f.submission_count || 0} onPublish={confirmPublish} onDuplicate={duplicate} onDelete={confirmDelete} onEditCustom={setCustomPage} onCopyLink={copyLink} />
             ))}
           </div>
         </>
       )}
+      {customPage && <CustomPageDialog form={customPage} onClose={() => setCustomPage(null)} onSaved={refresh} />}
       <ConfirmDialog
         open={!!confirm}
         title={confirm?.title || ""}
