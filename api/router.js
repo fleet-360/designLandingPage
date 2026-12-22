@@ -36,6 +36,7 @@ export const ROUTES = {
   "contracts/files": () => import("./_routes/contracts/files.js"),
   "contracts/forms": () => import("./_routes/contracts/forms.js"),
   "contracts/notice": () => import("./_routes/contracts/notice.js"),
+  "contracts/page": () => import("./_routes/contracts/page.js"),
   "contracts/pdf": () => import("./_routes/contracts/pdf.js"),
   "contracts/signature-urls": () => import("./_routes/contracts/signature-urls.js"),
   "contracts/submissions": () => import("./_routes/contracts/submissions.js"),

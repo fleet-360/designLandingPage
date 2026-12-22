@@ -22,7 +22,7 @@ export default route(["POST"], async (req, res) => {
   const body = await readJson(req, 4 * 1024 * 1024);
   const formId = uuidParam(body.form_id, "missing_form_id");
 
-  const { rows } = await query("SELECT * FROM sign.forms WHERE id = $1", [formId]);
+  const { rows } = await query("SELECT * FROM sign.forms WHERE id = $1 AND kind = 'form'", [formId]);
   const form = rows[0];
   if (!form) throw new HttpError(404, "form_not_found");
   if (!form.is_published) throw new HttpError(403, "form_not_published");

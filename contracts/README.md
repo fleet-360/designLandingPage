@@ -7,6 +7,7 @@ React + Vite + Tailwind, the same pages and components. Data was not copied; it 
 | --- | --- | --- |
 | `/contracts/` | admin | Forms list, editor, sharing, signed submissions with PDF export |
 | `/contracts/sign?id=<form id>` | anyone with the link | The customer fills in and signs a published form |
+| `/<name>-<year>` | anyone with the link | A custom contract: a whole HTML page stored in the database (`sign.forms`, `kind = 'custom'`) |
 | `/contracts/login` | admin | Same username and password as `/pay-link` |
 
 ## What changed from Base44
@@ -31,11 +32,19 @@ React + Vite + Tailwind, the same pages and components. Data was not copied; it 
   with the signed PDF attached: the site sends only the signature's guid, Toro reads the details and the PDF from
   `/api/contracts/notice` (answers once, within 30 minutes) and sends the mail.
 
+## Custom contracts
+
+An offer designed as its own page is uploaded in the forms list ("העלאת דף מותאם"), never committed: this repo is
+public. The file is one self-contained HTML document up to 3.5 MB (images inline). Its address ends in a year, which is
+how `vercel.json` tells it from the site's own pages. "עריכה" replaces the file and keeps the link; moving it to draft
+closes the link.
+
 ## API (`api/_routes/contracts/*.js`)
 
 | Endpoint | Who | What |
 | --- | --- | --- |
 | `GET/POST/PATCH/DELETE /api/contracts/forms` | admin; `GET ?id=` of a published form is public | Base44 entity Form |
+| `GET /api/contracts/page?slug=` | public when published | A custom contract's HTML, noindex |
 | `GET/DELETE /api/contracts/submissions` | admin | Base44 entity Submission |
 | `POST /api/contracts/submit` | public | Base44 function submitSignature: form version check, 30 per form per 10 minutes, one transaction |
 | `GET /api/contracts/signature-urls` | admin | Base44 function getSignatureUrl |

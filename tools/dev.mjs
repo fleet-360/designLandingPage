@@ -76,6 +76,12 @@ http.createServer(async (req, res) => {
   if (/^\/(discovery|deal|card)\/[^/]+$/.test(pathname)) file = path.join(DIST, "contracts", "client.html");
   if (pathname.endsWith("/") && fs.existsSync(path.join(file, "index.html"))) file = path.join(file, "index.html");
   else if (!path.extname(pathname) && fs.existsSync(`${file}.html`)) file += ".html";
+  // custom contracts, kept in the database (vercel.json rewrite)
+  const custom = /^\/([a-z0-9-]+-20\d\d)$/.exec(pathname);
+  if (custom && !fs.existsSync(file)) {
+    req.url = `/api/router?__route=contracts/page&slug=${custom[1]}`;
+    return api(req, res);
+  }
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return serveFile(res, path.join(DIST, "404.html"), 404);
   serveFile(res, file);
 }).listen(PORT, "127.0.0.1", () => console.log(`http://localhost:${PORT}`));
