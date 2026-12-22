@@ -77,7 +77,7 @@ http.createServer(async (req, res) => {
   if (pathname.endsWith("/") && fs.existsSync(path.join(file, "index.html"))) file = path.join(file, "index.html");
   else if (!path.extname(pathname) && fs.existsSync(`${file}.html`)) file += ".html";
   // custom contracts, kept in the database (vercel.json rewrite)
-  const custom = /^\/([a-z0-9-]+-20\d\d)$/.exec(pathname);
+  const custom = /^\/([a-z0-9-]+-20\d\d)\/?$/.exec(pathname);
   if (custom && !fs.existsSync(file)) {
     req.url = `/api/router?__route=contracts/page&slug=${custom[1]}`;
     return api(req, res);

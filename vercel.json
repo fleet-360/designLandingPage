@@ -169,6 +169,10 @@
     {
       "source": "/:slug([a-z0-9-]+-20\\d\\d)",
       "destination": "/api/router?__route=contracts/page&slug=:slug"
+    },
+    {
+      "source": "/:slug([a-z0-9-]+-20\\d\\d)/",
+      "destination": "/api/router?__route=contracts/page&slug=:slug"
     }
   ],
   "headers": [
