@@ -11,11 +11,17 @@ export function uuidParam(value, code = "bad_id") {
   return s.toLowerCase();
 }
 
+// Address of a custom contract. The year at the end keeps it apart from the site's own pages; the same
+// pattern is in vercel.json, tools/dev.mjs and contracts/src/components/forms/CustomPageDialog.jsx.
+export const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,80}-20\d\d$/;
+
 const iso = (d) => (d ? new Date(d).toISOString() : null);
 
 export function formRow(r) {
   return {
     id: r.id,
+    kind: r.kind,
+    slug: r.slug,
     title: r.title,
     blocks: r.blocks || [],
     is_published: r.is_published,
