@@ -8,7 +8,7 @@ process.env.CRM_LINK_SECRET = "test-secret-for-the-crm-link-0001";
 const { crmEventName, requestTicket, requireCrmServer, ticketIdentity } = await import("../api/_lib/crm.js");
 const { AGREEMENTS, agreementBase, buildAgreement, cleanAgreementEdits, cleanAgreementText, SPECIAL_TITLE } = await import("../api/_lib/deal.js");
 const { liveSessionId } = await import("../api/_lib/live.js");
-const { phonesOf } = await import("../api/_lib/sms.js");
+const { inforuAuth, phonesOf } = await import("../api/_lib/sms.js");
 const { DEFAULT_SETTINGS } = await import("../api/_lib/sales.js");
 
 const ticket = (p, secret = process.env.CRM_LINK_SECRET) => {
@@ -134,4 +134,13 @@ test("the ROI plan's session id is read only from the live tool's own address", 
 test("text messages go to Israeli mobiles only, each once", () => {
   assert.deepEqual(phonesOf(["050-1234567", "+972501234567", "03-5551234", "", "0527654321"]), ["0501234567", "0527654321"]);
   assert.deepEqual(phonesOf(null), []);
+});
+
+test("the InforU token is accepted in the forms it gets copied in", () => {
+  const b64 = Buffer.from("myuser:abc-123").toString("base64");
+  assert.deepEqual(inforuAuth({ INFORU_TOKEN: `Basic ${b64}` }), { value: `Basic ${b64}`, form: "basic" });
+  assert.deepEqual(inforuAuth({ INFORU_TOKEN: ` "basic  ${b64}" ` }), { value: `Basic ${b64}`, form: "basic" });
+  assert.deepEqual(inforuAuth({ INFORU_TOKEN: `INFORU_TOKEN=${b64}` }), { value: `Basic ${b64}`, form: "base64" });
+  assert.deepEqual(inforuAuth({ INFORU_TOKEN: "abc-123", INFORU_USER: "myuser" }), { value: `Basic ${b64}`, form: "user+token" });
+  assert.deepEqual(inforuAuth({ INFORU_TOKEN: "abc-123" }), { value: "abc-123", form: "token only" });
 });
