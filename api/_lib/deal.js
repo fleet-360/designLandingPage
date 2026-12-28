@@ -7,12 +7,13 @@ import { AGREEMENT as AGREEMENT_V1 } from "./agreement-v1.js";
 import { AGREEMENT as AGREEMENT_V2 } from "./agreement-v2.js";
 import { AGREEMENT as AGREEMENT_V3 } from "./agreement-v3.js";
 import { AGREEMENT as AGREEMENT_V4 } from "./agreement-v4.js";
+import { AGREEMENT as AGREEMENT_V5 } from "./agreement-v5.js";
 import { chargeDayOf, introPricing, israelDate, PAYMENT_METHODS, paymentSchedule, servicePeriods, withVat } from "./sales-calc.js";
 import { HttpError } from "./http.js";
 import { str } from "./sales.js";
 
-export const AGREEMENTS = { v1: AGREEMENT_V1, v2: AGREEMENT_V2, v3: AGREEMENT_V3, v4: AGREEMENT_V4 };
-export const CURRENT_AGREEMENT = "v4";
+export const AGREEMENTS = { v1: AGREEMENT_V1, v2: AGREEMENT_V2, v3: AGREEMENT_V3, v4: AGREEMENT_V4, v5: AGREEMENT_V5 };
+export const CURRENT_AGREEMENT = "v5";
 
 // ---- The agreement's text, as a manager may change it ----
 // For every deal from now on: the whole text of the current version, kept in sales.settings under
@@ -89,6 +90,10 @@ export function agreementEdit(settings, version = CURRENT_AGREEMENT) {
   if (on === version) return e;
   // the general text was edited on v3 and nobody saved it since: v4 is that edit with v4's own clauses in it
   if (version === "v4" && on === "v3") return { ...e, text: withV4Clauses(e.text) };
+  // the same for v5: the edit made on v3 or v4, with v5's one change in it
+  if (version === "v5" && (on === "v3" || on === "v4")) return { ...e, text: withV5Clause(agreementEdit(settings, "v4").text) };
+  // v5 was saved over an edit made on v3: a deal signed by hand on v4 still reads that edit as v4 showed it
+  if (version === "v4" && on === "v5" && !e.older?.v4 && e.older?.v3) return { ...e.older.v3, text: withV4Clauses(e.older.v3.text) };
   return e?.older?.[version]?.text?.sections?.length ? e.older[version] : null;
 }
 
@@ -108,19 +113,30 @@ function withV4Clauses(edited) {
   return text;
 }
 
+// what v5 changed (tools/sales/agreement_v5_from_v4.py), put into an edited v4 text: the wrong reference in 12.4
+const WRONG_REFERENCE = "לאובדן נתונים מעבר לאמור בסעיף 6.5(ב)";
+function withV5Clause(edited) {
+  const text = { ...JSON.parse(JSON.stringify(edited)), version: "v5" };
+  for (const s of text.sections) for (const c of s.clauses) c.text = c.text.replace(WRONG_REFERENCE, "לאובדן נתונים");
+  return text;
+}
+
 /** The text a version's deals get: the manager's edit of that version, or the version as written. */
 export const agreementBase = (settings, version = CURRENT_AGREEMENT) => agreementEdit(settings, version)?.text || AGREEMENTS[version];
 
 // v3 describes payments set one by one (date, amount, method each). Deals made before that keep the
 // deposit % and equal monthly installments, which v2 describes.
-// From v4 on a deal keeps the version it was made with (data.agreementVersion, set once in sales/deals). Deals from
-// before that have no such field: the ones not signed yet moved to v4 (decided on 2026-12-28); a signed one stays on
-// v3 (one signed by hand has no text in its snapshot), and so does one whose own changes are in clause 12.
+// From v4 on a deal is saved with the version it was made with (data.agreementVersion, set once in sales/deals).
+// A signed deal stays on it; one signed before v4 has no such field and stays on v3 (one signed by hand has no text
+// in its snapshot). Deals not signed yet moved to v4 and then to v5 (both decided on 2026-12-28), except one from
+// before v4 whose own changes are in clause 12: it stays on v3, the text they were written for.
 export function agreementVersionFor(deal) {
   if (!deal.data?.price?.payments?.length) return "v2";
-  if (AGREEMENTS[deal.data.agreementVersion]) return deal.data.agreementVersion;
+  const saved = AGREEMENTS[deal.data.agreementVersion] ? deal.data.agreementVersion : null;
+  if (deal.signed_at) return saved || "v3";
+  if (saved) return saved === "v4" ? "v5" : saved;
   const own12 = Object.keys(deal.data.agreement?.overrides || {}).some((n) => n.startsWith("12."));
-  return deal.signed_at || own12 ? "v3" : "v4";
+  return own12 ? "v3" : "v5";
 }
 
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);

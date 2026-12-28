@@ -34,7 +34,7 @@ import { query } from "../../_lib/db.js";
 import { requireSales } from "../../_lib/auth.js";
 import { uuidParam } from "../../_lib/sign.js";
 import { ccOf, clientFilm, events, getSettings, isEmail, logEvent, mailsFor, newToken, sendMail, str, toOf } from "../../_lib/sales.js";
-import { buildOrder, cleanAgreementEdits, cleanClient, cleanDealData, CURRENT_AGREEMENT } from "../../_lib/deal.js";
+import { agreementVersionFor, buildOrder, cleanAgreementEdits, cleanClient, cleanDealData, CURRENT_AGREEMENT } from "../../_lib/deal.js";
 import { dealInviteMail, dealInviteSms, dealOrderMail, firstChargeDateMail } from "../../_lib/sales-mail.js";
 import { phonesOf, sendSms, smsConfigured, smsFor } from "../../_lib/sms.js";
 import { dealView, filmView } from "./deal-public.js";
@@ -133,10 +133,12 @@ async function closeManually(d, b, user, settings) {
   const u = await query(
     `UPDATE sales.deals SET approved_at = COALESCE(approved_at, $2), approval = COALESCE(approval, $3), order_status = 'approved',
             signed_at = $2, signature = $4, agreement_status = 'signed', snapshot = $5, snapshot_hash = NULL,
-            signed_pdf_file_id = $6, sign_mode = 'manual', updated_at = now()
+            signed_pdf_file_id = $6, sign_mode = 'manual', data = data || jsonb_build_object('agreementVersion', $7::text),
+            updated_at = now()
       WHERE id = $1 AND signed_at IS NULL AND canceled_at IS NULL RETURNING *`,
     [d.id, at, JSON.stringify(approval), JSON.stringify(signature),
-      JSON.stringify({ order, client: d.client, approval, signature, manual: true }), fileId]);
+      JSON.stringify({ order, client: d.client, approval, signature, manual: true }), fileId,
+      agreementVersionFor(d)]);   // its text is not in the snapshot, so the deal keeps the version it was signed on
   if (!u.rows[0]) throw new HttpError(409, "already_signed");
   await logEvent("deal", d.id, "signed_manual", { by: user, on, file: Boolean(fileId) });
   const signed = await createDealSubscription(u.rows[0]);

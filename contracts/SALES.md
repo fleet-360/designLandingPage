@@ -250,13 +250,15 @@ The site trusts Toro's calls by its IP (`api/_lib/toro.js`), the same as `/api/p
 
 The agreement text is `api/_lib/agreement-v1.js` (from the Word file), `agreement-v2.js`, which
 `tools/sales/agreement_v2_from_v1.py` builds from v1 by exact replacements, `agreement-v3.js`, which
-`tools/sales/agreement_v3_from_v2.py` builds from v2 the same way, and `agreement-v4.js` (current), which
-`tools/sales/agreement_v4_from_v3.py` builds from v3, so each script is the full list of differences.
+`tools/sales/agreement_v3_from_v2.py` builds from v2 the same way, `agreement-v4.js`, which
+`tools/sales/agreement_v4_from_v3.py` builds from v3, and `agreement-v5.js` (current), which
+`tools/sales/agreement_v5_from_v4.py` builds from v4, so each script is the full list of differences.
 v4 (12.1, new 12.5): the company accompanies and gives a working tool, a qualified person on the client's side
-checks and approves, no liability for a third party's claim. A new deal is saved with its version
-(`data.agreementVersion`) and keeps it. Deals made before v4 have no such field: unsigned ones get v4, signed ones and
-ones whose own changes are in clause 12 stay on v3, and the oldest on v2. A manager's
-edit belongs to the version it was made on; an edit made on v3 carries over to v4 with v4's clauses put in it.
+checks and approves, no liability for a third party's claim. v5 (12.4): a reference to the wrong clause, in the words about lost data, is
+taken out. A new deal is saved with its version (`data.agreementVersion`), and a signed one keeps it. Deals not signed
+yet get v5, also ones made on v4 or before versions were kept. Signed ones from before v4, and unsigned ones from then
+whose own changes are in clause 12, stay on v3, and the oldest on v2. A manager's edit belongs to the version it was
+made on; an edit made on v3 or v4 carries over to v5 with the changed clauses put in it.
 v3 (clauses 5.2–5.4, 9.2א) describes payments set one by one: each with its date, amount and method, checks
 collected on the pickup day in the order. Deals made before that (deposit % and equal installments) keep v2. A deal shows its version until it is signed; the signed text is frozen in its snapshot.
 In v2, clause 6.2 names the first charge date that sales sets on the deal ("{{firstChargeDate}}"). In v3, clauses 6.2,
