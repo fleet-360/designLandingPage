@@ -315,8 +315,9 @@ function AgreementStep({ d, post }) {
 }
 
 // The agreement's text, as it was on the page: recitals and sections, with the contents beside it.
+// Also the general agreement's (GeneralPage.jsx).
 // The order details and the signature stay on the page.
-function AgreementDialog({ d, onClose }) {
+export function AgreementDialog({ d, onClose }) {
   const a = d.agreement;
   const [openAll, setOpenAll] = useState(false);
   const go = (id) => {
