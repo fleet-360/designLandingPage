@@ -6,12 +6,13 @@ import { createHash } from "node:crypto";
 import { AGREEMENT as AGREEMENT_V1 } from "./agreement-v1.js";
 import { AGREEMENT as AGREEMENT_V2 } from "./agreement-v2.js";
 import { AGREEMENT as AGREEMENT_V3 } from "./agreement-v3.js";
+import { AGREEMENT as AGREEMENT_V4 } from "./agreement-v4.js";
 import { chargeDayOf, introPricing, israelDate, PAYMENT_METHODS, paymentSchedule, servicePeriods, withVat } from "./sales-calc.js";
 import { HttpError } from "./http.js";
 import { str } from "./sales.js";
 
-export const AGREEMENTS = { v1: AGREEMENT_V1, v2: AGREEMENT_V2, v3: AGREEMENT_V3 };
-export const CURRENT_AGREEMENT = "v3";
+export const AGREEMENTS = { v1: AGREEMENT_V1, v2: AGREEMENT_V2, v3: AGREEMENT_V3, v4: AGREEMENT_V4 };
+export const CURRENT_AGREEMENT = "v4";
 
 // ---- The agreement's text, as a manager may change it ----
 // For every deal from now on: the whole text of the current version, kept in sales.settings under
@@ -80,13 +81,47 @@ function applyEdits(text, edits) {
   return text;
 }
 
-/** The text every new deal gets: the manager's edit of the current version, or the version as written. */
-export const agreementBase = (settings, version = CURRENT_AGREEMENT) =>
-  (version === CURRENT_AGREEMENT && settings?.agreement?.text?.sections?.length ? settings.agreement.text : AGREEMENTS[version]);
+/** The manager's edit of a version ({ text, updatedAt, updatedBy }), or null. An edit belongs to the version it
+ *  was made on; edits of earlier versions stay under `older`, for deals sent with them (sales.js saveAgreementText). */
+export function agreementEdit(settings, version = CURRENT_AGREEMENT) {
+  const e = settings?.agreement;
+  const on = e?.text?.sections?.length ? e.text.version || "v3" : null;
+  if (on === version) return e;
+  // the general text was edited on v3 and nobody saved it since: v4 is that edit with v4's own clauses in it
+  if (version === "v4" && on === "v3") return { ...e, text: withV4Clauses(e.text) };
+  return e?.older?.[version]?.text?.sections?.length ? e.older[version] : null;
+}
+
+// what v4 changed (tools/sales/agreement_v4_from_v3.py), put into an edited v3 text: 12.1, and 12.5 at the end
+function withV4Clauses(edited) {
+  const v4 = AGREEMENT_V4.sections.find((s) => Number(s.n) === 12);
+  const text = { ...JSON.parse(JSON.stringify(edited)), version: "v4" };
+  const at = text.sections.findIndex((s) => s.title === v4.title);
+  if (at < 0) {
+    text.sections.push({ ...JSON.parse(JSON.stringify(v4)), n: String(text.sections.length + 1) });
+  } else {
+    const s = text.sections[at];
+    const n = Number(s.n);
+    const last = v4.clauses[v4.clauses.length - 1];
+    s.clauses = [{ ...v4.clauses[0], n: `${n}.1` }, ...s.clauses.slice(1), { ...last, n: `${n}.${s.clauses.length + 1}` }];
+  }
+  return text;
+}
+
+/** The text a version's deals get: the manager's edit of that version, or the version as written. */
+export const agreementBase = (settings, version = CURRENT_AGREEMENT) => agreementEdit(settings, version)?.text || AGREEMENTS[version];
 
 // v3 describes payments set one by one (date, amount, method each). Deals made before that keep the
 // deposit % and equal monthly installments, which v2 describes.
-export const agreementVersionFor = (deal) => (deal.data?.price?.payments?.length ? CURRENT_AGREEMENT : "v2");
+// From v4 on a deal keeps the version it was made with (data.agreementVersion, set once in sales/deals). Deals from
+// before that have no such field: the ones not signed yet moved to v4 (decided on 2026-12-28); a signed one stays on
+// v3 (one signed by hand has no text in its snapshot), and so does one whose own changes are in clause 12.
+export function agreementVersionFor(deal) {
+  if (!deal.data?.price?.payments?.length) return "v2";
+  if (AGREEMENTS[deal.data.agreementVersion]) return deal.data.agreementVersion;
+  const own12 = Object.keys(deal.data.agreement?.overrides || {}).some((n) => n.startsWith("12."));
+  return deal.signed_at || own12 ? "v3" : "v4";
+}
 
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const isoDate = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "");
@@ -354,7 +389,7 @@ export function buildAgreement(deal, settings, version = agreementVersionFor(dea
   const a = deal.data.appendix;
   const values = serviceTerms(deal.data.service, deal.data.standingOrder?.startDate);
   const fill = (s) => String(s).replace(/\{\{(firstChargeDate|serviceStart|aiReviewIncluded|liabilityIncluded)\}\}/g, (m, k) => values[k]);
-  const custom = version === CURRENT_AGREEMENT && settings?.agreement?.text?.sections?.length ? settings.agreement : null;
+  const custom = agreementEdit(settings, version);
   const text = applyEdits(JSON.parse(fill(JSON.stringify(agreementBase(settings, version)))), deal.data.agreement);
   const authorized = c.authorizedContact?.name || c.authorizedContact?.email ? c.authorizedContact : a.authorizedContact || {};
   const ours = a.companyContact?.name || a.companyContact?.email ? a.companyContact : settings.companyContact || {};

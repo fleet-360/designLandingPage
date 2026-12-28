@@ -81,6 +81,7 @@ const merge = (base, over) => {
 
 // settings.agreement: the agreement's text as a manager changed it ({ text, updatedAt, updatedBy }), or null
 // for the text as written (api/_lib/deal.js). Kept in its own row, saved by saveAgreementText only.
+// older: { v3: { text, updatedAt, updatedBy } }, the edits of earlier versions, for deals sent with them.
 export async function getSettings() {
   const { rows } = await query("SELECT key, value FROM sales.settings WHERE key IN ('main', 'agreement')");
   return settingsFrom(rows);
@@ -100,12 +101,23 @@ export async function saveSettings(value) {
 }
 
 // text: the cleaned text, or null to go back to the text as written
-export async function saveAgreementText(text, user) {
-  if (!text) return query("DELETE FROM sales.settings WHERE key = 'agreement'");
+export async function saveAgreementText(text, user, version) {
+  const now = (await query("SELECT value FROM sales.settings WHERE key = 'agreement'")).rows[0]?.value;
+  const older = olderEdits(now, version);
+  if (!text && !older) return query("DELETE FROM sales.settings WHERE key = 'agreement'");
   await query(
     `INSERT INTO sales.settings (key, value) VALUES ('agreement', $1)
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
-    [JSON.stringify({ text, updatedAt: new Date().toISOString(), updatedBy: user })]);
+    [JSON.stringify({ ...(text && { text, updatedAt: new Date().toISOString(), updatedBy: user }), ...(older && { older }) })]);
+}
+
+// the saved edits of versions other than the one being saved, or null when there are none
+export function olderEdits(row, version) {
+  const older = { ...row?.older };
+  const on = row?.text ? row.text.version || "v3" : null;
+  if (on && on !== version) older[on] = { text: row.text, updatedAt: row.updatedAt, updatedBy: row.updatedBy };
+  delete older[version];
+  return Object.keys(older).length ? older : null;
 }
 
 // ---- Event log ----
