@@ -113,10 +113,15 @@ export const agreementBase = (settings, version = CURRENT_AGREEMENT) => agreemen
 
 // v3 describes payments set one by one (date, amount, method each). Deals made before that keep the
 // deposit % and equal monthly installments, which v2 describes.
-// From v4 on a deal keeps the version it was made with (data.agreementVersion, set once in sales/deals), so a
-// new version never changes an agreement a client already got. Deals from before that have no such field: v3.
-export const agreementVersionFor = (deal) =>
-  (!deal.data?.price?.payments?.length ? "v2" : AGREEMENTS[deal.data.agreementVersion] ? deal.data.agreementVersion : "v3");
+// From v4 on a deal keeps the version it was made with (data.agreementVersion, set once in sales/deals). Deals from
+// before that have no such field: the ones not signed yet moved to v4 (decided on 2026-12-28); a signed one stays on
+// v3 (one signed by hand has no text in its snapshot), and so does one whose own changes are in clause 12.
+export function agreementVersionFor(deal) {
+  if (!deal.data?.price?.payments?.length) return "v2";
+  if (AGREEMENTS[deal.data.agreementVersion]) return deal.data.agreementVersion;
+  const own12 = Object.keys(deal.data.agreement?.overrides || {}).some((n) => n.startsWith("12."));
+  return deal.signed_at || own12 ? "v3" : "v4";
+}
 
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const isoDate = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "");

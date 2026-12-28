@@ -118,9 +118,10 @@ test("a manager's general text reaches new deals of the current version only", (
   assert.equal(a.sections.length, 1);
   assert.equal(a.sections[0].clauses[0].text, "החיוב יתחיל ב-01/06/2027.");
   assert.equal(a.revision, "2026-11-28");
-  // a deal sent with v3 keeps v3
-  assert.equal(buildAgreement(deal(null), settings).version, "v3");
-  assert.equal(buildAgreement(deal(null), settings).sections.length, 14);
+  // a deal signed on v3 keeps v3
+  const signed = { ...deal(null), signed_at: new Date() };
+  assert.equal(buildAgreement(signed, settings).version, "v3");
+  assert.equal(buildAgreement(signed, settings).sections.length, 14);
   // a deal made before payments were set one by one keeps agreement v2 as written
   const old = { ...deal(null), data: { ...deal(null).data, price: { amount: 1000 } } };
   assert.equal(buildAgreement(old, settings).version, "v2");

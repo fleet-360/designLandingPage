@@ -254,7 +254,8 @@ The agreement text is `api/_lib/agreement-v1.js` (from the Word file), `agreemen
 `tools/sales/agreement_v4_from_v3.py` builds from v3, so each script is the full list of differences.
 v4 (12.1, new 12.5): the company accompanies and gives a working tool, a qualified person on the client's side
 checks and approves, no liability for a third party's claim. A new deal is saved with its version
-(`data.agreementVersion`) and keeps it; deals made before v4 have no such field and stay on v3 (or v2). A manager's
+(`data.agreementVersion`) and keeps it. Deals made before v4 have no such field: unsigned ones get v4, signed ones and
+ones whose own changes are in clause 12 stay on v3, and the oldest on v2. A manager's
 edit belongs to the version it was made on; an edit made on v3 carries over to v4 with v4's clauses put in it.
 v3 (clauses 5.2–5.4, 9.2א) describes payments set one by one: each with its date, amount and method, checks
 collected on the pickup day in the order. Deals made before that (deposit % and equal installments) keep v2. A deal shows its version until it is signed; the signed text is frozen in its snapshot.
