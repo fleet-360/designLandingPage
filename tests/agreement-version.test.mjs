@@ -17,10 +17,16 @@ const editedV3 = () => {
   return { text, updatedAt: "2026-12-20T00:00:00Z", updatedBy: "m" };
 };
 
-test("a new deal gets v4, a deal made before keeps v3, the oldest keep v2", () => {
+const signed = (data) => ({ ...deal(data), signed_at: new Date() });
+
+test("new and unsigned deals get v4, signed ones keep v3, the oldest keep v2", () => {
   assert.equal(CURRENT_AGREEMENT, "v4");
   assert.equal(agreementVersionFor(deal({ agreementVersion: "v4" })), "v4");
-  assert.equal(agreementVersionFor(deal()), "v3");
+  assert.equal(agreementVersionFor(deal()), "v4");
+  assert.equal(agreementVersionFor(signed()), "v3");
+  assert.equal(agreementVersionFor(signed({ agreementVersion: "v4" })), "v4");
+  assert.equal(agreementVersionFor(deal({ agreement: { overrides: { "12.3": "x" } } })), "v3");
+  assert.equal(agreementVersionFor(deal({ agreement: { overrides: { "6.2": "x" } } })), "v4");
   assert.equal(agreementVersionFor(deal({ price: {} })), "v2");
 });
 
@@ -36,12 +42,12 @@ test("v4 changes 12.1 and adds 12.5, nothing else", () => {
   assert.deepEqual(rest, clone(v3));
 });
 
-test("the built agreement of a deal sent earlier is the same as before", () => {
-  const old = buildAgreement(deal(), settings());
+test("the built agreement of a deal signed earlier is the same as before", () => {
+  const old = buildAgreement(signed(), settings());
   assert.equal(old.version, "v3");
   assert.equal(clause(old, "12.1").text, clause(AGREEMENTS.v3, "12.1").text);
   assert.equal(clause(old, "12.5"), undefined);
-  assert.match(clause(buildAgreement(deal({ agreementVersion: "v4" }), settings()), "12.5").text, /לא תישא באחריות/);
+  assert.match(clause(buildAgreement(deal(), settings()), "12.5").text, /לא תישא באחריות/);
 });
 
 test("a manager's v3 edit stays on v3 deals and carries over to v4 with the new clauses", () => {

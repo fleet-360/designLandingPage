@@ -4,8 +4,8 @@
 //   PUT { text }        a manager saves a changed text ({ title, subtitle, recitals, sections: [{ title,
 //                          clauses: [{ text, sub: [{ text }] }] }] }); numbers follow the order
 //   PUT { reset: true } back to the text as written
-// A deal the client already signed keeps the text it was signed with, and a deal sent with an earlier version
-// keeps that version. One deal's own changes are part of
+// A deal the client already signed keeps the text it was signed with (deal.js agreementVersionFor says which
+// version every other deal gets). One deal's own changes are part of
 // that deal (sales/deals, data.agreement).
 import { HttpError, json, readJson, route } from "../../_lib/http.js";
 import { requireManager, requireSales } from "../../_lib/auth.js";

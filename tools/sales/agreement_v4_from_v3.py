@@ -2,8 +2,8 @@
 
 Clause 12 says in a calmer voice who does what: the company accompanies the client and gives a working tool,
 a qualified person on the client's side checks and approves every output, and the company is not liable for a
-third party's claim over the client's decisions (12.5). Everything else stays word for word. Only new deals
-get v4 (api/_lib/deal.js agreementVersionFor); deals already sent keep the version they were sent with.
+third party's claim over the client's decisions (12.5). Everything else stays word for word. New deals
+and deals not signed yet get v4 (api/_lib/deal.js agreementVersionFor); signed ones keep their text.
 Run: python tools/sales/agreement_v4_from_v3.py
 """
 import json, pathlib
