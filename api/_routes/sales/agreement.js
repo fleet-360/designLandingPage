@@ -1,6 +1,6 @@
 // /api/sales/agreement   the agreement's text for every deal from now on
 //   GET                 -> { text, original, edited, updatedAt, updatedBy, canEdit }
-//                          text: what a new deal gets now; original: the text as written (api/_lib/agreement-v4.js)
+//                          text: what a new deal gets now; original: the text as written (api/_lib/agreement-v5.js)
 //   PUT { text }        a manager saves a changed text ({ title, subtitle, recitals, sections: [{ title,
 //                          clauses: [{ text, sub: [{ text }] }] }] }); numbers follow the order
 //   PUT { reset: true } back to the text as written
