@@ -7,6 +7,7 @@ React + Vite + Tailwind, the same pages and components. Data was not copied; it 
 | --- | --- | --- |
 | `/contracts/` | admin | Forms list, editor, sharing, signed submissions with PDF export |
 | `/contracts/sign?id=<form id>` | anyone with the link | The customer fills in and signs a published form |
+| `/agreement` | anyone with the link | The general agreement, for a deal closed on a one-page order or in words (below) |
 | `/<name>-<year>` | anyone with the link | A custom contract: a whole HTML page stored in the database (`sign.forms`, `kind = 'custom'`) |
 | `/contracts/login` | admin | Same username and password as `/pay-link` |
 
@@ -39,6 +40,21 @@ public. The file is one self-contained HTML document up to 3.5 MB (images inline
 how `vercel.json` tells it from the site's own pages. "עריכה" replaces the file and keeps the link; moving it to draft
 closes the link.
 
+## The general agreement (`/agreement`)
+
+One address for every client whose deal has no `/deal/<token>` link of its own: signed on a one-page order or a
+quote, or agreed in words. The client fills in their details and what was agreed, reads the agreement and signs
+(`src/client/GeneralPage.jsx`, `api/_routes/contracts/general.js`). The text is in `api/_lib/agreement-general.js`, a
+short version of the deals' agreement; it is changed there, not on the "נוסח ההסכם" screen.
+
+- With a signed page, that page is the deal and is only named. Agreed in words, the client writes the scope, price
+  and payments, and they count once we confirm them.
+- Nothing is signed on our behalf: the address is public and anyone can type any price. The agreement is in force
+  when the office confirms it in writing (clause 1.2).
+- A signature is kept like any form's: signed PDF, audit log, and the email to sales@ with the PDF. Its row in the
+  forms list is made with the first signature. The client downloads the PDF on the page, for a day.
+- On a preview deployment the page shows and signs nothing (it shares the site's database).
+
 ## API (`api/_routes/contracts/*.js`)
 
 | Endpoint | Who | What |
@@ -50,6 +66,7 @@ closes the link.
 | `GET /api/contracts/signature-urls` | admin | Base44 function getSignatureUrl |
 | `GET /api/contracts/pdf?submission_id=` | admin | The stored signed PDF (made now if storing it at signing failed) |
 | `GET/POST /api/contracts/files` | GET public for form images, admin for signatures; POST admin | Uploaded images (PNG, JPEG, GIF, WebP, 3 MB) |
+| `GET/POST /api/contracts/general` | public | The general agreement: its text, a signature, the signed PDF by its guid |
 | `GET /api/contracts/notice` | Toro | The details of a new signature, once |
 
 ## Build and run
