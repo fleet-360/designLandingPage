@@ -34,7 +34,7 @@ import { query } from "../../_lib/db.js";
 import { requireSales } from "../../_lib/auth.js";
 import { uuidParam } from "../../_lib/sign.js";
 import { ccOf, clientFilm, events, getSettings, isEmail, logEvent, mailsFor, newToken, sendMail, str, toOf } from "../../_lib/sales.js";
-import { buildOrder, cleanAgreementEdits, cleanClient, cleanDealData } from "../../_lib/deal.js";
+import { buildOrder, cleanAgreementEdits, cleanClient, cleanDealData, CURRENT_AGREEMENT } from "../../_lib/deal.js";
 import { dealInviteMail, dealInviteSms, dealOrderMail, firstChargeDateMail } from "../../_lib/sales-mail.js";
 import { phonesOf, sendSms, smsConfigured, smsFor } from "../../_lib/sms.js";
 import { dealView, filmView } from "./deal-public.js";
@@ -99,6 +99,14 @@ async function sendInvite(d, b, settings, url) {
 function withAgreement(data, sent, who, current = null) {
   const edits = who.manager && sent !== undefined ? cleanAgreementEdits(sent) : current || null;
   if (edits) data.agreement = edits;
+  return data;
+}
+
+// the agreement version a deal was made with (deal.js agreementVersionFor): the current one for a new deal; an
+// existing deal keeps its own, and one from before versions were kept on the deal stays without it
+function withVersion(data, existing = null) {
+  const version = existing ? existing.data.agreementVersion : CURRENT_AGREEMENT;
+  if (version) data.agreementVersion = version;
   return data;
 }
 
@@ -188,6 +196,7 @@ export default route(["GET", "POST", "PATCH"], async (req, res) => {
     if (q.get("preview") === "page") {
       // the client's page from what is in the form (an existing deal's number, spec and film when editing one)
       const cur = b.id ? (await query("SELECT * FROM sales.deals WHERE id = $1", [uuidParam(b.id)])).rows[0] : null;
+      withVersion(data, cur);
       const pitch = pitchOf(b.pitch);
       const draft = {
         id: cur?.id || null, token: cur?.token || null, number: cur?.number || 0, data, client, film: cur?.film || null,
@@ -211,6 +220,7 @@ export default route(["GET", "POST", "PATCH"], async (req, res) => {
     const filmDraft = b.filmDraft ? uuidParam(b.filmDraft) : b.crmClientId ? (await clientFilm(str(b.crmClientId, 80))).draft : null;
     const draft = filmDraft ? (await query("SELECT id, film FROM sales.film_drafts WHERE id = $1", [filmDraft])).rows[0] : null;
     if (b.filmDraft && !draft) throw new HttpError(400, "bad_film_draft");
+    withVersion(data);
     const { rows } = await query(
       `INSERT INTO sales.deals (token, created_by, data, client, card_status, payment_note, pitch, film, crm_client_id)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
@@ -245,7 +255,7 @@ export default route(["GET", "POST", "PATCH"], async (req, res) => {
       if (d.signed_at) throw new HttpError(409, "already_signed");
       if (d.canceled_at) throw new HttpError(409, "canceled");
       if (d.approved_at && b.reopen !== true) throw new HttpError(409, "already_approved");
-      const data = withAgreement(cleanDealData(b.data || d.data, settings), b.data?.agreement, who, d.data.agreement);
+      const data = withVersion(withAgreement(cleanDealData(b.data || d.data, settings), b.data?.agreement, who, d.data.agreement), d);
       const client = cleanClient(b.client || d.client);
       await query(
         `UPDATE sales.deals SET data = $2, client = $3, card_status = CASE WHEN card_status IN ('not_required','pending') THEN $4 ELSE card_status END,

@@ -6,7 +6,7 @@ import { createHmac } from "node:crypto";
 
 process.env.CRM_LINK_SECRET = "test-secret-for-the-crm-link-0001";
 const { crmEventName, requestTicket, requireCrmServer, ticketIdentity } = await import("../api/_lib/crm.js");
-const { AGREEMENTS, agreementBase, buildAgreement, cleanAgreementEdits, cleanAgreementText, SPECIAL_TITLE } = await import("../api/_lib/deal.js");
+const { AGREEMENTS, agreementBase, buildAgreement, cleanAgreementEdits, cleanAgreementText, SPECIAL_TITLE, CURRENT_AGREEMENT } = await import("../api/_lib/deal.js");
 const { liveSessionId } = await import("../api/_lib/live.js");
 const { phonesOf } = await import("../api/_lib/sms.js");
 const { DEFAULT_SETTINGS } = await import("../api/_lib/sales.js");
@@ -113,10 +113,14 @@ test("a manager's general text reaches new deals of the current version only", (
   const settings = { ...DEFAULT_SETTINGS, agreement: { text, updatedAt: "2026-11-28T10:00:00.000Z", updatedBy: "מנהל" } };
   assert.equal(agreementBase(settings), text);
   assert.equal(agreementBase(settings, "v2"), AGREEMENTS.v2);
-  const a = buildAgreement(deal(null), settings);
+  const now = { ...deal(null), data: { ...deal(null).data, agreementVersion: CURRENT_AGREEMENT } };
+  const a = buildAgreement(now, settings);
   assert.equal(a.sections.length, 1);
   assert.equal(a.sections[0].clauses[0].text, "החיוב יתחיל ב-01/06/2027.");
   assert.equal(a.revision, "2026-11-28");
+  // a deal sent with v3 keeps v3
+  assert.equal(buildAgreement(deal(null), settings).version, "v3");
+  assert.equal(buildAgreement(deal(null), settings).sections.length, 14);
   // a deal made before payments were set one by one keeps agreement v2 as written
   const old = { ...deal(null), data: { ...deal(null).data, price: { amount: 1000 } } };
   assert.equal(buildAgreement(old, settings).version, "v2");

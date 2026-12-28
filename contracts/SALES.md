@@ -249,10 +249,15 @@ The site trusts Toro's calls by its IP (`api/_lib/toro.js`), the same as `/api/p
 ## Agreement versions
 
 The agreement text is `api/_lib/agreement-v1.js` (from the Word file), `agreement-v2.js`, which
-`tools/sales/agreement_v2_from_v1.py` builds from v1 by exact replacements, and `agreement-v3.js` (current), which
-`tools/sales/agreement_v3_from_v2.py` builds from v2 the same way, so each script is the full list of differences.
+`tools/sales/agreement_v2_from_v1.py` builds from v1 by exact replacements, `agreement-v3.js`, which
+`tools/sales/agreement_v3_from_v2.py` builds from v2 the same way, and `agreement-v4.js` (current), which
+`tools/sales/agreement_v4_from_v3.py` builds from v3, so each script is the full list of differences.
+v4 (12.1, new 12.5): the company accompanies and gives a working tool, a qualified person on the client's side
+checks and approves, no liability for a third party's claim. A new deal is saved with its version
+(`data.agreementVersion`) and keeps it; deals made before v4 have no such field and stay on v3 (or v2). A manager's
+edit belongs to the version it was made on; an edit made on v3 carries over to v4 with v4's clauses put in it.
 v3 (clauses 5.2–5.4, 9.2א) describes payments set one by one: each with its date, amount and method, checks
-collected on the pickup day in the order. Deals made before that (deposit % and equal installments) keep v2. A deal shows the current version until it is signed; the signed text is frozen in its snapshot.
+collected on the pickup day in the order. Deals made before that (deposit % and equal installments) keep v2. A deal shows its version until it is signed; the signed text is frozen in its snapshot.
 In v2, clause 6.2 names the first charge date that sales sets on the deal ("{{firstChargeDate}}"). In v3, clauses 6.2,
 6.3 and 12.3 are filled per deal (`deal.js serviceTerms`): "{{serviceStart}}" (the first charge date; the prices and the
 switch date are in the order details), "{{aiReviewIncluded}}" and "{{liabilityIncluded}}" (the period included in the project price, empty
