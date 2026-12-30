@@ -132,7 +132,7 @@ export default function GeneralPage() {
                 <>
                   <div id="f-scope" className="sm:col-span-2"><Field label={t("מה סוכם שנבנה")} required error={bad.scope}><Textarea value={v.scope} onChange={set("scope")} rows={4} className="bg-transparent text-base" /></Field></div>
                   {text("price", t('המחיר שסוכם, לפני מע"מ'), { inputMode: "decimal", dir: "ltr" })}
-                  {text("service", t("שירות חודשי, אם סוכם"), {}, { required: false })}
+                  {text("service", t("תשלום חודשי לרישיון ולשירות, אם סוכם"), {}, { required: false })}
                   <div id="f-payments" className="sm:col-span-2"><Field label={t("מתי ואיך משלמים")} required error={bad.payments}><Textarea value={v.payments} onChange={set("payments")} rows={2} className="bg-transparent text-base" /></Field></div>
                   <p className="text-sm text-muted-foreground sm:col-span-2">{t("נעבור על הפרטים ונאשר לכם אותם בכתב. אם משהו לא מדויק, נתקן יחד.")}</p>
                 </>

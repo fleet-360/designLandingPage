@@ -27,6 +27,13 @@ test("clauses are numbered in order and every reference leads to a clause", () =
   assert.ok(!/\{\{|נספח|undefined/.test(JSON.stringify(GENERAL_AGREEMENT)));
 });
 
+test("the license is not permanent: it holds while the monthly fee is paid", () => {
+  const all = JSON.stringify(GENERAL_AGREEMENT);
+  assert.doesNotMatch(all, /לצמיתות|בכל עת/);
+  assert.match(GENERAL_AGREEMENT.sections[4].clauses[0].text, /אין תקופת התחייבות/);
+  assert.match(GENERAL_AGREEMENT.sections[6].clauses[1].text, /רק כל עוד משולמים דמי השירות/);
+});
+
 test("what the client typed", () => {
   assert.equal(code(page), "ok");
   assert.equal(code(words), "ok");

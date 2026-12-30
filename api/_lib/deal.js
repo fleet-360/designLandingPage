@@ -8,12 +8,13 @@ import { AGREEMENT as AGREEMENT_V2 } from "./agreement-v2.js";
 import { AGREEMENT as AGREEMENT_V3 } from "./agreement-v3.js";
 import { AGREEMENT as AGREEMENT_V4 } from "./agreement-v4.js";
 import { AGREEMENT as AGREEMENT_V5 } from "./agreement-v5.js";
+import { AGREEMENT as AGREEMENT_V6, CHANGES as V6_CHANGES } from "./agreement-v6.js";
 import { chargeDayOf, introPricing, israelDate, PAYMENT_METHODS, paymentSchedule, servicePeriods, withVat } from "./sales-calc.js";
 import { HttpError } from "./http.js";
 import { str } from "./sales.js";
 
-export const AGREEMENTS = { v1: AGREEMENT_V1, v2: AGREEMENT_V2, v3: AGREEMENT_V3, v4: AGREEMENT_V4, v5: AGREEMENT_V5 };
-export const CURRENT_AGREEMENT = "v5";
+export const AGREEMENTS = { v1: AGREEMENT_V1, v2: AGREEMENT_V2, v3: AGREEMENT_V3, v4: AGREEMENT_V4, v5: AGREEMENT_V5, v6: AGREEMENT_V6 };
+export const CURRENT_AGREEMENT = "v6";
 
 // ---- The agreement's text, as a manager may change it ----
 // For every deal from now on: the whole text of the current version, kept in sales.settings under
@@ -92,8 +93,11 @@ export function agreementEdit(settings, version = CURRENT_AGREEMENT) {
   if (version === "v4" && on === "v3") return { ...e, text: withV4Clauses(e.text) };
   // the same for v5: the edit made on v3 or v4, with v5's one change in it
   if (version === "v5" && (on === "v3" || on === "v4")) return { ...e, text: withV5Clause(agreementEdit(settings, "v4").text) };
-  // v5 was saved over an edit made on v3: a deal signed by hand on v4 still reads that edit as v4 showed it
-  if (version === "v4" && on === "v5" && !e.older?.v4 && e.older?.v3) return { ...e.older.v3, text: withV4Clauses(e.older.v3.text) };
+  // the same for v6: the edit an unsaved v5 shows, with v6's changes in it
+  const v5 = version === "v6" && ["v3", "v4", "v5"].includes(on) ? agreementEdit(settings, "v5") : null;
+  if (v5) return { ...v5, text: withV6Changes(v5.text) };
+  // v5 or v6 was saved over an edit made on v3: a deal signed by hand on v4 still reads that edit as v4 showed it
+  if (version === "v4" && (on === "v5" || on === "v6") && !e.older?.v4 && e.older?.v3) return { ...e.older.v3, text: withV4Clauses(e.older.v3.text) };
   return e?.older?.[version]?.text?.sections?.length ? e.older[version] : null;
 }
 
@@ -121,6 +125,30 @@ function withV5Clause(edited) {
   return text;
 }
 
+// what v6 changed (tools/sales/agreement_v6_from_v5.py), put into an edited v5 text: each change where its words are.
+// Words the manager changed: the whole clause as v6 has it, in place of theirs, so that no edit leaves the license
+// permanent. A clause that is gone from the text is put back at the end of its section.
+function withV6Changes(edited) {
+  const text = { ...JSON.parse(JSON.stringify(edited)), version: "v6" };
+  const all = () => text.sections.flatMap((s) => s.clauses);
+  const whole = new Set();
+  for (const [n, old, now] of V6_CHANGES) {
+    const c = all().find((x) => x.text.includes(old));
+    if (c) c.text = c.text.replace(old, () => now); else whole.add(n);
+  }
+  for (const n of whole) {
+    const from = AGREEMENT_V6.sections.find((s) => s.clauses.some((c) => c.n === n));
+    const clause = JSON.parse(JSON.stringify(from.clauses.find((c) => c.n === n)));
+    let s = text.sections.find((x) => x.title === from.title);
+    if (!s) text.sections.push(s = { n: String(text.sections.length + 1), title: from.title, clauses: [] });
+    const own = `${s.n}.${n.split(".")[1]}`;
+    const at = s.clauses.findIndex((c) => c.n === own);
+    if (at < 0) s.clauses.push({ ...clause, n: `${s.n}.${s.clauses.length + 1}` });
+    else s.clauses[at] = { ...clause, n: own };
+  }
+  return text;
+}
+
 /** The text a version's deals get: the manager's edit of that version, or the version as written. */
 export const agreementBase = (settings, version = CURRENT_AGREEMENT) => agreementEdit(settings, version)?.text || AGREEMENTS[version];
 
@@ -130,6 +158,8 @@ export const agreementBase = (settings, version = CURRENT_AGREEMENT) => agreemen
 // A signed deal stays on it; one signed before v4 has no such field and stays on v3 (one signed by hand has no text
 // in its snapshot). Deals not signed yet moved to v4 and then to v5 (both decided on 2026-12-28), except one from
 // before v4 whose own changes are in clause 12: it stays on v3, the text they were written for.
+// v6 (2026-12-30, the license holds while the monthly fee is paid) is for deals made from then on only: a deal
+// already sent stays on v5.
 export function agreementVersionFor(deal) {
   if (!deal.data?.price?.payments?.length) return "v2";
   const saved = AGREEMENTS[deal.data.agreementVersion] ? deal.data.agreementVersion : null;
@@ -399,14 +429,34 @@ export function serviceTerms(service, startDate) {
   };
 }
 
+// Per-deal values from v6 on, clauses 6.2 and 10.2: the license holds while the monthly fee is paid. An order with no
+// monthly service has nothing to pay each month, so its license has no end.
+export function licenseTerms(service, serviceStart) {
+  if (service?.enabled === false) {
+    return {
+      serviceTerms: "בהזמנה זו לא הוזמן שירות חודשי, והוראות סעיף זה יחולו רק אם יוזמן.",
+      licenseTerm: "בהזמנה זו לא נקבעו דמי רישיון חודשיים, והרישיון אינו מוגבל בזמן.",
+    };
+  }
+  return {
+    serviceTerms: `${serviceStart} אין תקופת התחייבות: הלקוח רשאי להפסיק בסוף כל חודש, בהודעה בכתב, ואז מסתיימת זכות השימוש במערכת.`,
+    licenseTerm: "מתחילת החיוב החודשי, הרישיון בתוקף רק כל עוד משולמים דמי השירות. לא שולמו בתוך 30 יום מהודעה בכתב, יסתיים הרישיון, והחברה רשאית להפסיק את הגישה למערכת.",
+  };
+}
+
 // The agreement with its parties and Appendix A, ready to render
 export function buildAgreement(deal, settings, version = agreementVersionFor(deal)) {
   const c = deal.client;
   const a = deal.data.appendix;
   const values = serviceTerms(deal.data.service, deal.data.standingOrder?.startDate);
-  const fill = (s) => String(s).replace(/\{\{(firstChargeDate|serviceStart|aiReviewIncluded|liabilityIncluded)\}\}/g, (m, k) => values[k]);
+  Object.assign(values, licenseTerms(deal.data.service, values.serviceStart));
+  const fill = (s) => String(s).replace(/\{\{(firstChargeDate|serviceStart|serviceTerms|licenseTerm|aiReviewIncluded|liabilityIncluded)\}\}/g, (m, k) => values[k]);
+  // this deal's own clause texts are written over the general text as the screen shows it, so the values are filled
+  // there too. A deal from before v6 keeps its older words exactly as it was sent with them.
+  const own = deal.data.agreement?.overrides && { ...deal.data.agreement, overrides: Object.fromEntries(Object.entries(deal.data.agreement.overrides)
+    .map(([k, s]) => [k, version === "v6" ? fill(s) : String(s).replace(/\{\{(serviceTerms|licenseTerm)\}\}/g, (m, x) => values[x])])) };
   const custom = agreementEdit(settings, version);
-  const text = applyEdits(JSON.parse(fill(JSON.stringify(agreementBase(settings, version)))), deal.data.agreement);
+  const text = applyEdits(JSON.parse(fill(JSON.stringify(agreementBase(settings, version)))), own || deal.data.agreement);
   const authorized = c.authorizedContact?.name || c.authorizedContact?.email ? c.authorizedContact : a.authorizedContact || {};
   const ours = a.companyContact?.name || a.companyContact?.email ? a.companyContact : settings.companyContact || {};
   const rates = a.hourlyRates?.length ? a.hourlyRates : a.hourlyRate ? [{ role: "", rate: a.hourlyRate }] : [];

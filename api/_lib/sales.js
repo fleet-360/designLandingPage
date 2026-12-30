@@ -100,10 +100,11 @@ export async function saveSettings(value) {
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify(main)]);
 }
 
-// text: the cleaned text, or null to go back to the text as written
-export async function saveAgreementText(text, user, version) {
+// text: the cleaned text, or null to go back to the text as written. keep: { v5: edit | null }, the edits deals of
+// earlier versions read now, so that they read the same after this save
+export async function saveAgreementText(text, user, version, keep) {
   const now = (await query("SELECT value FROM sales.settings WHERE key = 'agreement'")).rows[0]?.value;
-  const older = olderEdits(now, version);
+  const older = olderEdits(now, version, keep);
   if (!text && !older) return query("DELETE FROM sales.settings WHERE key = 'agreement'");
   await query(
     `INSERT INTO sales.settings (key, value) VALUES ('agreement', $1)
@@ -112,8 +113,9 @@ export async function saveAgreementText(text, user, version) {
 }
 
 // the saved edits of versions other than the one being saved, or null when there are none
-export function olderEdits(row, version) {
+export function olderEdits(row, version, keep = {}) {
   const older = { ...row?.older };
+  for (const [v, edit] of Object.entries(keep)) if (edit?.text) older[v] = { text: edit.text, updatedAt: edit.updatedAt, updatedBy: edit.updatedBy };
   const on = row?.text ? row.text.version || "v3" : null;
   if (on && on !== version) older[on] = { text: row.text, updatedAt: row.updatedAt, updatedBy: row.updatedBy };
   delete older[version];

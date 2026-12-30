@@ -16,7 +16,7 @@ export default {
   "התכולה, המחיר והתשלומים הם מה שכתוב בדף שחתמתם. אין צורך להעתיק אותם לכאן.": "The scope, the price and the payments are what the page you signed says. No need to copy them here.",
   "מה סוכם שנבנה": "What we agreed to build",
   "המחיר שסוכם, לפני מע\"מ": "The agreed price, before VAT",
-  "שירות חודשי, אם סוכם": "Monthly service, if agreed",
+  "תשלום חודשי לרישיון ולשירות, אם סוכם": "Monthly fee for the license and service, if agreed",
   "מתי ואיך משלמים": "When and how you pay",
   "נעבור על הפרטים ונאשר לכם אותם בכתב. אם משהו לא מדויק, נתקן יחד.": "We will go over the details and confirm them in writing. If something isn't accurate, we'll fix it together.",
   "המערכת היא כלי עזר. בעל מקצוע מטעמכם בודק ומאשר כל תוצאה לפני שמשתמשים בה.": "The system is an aid. A professional on your side checks and approves every result before it is used.",

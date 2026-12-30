@@ -1,6 +1,6 @@
 // /api/sales/agreement   the agreement's text for every deal from now on
 //   GET                 -> { text, original, edited, updatedAt, updatedBy, canEdit }
-//                          text: what a new deal gets now; original: the text as written (api/_lib/agreement-v5.js)
+//                          text: what a new deal gets now; original: the text as written (api/_lib/agreement-v6.js)
 //   PUT { text }        a manager saves a changed text ({ title, subtitle, recitals, sections: [{ title,
 //                          clauses: [{ text, sub: [{ text }] }] }] }); numbers follow the order
 //   PUT { reset: true } back to the text as written
@@ -29,8 +29,10 @@ export default route(["GET", "PUT"], async (req, res) => {
   }
   const who = requireManager(req);
   const b = await readJson(req, 512 * 1024);
-  if (b.reset === true) await saveAgreementText(null, who.user, CURRENT_AGREEMENT);
-  else if (b.text) await saveAgreementText(cleanAgreementText(b.text), who.user, CURRENT_AGREEMENT);
+  // deals sent on v5 go on reading what they read now
+  const keep = { v5: agreementEdit(await getSettings(), "v5") };
+  if (b.reset === true) await saveAgreementText(null, who.user, CURRENT_AGREEMENT, keep);
+  else if (b.text) await saveAgreementText(cleanAgreementText(b.text), who.user, CURRENT_AGREEMENT, keep);
   else throw new HttpError(400, "bad_agreement");
   json(res, 200, answer(await getSettings(), who));
 });

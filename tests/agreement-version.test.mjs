@@ -19,8 +19,10 @@ const editedV3 = () => {
 
 const signed = (data) => ({ ...deal(data), signed_at: new Date() });
 
-test("new and unsigned deals get v5, signed ones keep theirs, the oldest keep v2", () => {
-  assert.equal(CURRENT_AGREEMENT, "v5");
+test("new deals get v6, sent and unsigned ones v5, signed ones keep theirs, the oldest keep v2", () => {
+  assert.equal(CURRENT_AGREEMENT, "v6");
+  assert.equal(agreementVersionFor(deal({ agreementVersion: "v6" })), "v6");
+  assert.equal(agreementVersionFor(signed({ agreementVersion: "v6" })), "v6");
   assert.equal(agreementVersionFor(deal({ agreementVersion: "v5" })), "v5");
   assert.equal(agreementVersionFor(deal({ agreementVersion: "v4" })), "v5");
   assert.equal(agreementVersionFor(deal()), "v5");
@@ -101,4 +103,63 @@ test("saving or resetting v4 keeps the v3 edit for deals sent with it", () => {
   assert.equal(clause(agreementBase(reset, "v3"), "4.4").text, "סעיף שמנהל ערך");
   assert.equal(olderEdits({ text: { version: "v4" } }, "v4"), null);
   assert.equal(olderEdits(undefined, "v4"), null);
+});
+
+const on = { enabled: true, v: 2, periods: [{ months: null, price: 2000 }] };
+const v6Deal = (data = {}) => deal({ agreementVersion: "v6", service: on, standingOrder: { startDate: "2027-05-01" }, ...data });
+
+test("v6 changes 6.2, 9.2 and 10.2, nothing else", () => {
+  const { v5, v6 } = AGREEMENTS;
+  const rest = clone(v6);
+  rest.version = "v5";
+  for (const n of ["6.2", "9.2", "10.2"]) {
+    assert.notEqual(clause(v6, n).text, clause(v5, n).text);
+    clause(rest, n).text = clause(v5, n).text;
+  }
+  assert.deepEqual(rest, clone(v5));
+  assert.doesNotMatch(JSON.stringify(v6), /לצמיתות/);
+});
+
+test("v6: the license holds while the monthly fee is paid, with no commitment period", () => {
+  const a = buildAgreement(v6Deal(), settings());
+  assert.match(clause(a, "6.2").text, /יתחיל ב-01\/05\/2027\. אין תקופת התחייבות: הלקוח רשאי להפסיק בסוף כל חודש/);
+  assert.match(clause(a, "10.2").text, /רק כל עוד משולמים דמי השירות/);
+  assert.match(clause(a, "9.2").text, /^ביטול לנוחות הלקוח\. עד המסירה הסופית/);
+  assert.doesNotMatch(JSON.stringify(a), /\{\{|לצמיתות|אינו מוגבל בזמן/);
+});
+
+test("v6: an order with no monthly service has a license with no end", () => {
+  const a = buildAgreement(v6Deal({ service: { enabled: false, v: 2, periods: [] }, standingOrder: {} }), settings());
+  assert.match(clause(a, "10.2").text, /הרישיון אינו מוגבל בזמן/);
+  assert.match(clause(a, "6.2").text, /לא הוזמן שירות חודשי/);
+  assert.doesNotMatch(JSON.stringify(a), /\{\{|כל עוד משולמים|מסתיימת זכות/);
+});
+
+test("a deal's own words on 10.2 are filled too; a sent v5 deal reads as before", () => {
+  const own = { overrides: { "10.2": "רישיון. {{licenseTerm}}", "6.2": "{{serviceStart}}" } };
+  assert.match(clause(buildAgreement(v6Deal({ agreement: own }), settings()), "10.2").text, /רק כל עוד משולמים/);
+  const v5 = buildAgreement(v6Deal({ agreementVersion: "v5", agreement: own }), settings());
+  assert.equal(clause(v5, "6.2").text, "{{serviceStart}}");
+  assert.doesNotMatch(clause(v5, "10.2").text, /\{\{/);
+  assert.match(clause(buildAgreement(v6Deal({ agreementVersion: "v5" }), settings()), "10.2").text, /לצמיתות/);
+});
+
+test("a manager's edit carries over to v6 and never leaves the license permanent; v5 deals keep reading it", () => {
+  for (const from of ["v3", "v4", "v5"]) {
+    const text = clone(AGREEMENTS[from]);
+    clause(text, "4.4").text = "סעיף שמנהל ערך";
+    clause(text, "10.2").text = "רישיון לצמיתות בניסוח של מנהל";
+    const s = settings({ text });
+    const v6 = agreementBase(s, "v6");
+    assert.equal(v6.version, "v6");
+    assert.equal(clause(v6, "4.4").text, "סעיף שמנהל ערך");
+    for (const n of ["6.2", "9.2", "10.2", "12.4", "12.5"]) assert.equal(clause(v6, n).text, clause(AGREEMENTS.v6, n).text);
+    const v5 = clone(agreementBase(s, "v5"));
+    const keep = { v5: agreementEdit(s, "v5") };
+    for (const saved of [{ text: v6, older: olderEdits(s.agreement, "v6", keep) }, { older: olderEdits(s.agreement, "v6", keep) }]) {
+      assert.deepEqual(clone(agreementBase(settings(saved), "v5")), v5);
+      assert.deepEqual(clone(agreementBase(settings(saved), "v6")), clone(saved.text || AGREEMENTS.v6));
+    }
+  }
+  assert.equal(olderEdits(undefined, "v6", { v5: null }), null);
 });
