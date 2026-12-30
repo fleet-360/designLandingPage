@@ -192,7 +192,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
       x.parts.map((p) => [
         p.title ? el("h3", {}, p.title) : el("div", { style: "height:12px" }),
         p.head
-          ? el("ul", { class: "pay" }, p.rows.slice(1).map((r, i, all) => el("li", { class: i === all.length - 1 ? "total" : "" }, el("b", {}, r[0]), el("div", { class: "sum" }, r[2]), el("div", { class: "meta" }, [r[1], r[3]].filter(Boolean).join(" · ")))))
+          ? el("ul", { class: "pay" }, p.rows.slice(1).map((r) => el("li", { class: r[0] === "סך הכול" ? "total" : "" }, el("b", {}, r[0]), el("div", { class: "sum" }, r[2]), el("div", { class: "meta" }, [r[1], r[3]].filter(Boolean).join(" · ")))))
           : el("dl", {}, p.rows.flatMap(cells).map(([k, t]) => el("div", {}, el("dt", {}, k), el("dd", {}, t || (k.includes("בעל המקצוע") ? spot("approver", "לפי מה שמילאתם למעלה") : ""))))),
       ]).flat(),
       el("div", { class: "sign", id: "s-signatureAnnex" }, el("h3", {}, "חתימה על נספח א'"), pads.signatureAnnex.node));
