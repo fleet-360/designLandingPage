@@ -74,6 +74,7 @@ http.createServer(async (req, res) => {
   }
   // the client pages (vercel.json rewrites)
   if (/^\/((discovery|deal|card)\/[^/]+|agreement\/?)$/.test(pathname)) file = path.join(DIST, "contracts", "client.html");
+  if (/^\/sign\/[^/]+$/.test(pathname)) file = path.join(DIST, "sign-pack.html");
   if (pathname.endsWith("/") && fs.existsSync(path.join(file, "index.html"))) file = path.join(file, "index.html");
   else if (!path.extname(pathname) && fs.existsSync(`${file}.html`)) file += ".html";
   // custom contracts, kept in the database (vercel.json rewrite)

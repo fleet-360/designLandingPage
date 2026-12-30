@@ -12,8 +12,8 @@ import { clientIp, HttpError, json, readJson, route } from "../../_lib/http.js";
 import { connectionString, query } from "../../_lib/db.js";
 import { companyLine, consentText, GENERAL_AGREEMENT, GENERAL_FORM_ID, generalDocument, HOW } from "../../_lib/agreement-general.js";
 import { getSettings, isEmail, mobileIL, str, taxIdIL } from "../../_lib/sales.js";
-import { formVersion, parseDataUrl, uuidParam } from "../../_lib/sign.js";
-import { ensureSignedPdf } from "../../_lib/sign-pdf.js";
+import { formVersion, parseDataUrl } from "../../_lib/sign.js";
+import { sendSignedPdf } from "../../_lib/signed-pdf-route.js";
 import { saveSubmission } from "../../_lib/submission.js";
 
 const LIST_TITLE = "הסכם כללי (הקישור pro-algo.com/agreement)";
@@ -59,28 +59,12 @@ export function cleanValues(b) {
 // the text's id, so that a page opened before a change cannot sign the new text unseen
 const textVersion = (company) => formVersion({ title: companyLine(company), blocks: [GENERAL_AGREEMENT] });
 
-async function sendPdf(res, guid) {
-  const { rows } = await query(
-    "SELECT id FROM sign.submissions WHERE guid = $1 AND form_id = $2 AND created_date > now() - interval '1 day'",
-    [uuidParam(guid, "bad_guid"), GENERAL_FORM_ID]);
-  const pdf = rows[0] && await ensureSignedPdf(rows[0].id);
-  if (!pdf) throw new HttpError(404, "not_found");
-  const { data } = (await query("SELECT data FROM sign.files WHERE id = $1", [pdf.fileId])).rows[0];
-  res.statusCode = 200;
-  res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Length", data.length);
-  res.setHeader("Content-Disposition", `attachment; filename="agreement.pdf"; filename*=UTF-8''${encodeURIComponent(pdf.name)}`);
-  res.setHeader("Cache-Control", "private, no-store");
-  res.setHeader("X-Robots-Tag", "noindex, nofollow");
-  res.end(data);
-}
-
 export default route(["GET", "POST"], async (req, res) => {
   if (!connectionString()) throw new HttpError(503, "not_configured");
 
   if (req.method === "GET") {
     const guid = new URL(req.url, "http://x").searchParams.get("pdf");
-    if (guid) return sendPdf(res, guid);
+    if (guid) return sendSignedPdf(res, guid, GENERAL_FORM_ID);
     const { company } = await getSettings();
     return json(res, 200, {
       agreement: GENERAL_AGREEMENT,

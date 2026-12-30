@@ -171,6 +171,10 @@
       "destination": "/contracts/client"
     },
     {
+      "source": "/sign/:key",
+      "destination": "/sign-pack"
+    },
+    {
       "source": "/:slug([a-z0-9-]+-20\\d\\d)",
       "destination": "/api/router?__route=contracts/page&slug=:slug"
     },

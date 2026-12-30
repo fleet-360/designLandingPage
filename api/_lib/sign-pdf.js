@@ -231,14 +231,15 @@ export const pdfFileName = (submission) => {
 
 // The submission's stored PDF, made and stored now if it has none yet. Never replaces a stored one.
 // -> { fileId, name, sha256 } or null when the submission does not exist
-export async function ensureSignedPdf(submissionId) {
+// make(submission): another layout for the first copy (sign-pack.js)
+export async function ensureSignedPdf(submissionId, make = generateSignedPdf) {
   const { rows } = await query("SELECT * FROM sign.submissions WHERE id = $1", [submissionId]);
   const s = rows[0];
   if (!s) return null;
   const name = pdfFileName(s);
   if (s.pdf_file_id) return { fileId: s.pdf_file_id, name, sha256: s.pdf_sha256 };
 
-  const bytes = await generateSignedPdf(s);
+  const bytes = await make(s);
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const f = await query(
     "INSERT INTO sign.files (is_public, name, content_type, size, data) VALUES (false, $1, 'application/pdf', $2, $3) RETURNING id",

@@ -8,6 +8,7 @@ React + Vite + Tailwind, the same pages and components. Data was not copied; it 
 | `/contracts/` | admin | Forms list, editor, sharing, signed submissions with PDF export |
 | `/contracts/sign?id=<form id>` | anyone with the link | The customer fills in and signs a published form |
 | `/agreement` | anyone with the link | The general agreement, for a deal closed on a one-page order or in words (below) |
+| `/sign/<name>-<key>` | whoever has the link | One client's agreement and Appendix A, signed once each in one page (`static/sign-pack.html`). Then whoever signs for the company gets an email with a link of their own to the same page, and the copy signed by both is emailed to the client and to the pack's `copies` (`api/_lib/countersign.js`). The documents are kept encrypted in `api/_lib/sign-packs.js`, and the key is only in the link: `tools/sales/make_pack.mjs` |
 | `/<name>-<year>` | anyone with the link | A custom contract: a whole HTML page stored in the database (`sign.forms`, `kind = 'custom'`) |
 | `/contracts/login` | admin | Same username and password as `/pay-link` |
 

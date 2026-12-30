@@ -482,3 +482,44 @@ export function dealInviteSms(deal, settings, url) {
   const project = deal.data?.project?.name;
   return `${hi ? `${hi} שלום, ` : "שלום, "}כאן פרו אלגוריתם. הזמנת העבודה${project ? ` ל${project}` : ""} מוכנה לאישור ולחתימה: ${url}`;
 }
+
+// ---------------- An agreement signed by both sides (countersign.js) ----------------
+
+/** To whoever signs for the company, with the link only they have */
+export function countersignAskMail(s, link, pdf) {
+  const { client, company } = s.countersign;
+  return {
+    kind: "countersign_ask",
+    to: [company.email],
+    subject: `${client} חתמו על ההסכם, ונשארה החתימה שלך`,
+    html: layout({
+      preheader: "חתימה אחת, והעותק יוצא לכולם",
+      title: `${esc(client)} חתמו על ההסכם`,
+      body: `<p style="margin:0 0 10px;">ההסכם ונספח א' נחתמו בידי ${esc(s.signer_name)}, והעותק מצורף.</p>
+<p style="margin:0 0 10px;">אחרי החתימה שלך, העותק החתום משני הצדדים יישלח ללקוח, לכתובת <span dir="ltr">${esc(s.field_values.email)}</span>, וגם אל <span dir="ltr">${esc(s.countersign.copies.join(", "))}</span>.</p>
+<p style="margin:0;">הקישור הוא רק בשבילך, ומי שמחזיק בו יכול לחתום. לכן לא כדאי להעביר את המייל הזה הלאה.</p>`,
+      button: { href: link, label: "לצפייה ולחתימה" },
+    }),
+    attachments: [{ filename: pdf.name, fileId: pdf.fileId }],
+  };
+}
+
+/** The copy signed by both, to the client or to our own people */
+export function countersignedMail(s, settings, { to, forClient, pdf }) {
+  const { client, company } = s.countersign;
+  return {
+    kind: forClient ? "countersigned_client" : "countersigned_office",
+    to,
+    replyTo: settings.officeEmail,
+    subject: forClient ? "ההסכם עם פרו אלגוריתם חתום משני הצדדים" : `ההסכם עם ${client} חתום משני הצדדים`,
+    html: layout({
+      preheader: "העותק החתום מצורף",
+      title: "ההסכם חתום משני הצדדים",
+      body: forClient
+        ? `<p style="margin:0 0 10px;">${esc(s.signer_name)}, שלום. ההסכם נחתם גם בשם פרו אלגוריתם, בידי ${esc(company.name)}, והוא בתוקף.</p><p style="margin:0;">העותק החתום של ההסכם ושל נספח א' מצורף למייל. כדאי לשמור אותו.</p>`
+        : `<p style="margin:0;">ההסכם ונספח א' עם ${esc(client)} נחתמו בידי ${esc(s.signer_name)} ובידי ${esc(company.name)}. העותק החתום מצורף.</p>`,
+      footer: `${esc(settings.company.name)} · ${esc(settings.company.phone)}`,
+    }),
+    attachments: [{ filename: pdf.name, fileId: pdf.fileId }],
+  };
+}

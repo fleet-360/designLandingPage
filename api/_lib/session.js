@@ -18,6 +18,13 @@ function sign(body) {
   return createHmac("sha256", key()).update(body).digest("base64url");
 }
 
+// A link that lets whoever got it do one thing to one record (the company's signature, countersign.js): the
+// record's id with this token. Signed with the session key, so it cannot be made up, and nothing is stored.
+export function actionToken(purpose, id) {
+  if (!process.env.PAY_SESSION_SECRET && !process.env.PAY_LINK_SECRET && !process.env.PAY_ADMIN_PASSWORD) throw new HttpError(503, "not_configured");
+  return createHmac("sha256", key()).update(`action:${purpose}:${id}`).digest("hex").slice(0, 40);
+}
+
 export function setSession(res, user) {
   const body = Buffer.from(JSON.stringify({ u: user, exp: Date.now() + TTL_SECONDS * 1000 })).toString("base64url");
   res.setHeader("Set-Cookie",

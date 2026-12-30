@@ -33,10 +33,12 @@ export const ROUTES = {
 
   "contact": () => import("./_routes/contact.js"),
 
+  "contracts/countersign": () => import("./_routes/contracts/countersign.js"),
   "contracts/files": () => import("./_routes/contracts/files.js"),
   "contracts/forms": () => import("./_routes/contracts/forms.js"),
   "contracts/general": () => import("./_routes/contracts/general.js"),
   "contracts/notice": () => import("./_routes/contracts/notice.js"),
+  "contracts/pack": () => import("./_routes/contracts/pack.js"),
   "contracts/page": () => import("./_routes/contracts/page.js"),
   "contracts/pdf": () => import("./_routes/contracts/pdf.js"),
   "contracts/signature-urls": () => import("./_routes/contracts/signature-urls.js"),

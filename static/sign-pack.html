@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>הסכם לחתימה · Pro Algorithm</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
+<style>
+/* the client pages' colors (contracts/src/client/client.css) */
+:root { --cream:#F4ECD6; --paper:#FFF9EC; --ink:#3A2418; --soft:#6A4330; --mint:#9ED9C3; --mint-line:#7FBFA8; --line:#E3D6B8; --tomato:#C93724; --green:#1F7A55; }
+* { box-sizing: border-box; }
+body { margin: 0; color-scheme: light; background: var(--cream); color: var(--ink); font: 400 16px/1.65 Rubik, Heebo, system-ui, sans-serif; }
+.wrap { max-width: 46rem; margin: 0 auto; padding-inline: 16px; }
+.bar { background: var(--mint); border-bottom: 1px solid var(--mint-line); }
+.bar .wrap { height: 56px; display: flex; align-items: center; }
+.bar img { height: 20px; }
+.top { background: var(--mint); padding-block: 32px 36px; }
+h1 { margin: 0; font-size: clamp(1.8rem, 6vw, 2.7rem); line-height: 1.15; font-weight: 800; text-wrap: balance; }
+.top p { margin: 12px 0 0; max-width: 34rem; font-size: 1.06rem; color: #4F3324; }
+main { display: grid; gap: 20px; padding-block: 24px 64px; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 20px; padding: 20px; min-width: 0; }
+@media (min-width: 640px) { .card { padding: 28px; } }
+h2 { margin: 0 0 14px; font-size: 1.2rem; line-height: 1.3; }
+h3 { margin: 22px 0 8px; font-size: 1.02rem; line-height: 1.4; }
+.fields { display: grid; gap: 14px; }
+@media (min-width: 560px) { .fields { grid-template-columns: 1fr 1fr; } .wide { grid-column: 1 / -1; } }
+label.f { display: block; font-size: .92rem; font-weight: 500; }
+label.f input { display: block; width: 100%; height: 46px; margin-top: 5px; padding: 0 12px; font: inherit; font-size: 16px; color: inherit; background: #fff; border: 1px solid #CDBD98; border-radius: 10px; }
+label.f input:focus-visible, button:focus-visible, a:focus-visible, canvas:focus-visible, .ok input:focus-visible { outline: 3px solid var(--mint-line); outline-offset: 2px; }
+label.f.bad input { border-color: var(--tomato); }
+.err { display: block; min-height: 0; color: var(--tomato); font-size: .82rem; font-weight: 500; }
+.hint { font-size: .85rem; color: var(--soft); font-weight: 400; }
+.doc p { margin: 0 0 10px; }
+.doc .n { font-weight: 500; color: var(--soft); margin-inline-end: 7px; font-variant-numeric: tabular-nums; }
+.doc .sub { padding-inline-start: 14px; }
+.doc .lead { font-weight: 700; margin-top: 16px; }
+.doc-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; margin-bottom: 14px; }
+.doc-head h2 { margin: 0; font-size: 1.4rem; }
+a { color: var(--tomato); font-weight: 500; }
+dl { margin: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+dl > div { padding: 10px 13px; border-top: 1px solid var(--line); }
+dl > div:first-child { border-top: 0; }
+dt { font-size: .86rem; color: var(--soft); }
+dd { margin: 0; overflow-wrap: anywhere; }
+@media (min-width: 560px) { dl > div { display: grid; grid-template-columns: 190px 1fr; gap: 14px; } }
+.pay { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
+.pay li { border: 1px solid var(--line); border-radius: 12px; padding: 10px 13px; }
+.pay b { display: block; }
+.pay .sum { font-weight: 700; }
+.pay .meta { color: var(--soft); font-size: .92rem; }
+.pay li.total { background: #EBDFBF; border-color: transparent; }
+.sign { margin-top: 22px; padding-top: 18px; border-top: 2px solid var(--line); }
+.sign h3 { margin: 0 0 8px; }
+.pad { position: relative; }
+.pad canvas { display: block; width: 100%; height: 170px; background: #fff; border: 1.5px dashed #BFAE86; border-radius: 12px; touch-action: none; cursor: crosshair; }
+.pad span { position: absolute; inset: 0; display: grid; place-items: center; color: var(--soft); pointer-events: none; }
+.pad button { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; font: inherit; font-size: .85rem; border: 0; border-radius: 8px; padding: 5px 11px; background: #EBDFBF; color: var(--ink); cursor: pointer; }
+.ok { display: flex; gap: 11px; align-items: flex-start; }
+.ok input { width: 21px; height: 21px; margin: 3px 0 0; flex: none; accent-color: var(--tomato); }
+.go { display: block; width: 100%; min-height: 52px; margin-top: 16px; border: 0; border-radius: 12px; background: var(--tomato); color: #fff; font: inherit; font-size: 1.06rem; font-weight: 700; cursor: pointer; }
+.go:disabled { opacity: .6; cursor: default; }
+.alert { margin: 14px 0 0; padding: 9px 13px; border-radius: 10px; background: #F8DCD3; color: #8E2213; }
+.note { margin: 14px 0 0; font-size: .92rem; color: var(--soft); }
+.strip { position: sticky; top: 0; z-index: 5; background: var(--ink); color: var(--cream); text-align: center; padding: 8px 16px; font-size: .9rem; font-weight: 500; }
+.center { text-align: center; padding-block: 72px; }
+.btn { display: inline-block; border: 0; font: inherit; cursor: pointer; }
+.center .btn { margin-top: 22px; }
+.btn { padding: 13px 26px; border-radius: 12px; background: var(--tomato); color: #fff; font-weight: 700; text-decoration: none; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="strip" id="strip" hidden>תצוגה מקדימה: כך הלקוח רואה את העמוד. מכאן לא נשמר ולא נשלח דבר.</div>
+<header class="bar"><div class="wrap"><img src="/pay-assets/all-dark-logo.png" alt="Pro Algorithm"></div></header>
+<div id="app"><div class="wrap center" role="status">טוען את ההסכם...</div></div>
+<script>
+// /sign/<name>-<key>: a client's agreement and Appendix A, read, filled in and signed in one page. The documents
+// and the checks are the server's (api/_routes/contracts/pack.js). The company's signature after it is here too, at the
+// link from the email (contracts/countersign.js). window.PACK: a preview of both, with nothing sent.
+(() => {
+  const key = location.pathname.split("/").filter(Boolean).pop() || "";
+  const api = "/api/contracts/pack";
+  const app = document.getElementById("app");
+  const FIELDS = [
+    ["companyName", "שם העסק המלא", { autocomplete: "organization", maxlength: 80 }, "כמו שהוא רשום"],
+    ["taxId", "ח.פ. / ע.מ.", { inputmode: "numeric", dir: "ltr", maxlength: 12 }],
+    ["address", "כתובת", { autocomplete: "street-address", maxlength: 90 }, "", "wide"],
+    ["email", "אימייל", { type: "email", inputmode: "email", dir: "ltr", autocomplete: "email", maxlength: 100 }, "לכאן יישלח העותק החתום משני הצדדים", "wide"],
+    ["signerName", "שם מלא של החותם", { autocomplete: "name", maxlength: 60 }],
+    ["signerRole", "תפקיד החותם", { maxlength: 40 }],
+    ["approver", "בעל המקצוע שמאשר מטעמכם", { maxlength: 60 }, "מי שבודק ומאשר את מה שהמערכת מכינה. אפשר גם החותם עצמו", "wide"],
+  ];
+  const ERRORS = {
+    bad_company: "יש להזין את שם העסק", bad_tax_id: "המספר אינו תקין, כדאי לבדוק את הספרות", bad_address: "יש להזין כתובת", bad_email: "כתובת המייל אינה תקינה",
+    bad_name: "יש להזין שם פרטי ושם משפחה", bad_role: "יש להזין תפקיד", bad_approver: "יש להזין את שם בעל המקצוע",
+    form_changed: "ההסכם עודכן בזמן שהעמוד היה פתוח. טענו את העמוד מחדש.", already_signed: "ההסכם כבר נחתם.",
+    preview: "זו תצוגה מקדימה, ואי אפשר לחתום בה.",
+  };
+  const el = (tag, props = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) k === "class" ? (n.className = v) : k.startsWith("on") ? n.addEventListener(k.slice(2), v) : v !== false && v != null && n.setAttribute(k, v === true ? "" : v);
+    n.append(...kids.flat().filter((x) => x != null && x !== "").map((x) => (typeof x === "string" ? x.replace(/ ₪/g, "\u00a0₪") : x)));
+    return n;
+  };
+  const show = (...nodes) => app.replaceChildren(...nodes);
+  const message = (title, text, more) => show(el("div", { class: "wrap center" }, el("h1", {}, title), el("p", {}, text), more));
+
+  // the check digit of an Israeli company or ID number, as on the server
+  const taxOk = (v) => {
+    const s = v.replace(/[\s\-./]/g, "");
+    if (!/^\d{5,9}$/.test(s) || !Number(s)) return false;
+    return [...s.padStart(9, "0")].reduce((sum, d, i) => { const x = d * ((i % 2) + 1); return sum + (x > 9 ? x - 9 : x); }, 0) % 10 === 0;
+  };
+  const checks = {
+    companyName: (v) => v.length > 1 || "bad_company", taxId: (v) => taxOk(v) || "bad_tax_id", address: (v) => !!v || "bad_address", email: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) || "bad_email",
+    signerName: (v) => /\S\s+\S/.test(v) || "bad_name", signerRole: (v) => !!v || "bad_role", approver: (v) => v.length > 1 || "bad_approver",
+  };
+
+  function pad(label) {
+    const canvas = el("canvas", { role: "img", "aria-label": label });
+    const hint = el("span", {}, "חתמו כאן באצבע או בעכבר");
+    let box = null, on = false, ctx = null;
+    const fit = () => {
+      const r = canvas.getBoundingClientRect();
+      if (!r.width) return;
+      canvas.width = r.width * 2; canvas.height = r.height * 2;
+      ctx = canvas.getContext("2d");
+      ctx.scale(2, 2); ctx.lineWidth = 2.4; ctx.lineCap = ctx.lineJoin = "round"; ctx.strokeStyle = "#1c2e6e";
+      box = null; hint.hidden = false;
+    };
+    const at = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    canvas.addEventListener("pointerdown", (e) => { if (!ctx) fit(); on = true; try { canvas.setPointerCapture(e.pointerId); } catch { /* the pen left already */ } ctx.beginPath(); ctx.moveTo(...at(e)); });
+    canvas.addEventListener("pointermove", (e) => {
+      if (!on) return;
+      const [x, y] = at(e);
+      ctx.lineTo(x, y); ctx.stroke(); hint.hidden = true;
+      box = box ? [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)] : [x, y, x, y];
+    });
+    for (const t of ["pointerup", "pointercancel"]) canvas.addEventListener(t, () => { on = false; });
+    const node = el("div", { class: "pad" }, canvas, hint, el("button", { type: "button", onclick: fit }, "ניקוי"));
+    return {
+      node, fit,
+      empty: () => !box || (box[2] - box[0] < 12 && box[3] - box[1] < 12),
+      // only the ink, so that it fills the line it is printed on
+      png: () => {
+        const m = 6, x = Math.max(0, box[0] - m), y = Math.max(0, box[1] - m), w = box[2] - box[0] + 2 * m, h = box[3] - box[1] + 2 * m;
+        const out = el("canvas", { width: Math.round(w * 2), height: Math.round(h * 2) });
+        out.getContext("2d").drawImage(canvas, x * 2, y * 2, w * 2, h * 2, 0, 0, w * 2, h * 2);
+        return out.toDataURL("image/png");
+      },
+    };
+  }
+
+  function page(d) {
+    document.getElementById("strip").hidden = !d.preview;
+    const v = Object.fromEntries(FIELDS.map(([k]) => [k, ""]));
+    const live = {};                      // where what is typed shows inside the documents
+    const spot = (k, blank) => { const n = el("span", {}, blank); (live[k] ||= []).push([n, blank]); return n; };
+    const rows = {};
+    const setError = (k, code) => { rows[k].box.classList.toggle("bad", !!code); rows[k].err.textContent = code ? ERRORS[code] : ""; rows[k].input.setAttribute("aria-invalid", code ? "true" : "false"); };
+    const fields = FIELDS.map(([k, label, attrs, hint, cls]) => {
+      const err = el("span", { class: "err", role: "alert" });
+      const input = el("input", { name: k, ...attrs, oninput: () => { v[k] = input.value.trim(); setError(k); (live[k] || []).forEach(([n, blank]) => { n.textContent = v[k] || blank; }); } });
+      const box = el("label", { class: `f ${cls || ""}` }, label, input, hint ? el("span", { class: "hint" }, hint) : null, err);
+      rows[k] = { input, err, box };
+      return box;
+    });
+    const fileUrl = (id) => (d.preview && window.PACK ? null : `${api}?key=${key}&file=${id}`);
+    const head = (title, id) => el("div", { class: "doc-head" }, el("h2", {}, title), fileUrl(id) ? el("a", { href: fileUrl(id), target: "_blank", rel: "noopener" }, "פתיחה כקובץ PDF") : null);
+
+    const a = d.agreement;
+    const agreement = el("section", { class: "card doc" }, head(a.title, "agreement"),
+      a.parties.map(([k, t]) => el("p", {}, el("b", {}, `${k} `), t)),
+      el("p", {}, el("b", {}, "מייל: "), spot("email", "לפי מה שמילאתם למעלה")),
+      el("p", {}, a.recital),
+      a.clauses.map((c) => el("p", { class: c.n.includes(".") ? "sub" : "lead-in" }, el("span", { class: "n" }, c.n.includes(".") ? c.n : `${c.n}.`), ...(c.n.includes(".") ? [c.text] : (() => {
+        const i = c.text.indexOf(".") + 1;
+        return [el("b", {}, c.text.slice(0, i)), c.text.slice(i)];
+      })()))));
+    const pads = { signature: pad("חתימה על ההסכם"), signatureAnnex: pad("חתימה על נספח א'") };
+    agreement.append(el("div", { class: "sign", id: "s-signature" }, el("h3", {}, "חתימה על ההסכם"), pads.signature.node));
+
+    const x = d.annex;
+    const today = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem" }).format(new Date()).split("/").join(" / ");
+    const [before, after] = x.intro.split(/_{10,}/);
+    const cells = (r) => { const out = []; for (let i = 0; i < r.length; i += 2) out.push([r[i], r[i + 1]]); return out; };
+    const annex = el("section", { class: "card doc" }, head(x.title, "annex"),
+      el("p", {}, before, spot("taxId", "______________"), after.replace(/_{2,} ?\/ ?_{2,} ?\/ ?_{2,}/, today)),
+      x.parts.map((p) => [
+        p.title ? el("h3", {}, p.title) : el("div", { style: "height:12px" }),
+        p.head
+          ? el("ul", { class: "pay" }, p.rows.slice(1).map((r, i, all) => el("li", { class: i === all.length - 1 ? "total" : "" }, el("b", {}, r[0]), el("div", { class: "sum" }, r[2]), el("div", { class: "meta" }, [r[1], r[3]].filter(Boolean).join(" · ")))))
+          : el("dl", {}, p.rows.flatMap(cells).map(([k, t]) => el("div", {}, el("dt", {}, k), el("dd", {}, t || (k.includes("בעל המקצוע") ? spot("approver", "לפי מה שמילאתם למעלה") : ""))))),
+      ]).flat(),
+      el("div", { class: "sign", id: "s-signatureAnnex" }, el("h3", {}, "חתימה על נספח א'"), pads.signatureAnnex.node));
+
+    const accept = el("input", { type: "checkbox" });
+    const alert = el("p", { class: "alert", role: "alert", hidden: true });
+    const fail = (text, at) => { alert.textContent = text; alert.hidden = !text; at?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); };
+    const button = el("button", { class: "go", type: "button" }, "אישור ושליחת שתי החתימות");
+    button.addEventListener("click", async () => {
+      fail("");
+      let first = null;
+      for (const [k] of FIELDS) { const r = checks[k](v[k]); setError(k, r === true ? "" : r); if (r !== true) first ||= k; }
+      if (first) { fail("חסרים פרטים למעלה, בשדות המסומנים.", rows[first].box); return rows[first].input.focus({ preventScroll: true }); }
+      if (pads.signature.empty()) return fail("חסרה חתימה על ההסכם.", document.getElementById("s-signature"));
+      if (pads.signatureAnnex.empty()) return fail("חסרה חתימה על נספח א'.", document.getElementById("s-signatureAnnex"));
+      if (!accept.checked) return fail("יש לסמן את תיבת האישור.");
+      if (d.preview) return done(null);
+      button.disabled = true; button.textContent = "שומר את המסמכים החתומים...";
+      try {
+        const r = await fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, version: d.version, values: v, accept: true, signatures: { signature: pads.signature.png(), signatureAnnex: pads.signatureAnnex.png() } }) });
+        const out = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(out.error);
+        done(out.guid);
+      } catch (e) {
+        button.disabled = false; button.textContent = "אישור ושליחת שתי החתימות";
+        fail(ERRORS[e.message] || "החתימה לא נשמרה. בדקו את החיבור ונסו שוב.");
+      }
+    });
+
+    show(
+      el("header", { class: "top" }, el("div", { class: "wrap" }, el("h1", {}, `הסכם ונספח א' ל${d.client}`), el("p", {}, "ממלאים את הפרטים החסרים, קוראים את שני המסמכים וחותמים פעם אחת על כל אחד. אפשר מהטלפון או מהמחשב."))),
+      el("main", { class: "wrap" },
+        el("section", { class: "card" }, el("h2", {}, "הפרטים שלכם"), el("div", { class: "fields" }, fields)),
+        agreement, annex,
+        el("section", { class: "card" }, el("h2", {}, "אישור"),
+          el("label", { class: "ok" }, accept, el("span", {}, "קראתי את ההסכם ואת נספח א', אני מסכים/ה לתנאיהם ומוסמך/ת לחתום בשם ", spot("companyName", "העסק"), ". ידוע לי שחתימה אלקטרונית זו מחייבת כחתימה בכתב יד.")),
+          button, alert,
+          el("p", { class: "note" }, "אחרי החתימה שלכם חותמת גם פרו אלגוריתם, ואז ההסכם נכנס לתוקף והעותק החתום משני הצדדים מגיע אליכם במייל."))));
+    Object.values(pads).forEach((p) => p.fit());
+    let width = innerWidth;               // a phone's address bar changes the height only
+    addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; Object.values(pads).forEach((p) => p.fit()); } });
+  }
+
+  function done(guid) {
+    message("שני המסמכים נחתמו, תודה", "עכשיו חותמת גם פרו אלגוריתם. אחריה ההסכם נכנס לתוקף, והעותק החתום משני הצדדים מגיע אליכם במייל.",
+      guid ? el("div", {}, el("a", { class: "btn", href: `${api}?key=${key}&pdf=${guid}` }, "הורדת העותק עם החתימה שלכם"), el("p", { class: "note" }, "ההורדה מכאן פעילה ליממה."))
+        : el("div", {}, el("p", { class: "note" }, "זו תצוגה מקדימה. כאן הלקוח יוכל להוריד את העותק שלו."), el("button", { class: "btn", type: "button", onclick: () => company(window.PACK.company) }, "להמשיך לעמוד החתימה של פרו אלגוריתם")));
+    scrollTo(0, 0);
+  }
+
+  // the company's page: the client's signed copy and one signature, which goes on both documents
+  function company(d) {
+    const strip = document.getElementById("strip");
+    strip.hidden = !d.preview;
+    strip.textContent = "תצוגה מקדימה: העמוד שלך, אחרי שהלקוח חתם. מכאן לא נשמר ולא נשלח דבר.";
+    const day = (iso) => new Date(iso).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+    const file = d.preview && window.PACK ? null : `/api/contracts/countersign?link=${key}&pdf=1`;
+    const link = file ? el("a", { class: "btn", href: file, target: "_blank", rel: "noopener" }, d.countersignedAt ? "פתיחת העותק החתום משני הצדדים" : "פתיחת העותק שהלקוח חתם") : el("p", { class: "note" }, "כאן ייפתח העותק שהלקוח חתם עליו.");
+    if (d.countersignedAt) return message("ההסכם חתום משני הצדדים", `החתימה של פרו אלגוריתם נקלטה ב-${day(d.countersignedAt)}.`, link);
+    const sig = pad("חתימה בשם פרו אלגוריתם");
+    const accept = el("input", { type: "checkbox" });
+    const alert = el("p", { class: "alert", role: "alert", hidden: true });
+    const fail = (t) => { alert.textContent = t; alert.hidden = !t; };
+    const button = el("button", { class: "go", type: "button" }, "חתימה ושליחת העותק לכולם");
+    const finish = (mailed) => {
+      message("ההסכם חתום משני הצדדים", mailed ? (mailed.client && mailed.company ? "העותק החתום נשלח ללקוח ואליכם במייל." : "החתימה נשמרה, אבל לא כל המיילים יצאו. אפשר לפתוח את העותק כאן ולשלוח אותו.") : "כאן העותק החתום נשלח ללקוח ולכתובות של פרו אלגוריתם. בתצוגה המקדימה לא נשלח דבר.",
+        file ? el("a", { class: "btn", href: file, target: "_blank", rel: "noopener" }, "פתיחת העותק החתום") : null);
+      scrollTo(0, 0);
+    };
+    button.addEventListener("click", async () => {
+      fail("");
+      if (sig.empty()) return fail("חסרה חתימה.");
+      if (!accept.checked) return fail("יש לסמן את תיבת האישור.");
+      if (d.preview) return finish(null);
+      button.disabled = true; button.textContent = "חותם ושולח...";
+      try {
+        const r = await fetch("/api/contracts/countersign", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link: key, accept: true, signature: sig.png() }) });
+        const out = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(out.error);
+        finish(out.mailed);
+      } catch (e) {
+        button.disabled = false; button.textContent = "חתימה ושליחת העותק לכולם";
+        fail(ERRORS[e.message] || "החתימה לא נשמרה. בדקו את החיבור ונסו שוב.");
+      }
+    });
+    show(
+      el("header", { class: "top" }, el("div", { class: "wrap" }, el("h1", {}, `החתימה שלך על ההסכם עם ${d.client}`), el("p", {}, `הלקוח כבר חתם: ${d.signer}, ${day(d.signedAt)}.`))),
+      el("main", { class: "wrap" },
+        el("section", { class: "card" }, el("h2", {}, "העותק של הלקוח"), link),
+        el("section", { class: "card" }, el("h2", {}, `חתימה: ${d.company.name}, ${d.company.role}`), sig.node,
+          el("p", { class: "note" }, "החתימה תופיע פעם אחת על ההסכם ופעם אחת על נספח א'."),
+          el("p", { class: "note" }, "אחרי החתימה העותק יישלח ללקוח, לכתובת שמילאו: ", el("b", { dir: "ltr" }, d.email), ", וגם לכתובות הקבועות של פרו אלגוריתם."),
+          el("label", { class: "ok", style: "margin-top:16px" }, accept, el("span", {}, "קראתי את ההסכם ואת נספח א', ואני חותם/ת עליהם בשם פרו אלגוריתם בע\"מ. ידוע לי שחתימה אלקטרונית זו מחייבת כחתימה בכתב יד.")),
+          button, alert)));
+    sig.fit();
+    scrollTo(0, 0);
+  }
+
+  const inactive = () => message("הקישור אינו פעיל", "בדקו שהקישור הועתק במלואו, או פנו אלינו לקבלת קישור חדש.");
+  const broken = () => message("העמוד לא נטען", "כנראה תקלה רגעית בחיבור. נסו לטעון את העמוד שוב.");
+  if (window.PACK) return page({ ...window.PACK, preview: true });
+  if (/^[0-9a-f]{32}-[0-9a-f]{40}$/.test(key)) {
+    fetch(`/api/contracts/countersign?link=${key}`).then(async (r) => { if (r.status === 404) return inactive(); if (!r.ok) throw new Error(); company(await r.json()); }).catch(broken);
+    return;
+  }
+  fetch(`${api}?key=${key}`).then(async (r) => {
+    if (r.status === 404) return inactive();
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+    if (d.signed) return message("ההסכם כבר נחתם", "העותק החתום אצל פרו אלגוריתם. אפשר לבקש אותו מאיתנו בכל עת.");
+    page(d);
+  }).catch(broken);
+})();
+</script>
+</body>
+</html>

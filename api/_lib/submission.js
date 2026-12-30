@@ -10,8 +10,10 @@ const NOTIFY_URL = "https://api.fleet360.co.il/contracts/notifySigned";
 
 /** form: { id, title, blocks } as the signer saw it. images: [[signature block id, { contentType, bytes }]].
  *  consent: the sentence the signer ticked, when the page has one. before(db): more to write in the same
- *  transaction, first. -> { id, guid, documentHash } */
-export async function saveSubmission(req, form, fieldValues, images, { consent = null, before } = {}) {
+ *  transaction, first. pdf(submission): makes the signed PDF in place of the plain one. countersign: the
+ *  company signs after the client (countersign.js), with these details.
+ *  -> { id, guid, documentHash } */
+export async function saveSubmission(req, form, fieldValues, images, { consent = null, before, pdf, countersign = null } = {}) {
   const formSnapshot = { title: form.title, blocks: form.blocks || [] };
   const signer = extractSignerInfo(form, fieldValues);
   const ip = clientIp(req);
@@ -50,12 +52,13 @@ export async function saveSubmission(req, form, fieldValues, images, { consent =
       `INSERT INTO sign.audit_log (submission_id, form_id, signer_name, signer_email, signer_ip, signer_user_agent,
          signed_at_utc, guid, document_hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
       [s.rows[0].id, form.id, signer.signer_name, signer.signer_email, ip, ua, signedAt, guid, documentHash]);
+    if (countersign) await db.query("UPDATE sign.submissions SET countersign = $2 WHERE id = $1", [s.rows[0].id, JSON.stringify(countersign)]);
     await db.query("UPDATE sign.forms SET submission_count = submission_count + 1 WHERE id = $1", [form.id]);
     return s.rows[0].id;
   });
 
   try {
-    await ensureSignedPdf(id);
+    await ensureSignedPdf(id, pdf);
   } catch (err) {
     console.error("[contracts/submission] signed PDF failed:", err);
   }
