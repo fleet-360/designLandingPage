@@ -1,5 +1,6 @@
 // /api/contracts/pack   a client's agreement and Appendix A, at /sign/<name>-<key> (sign-pack.js)
-//   GET ?key=                 -> { title, client, agreement, annex, files: [{ id, name }], version, signed, preview }
+//   GET ?key=                 -> { title, client, given, agreement, annex, schedule, files: [{ id, name }], version, signed, preview }
+//     given: the client's details the documents already print. schedule: a payments table to look at, not signed.
 //   GET ?key=&file=<id>       -> the original PDF of one document
 //   GET ?key=&pdf=<guid>      -> the signed PDF, for a day after the signature; after that the office sends it
 //   POST { key, version, values, signatures: { signature, signatureAnnex }: PNG data URLs, accept: true } -> { ok, guid }
@@ -35,8 +36,10 @@ export default route(["GET", "POST"], async (req, res) => {
     return json(res, 200, {
       title: pack.title,
       client: pack.client,
+      given: pack.given,
       agreement: pack.agreement,
       annex: pack.annex,
+      schedule: pack.schedule,
       files: pack.files.map(({ id, name }) => ({ id, name })),
       version: versionOf(pack),
       signed: rows.length > 0,
@@ -50,7 +53,7 @@ export default route(["GET", "POST"], async (req, res) => {
   const pack = openPack(b.key);
   if (!pack) throw new HttpError(404, "not_found");
   if (b.accept !== true) throw new HttpError(400, "not_accepted");
-  const v = cleanPackValues(b.values && typeof b.values === "object" ? b.values : {});
+  const v = cleanPackValues(b.values && typeof b.values === "object" ? b.values : {}, pack.given);
   const png = (k) => parseDataUrl(b.signatures?.[k], { allowed: ["image/png"], maxBytes: 1024 * 1024 });
   const images = { signature: png("signature"), signatureAnnex: png("signatureAnnex") };
   if (b.version !== versionOf(pack)) throw new HttpError(409, "form_changed");

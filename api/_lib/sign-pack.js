@@ -41,8 +41,11 @@ export function openPack(address, packs = PACKS) {
   }
 }
 
-/** What the client typed -> clean values, or 400 with the code of the first problem */
-export function cleanPackValues(b) {
+/** What the client typed -> clean values, or 400 with the code of the first problem. given: details the documents
+ *  already print, so they are the pack's own whatever was typed; only the email the signed copy goes to can differ. */
+export function cleanPackValues(typed, given = {}) {
+  const { email, ...printed } = given;
+  const b = { ...typed, ...printed };
   const v = {
     companyName: str(b.companyName, 80),
     taxId: taxIdIL(b.taxId),

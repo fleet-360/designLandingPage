@@ -1,6 +1,7 @@
 // Makes a signing link for one client's agreement and Appendix A (api/_lib/sign-pack.js):
 //   node tools/sales/make_pack.mjs <pack.json> [key]
-// pack.json: { title, client, formId, company, copies, agreement, annex, files: [{ id, name, path }], stamps, companyStamps }, kept outside
+// pack.json: { title, client, formId, company, copies, agreement, annex, files: [{ id, name, path }], stamps, companyStamps },
+// and optionally given: { companyName, taxId, address, email } that the files already print, and schedule: { title, intro, rows }. Kept outside
 // this public repo. The link is www.pro-algo.com/sign/<any-name>-<key>. Adds the encrypted pack to api/_lib/sign-packs.js and prints the link's key, which is written
 // nowhere: keep it with the client's files. The same key again replaces that client's pack.
 import { createCipheriv, randomBytes, randomInt } from "node:crypto";

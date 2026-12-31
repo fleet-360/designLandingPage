@@ -36,6 +36,11 @@ test("what the client typed", () => {
   for (const [bad, c] of [[{ taxId: "123456789" }, "bad_tax_id"], [{ address: "" }, "bad_address"], [{ email: "a@" }, "bad_email"], [{ signerRole: " " }, "bad_role"], [{ approver: "" }, "bad_approver"]]) assert.equal(code(bad), c);
 });
 
+test("details the documents already print are the pack's own", () => {
+  const v = cleanPackValues({ ...values, companyName: "אחר", taxId: "1", address: "" }, { companyName: values.companyName, taxId: values.taxId, address: values.address, email: "printed@example.com" });
+  assert.deepEqual(v, values);
+});
+
 test("the document names the signer, fills the blanks and holds two signatures", () => {
   const doc = packDocument(pack, cleanPackValues(values), new Date("2030-01-01T23:30:00Z"));
   assert.deepEqual(extractSignerInfo(doc, doc.fieldValues), { signer_name: "ישראלה ישראלי", signer_id_number: "123456782", signer_email: "a@example.com" });

@@ -156,14 +156,16 @@ dd { margin: 0; overflow-wrap: anywhere; }
 
   function page(d) {
     document.getElementById("strip").hidden = !d.preview;
-    const v = Object.fromEntries(FIELDS.map(([k]) => [k, ""]));
+    const given = d.given || {};          // what the documents already print: shown, not asked for again
+    const v = Object.fromEntries(FIELDS.map(([k]) => [k, given[k] || ""]));
+    const ask = FIELDS.filter(([k]) => !given[k] || k === "email");
     const live = {};                      // where what is typed shows inside the documents
-    const spot = (k, blank) => { const n = el("span", {}, blank); (live[k] ||= []).push([n, blank]); return n; };
+    const spot = (k, blank) => { const n = el("span", {}, v[k] || blank); (live[k] ||= []).push([n, blank]); return n; };
     const rows = {};
     const setError = (k, code) => { rows[k].box.classList.toggle("bad", !!code); rows[k].err.textContent = code ? ERRORS[code] : ""; rows[k].input.setAttribute("aria-invalid", code ? "true" : "false"); };
-    const fields = FIELDS.map(([k, label, attrs, hint, cls]) => {
+    const fields = ask.map(([k, label, attrs, hint, cls]) => {
       const err = el("span", { class: "err", role: "alert" });
-      const input = el("input", { name: k, ...attrs, oninput: () => { v[k] = input.value.trim(); setError(k); (live[k] || []).forEach(([n, blank]) => { n.textContent = v[k] || blank; }); } });
+      const input = el("input", { name: k, value: v[k] || null, ...attrs, oninput: () => { v[k] = input.value.trim(); setError(k); (live[k] || []).forEach(([n, blank]) => { n.textContent = v[k] || blank; }); } });
       const box = el("label", { class: `f ${cls || ""}` }, label, input, hint ? el("span", { class: "hint" }, hint) : null, err);
       rows[k] = { input, err, box };
       return box;
@@ -174,7 +176,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
     const a = d.agreement;
     const agreement = el("section", { class: "card doc" }, head(a.title, "agreement"),
       a.parties.map(([k, t]) => el("p", {}, el("b", {}, `${k} `), t)),
-      el("p", {}, el("b", {}, "מייל: "), spot("email", "לפי מה שמילאתם למעלה")),
+      given.email ? null : el("p", {}, el("b", {}, "מייל: "), spot("email", "לפי מה שמילאתם למעלה")),
       el("p", {}, a.recital),
       a.clauses.map((c) => el("p", { class: c.n.includes(".") ? "sub" : "lead-in" }, el("span", { class: "n" }, c.n.includes(".") ? c.n : `${c.n}.`), ...(c.n.includes(".") ? [c.text] : (() => {
         const i = c.text.indexOf(".") + 1;
@@ -186,9 +188,10 @@ dd { margin: 0; overflow-wrap: anywhere; }
     const x = d.annex;
     const today = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem" }).format(new Date()).split("/").join(" / ");
     const [before, after] = x.intro.split(/_{10,}/);
+    const onDay = (t) => t.replace(/_{2,} ?\/ ?_{2,} ?\/ ?_{2,}/, today);
     const cells = (r) => { const out = []; for (let i = 0; i < r.length; i += 2) out.push([r[i], r[i + 1]]); return out; };
     const annex = el("section", { class: "card doc" }, head(x.title, "annex"),
-      el("p", {}, before, spot("taxId", "______________"), after.replace(/_{2,} ?\/ ?_{2,} ?\/ ?_{2,}/, today)),
+      el("p", {}, ...(after == null ? [onDay(before)] : [before, spot("taxId", "______________"), onDay(after)])),
       x.parts.map((p) => [
         p.title ? el("h3", {}, p.title) : el("div", { style: "height:12px" }),
         p.head
@@ -197,6 +200,11 @@ dd { margin: 0; overflow-wrap: anywhere; }
       ]).flat(),
       el("div", { class: "sign", id: "s-signatureAnnex" }, el("h3", {}, "חתימה על נספח א'"), pads.signatureAnnex.node));
 
+    const s = d.schedule;
+    const schedule = s ? el("section", { class: "card doc" }, el("div", { class: "doc-head" }, el("h2", {}, s.title)), el("p", {}, s.intro),
+      el("ul", { class: "pay" }, s.rows.slice(1).map((r) => el("li", { class: r[0] === "סך הכול" ? "total" : "" }, el("b", {}, r[0] === "סך הכול" ? `${r[0]}, ${r[1]}` : `${s.rows[0][0]} ${r[0]}, ${r[1]}`), el("div", { class: "sum" }, r[2]), r[3] ? el("div", { class: "meta" }, r[3]) : null))),
+      el("p", { class: "note" }, "הלוח מובא לנוחותכם, לפי נספח א'. לא חותמים עליו.")) : null;
+
     const accept = el("input", { type: "checkbox" });
     const alert = el("p", { class: "alert", role: "alert", hidden: true });
     const fail = (text, at) => { alert.textContent = text; alert.hidden = !text; at?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); };
@@ -204,7 +212,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
     button.addEventListener("click", async () => {
       fail("");
       let first = null;
-      for (const [k] of FIELDS) { const r = checks[k](v[k]); setError(k, r === true ? "" : r); if (r !== true) first ||= k; }
+      for (const [k] of ask) { const r = checks[k](v[k]); setError(k, r === true ? "" : r); if (r !== true) first ||= k; }
       if (first) { fail("חסרים פרטים למעלה, בשדות המסומנים.", rows[first].box); return rows[first].input.focus({ preventScroll: true }); }
       if (pads.signature.empty()) return fail("חסרה חתימה על ההסכם.", document.getElementById("s-signature"));
       if (pads.signatureAnnex.empty()) return fail("חסרה חתימה על נספח א'.", document.getElementById("s-signatureAnnex"));
@@ -225,8 +233,8 @@ dd { margin: 0; overflow-wrap: anywhere; }
     show(
       el("header", { class: "top" }, el("div", { class: "wrap" }, el("h1", {}, `הסכם ונספח א' ל${d.client}`), el("p", {}, "ממלאים את הפרטים החסרים, קוראים את שני המסמכים וחותמים פעם אחת על כל אחד. אפשר מהטלפון או מהמחשב."))),
       el("main", { class: "wrap" },
-        el("section", { class: "card" }, el("h2", {}, "הפרטים שלכם"), el("div", { class: "fields" }, fields)),
-        agreement, annex,
+        el("section", { class: "card" }, el("h2", {}, "הפרטים שלכם"), given.companyName ? el("dl", { style: "margin-bottom:16px" }, FIELDS.filter((f) => !ask.includes(f)).map(([k, label]) => el("div", {}, el("dt", {}, label), el("dd", {}, given[k])))) : null, el("div", { class: "fields" }, fields)),
+        agreement, annex, schedule,
         el("section", { class: "card" }, el("h2", {}, "אישור"),
           el("label", { class: "ok" }, accept, el("span", {}, "קראתי את ההסכם ואת נספח א', אני מסכים/ה לתנאיהם ומוסמך/ת לחתום בשם ", spot("companyName", "העסק"), ". ידוע לי שחתימה אלקטרונית זו מחייבת כחתימה בכתב יד.")),
           button, alert,
