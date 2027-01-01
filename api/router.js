@@ -48,6 +48,13 @@ export const ROUTES = {
   "crm/docs": () => import("./_routes/crm/docs.js"),
   "crm/missed-calls": () => import("./_routes/crm/missed-calls.js"),
 
+  "mcp": () => import("./_routes/mcp.js"),
+  "mcp/authorize": () => import("./_routes/mcp/authorize.js"),
+  "mcp/metadata": () => import("./_routes/mcp/metadata.js"),
+  "mcp/register": () => import("./_routes/mcp/register.js"),
+  "mcp/revoke": () => import("./_routes/mcp/revoke.js"),
+  "mcp/token": () => import("./_routes/mcp/token.js"),
+
   "outbox/item": () => import("./_routes/outbox/item.js"),
   "outbox/result": () => import("./_routes/outbox/result.js"),
 

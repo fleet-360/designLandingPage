@@ -136,6 +136,14 @@
   ],
   "rewrites": [
     {
+      "source": "/.well-known/oauth-protected-resource/:path*",
+      "destination": "/api/router?__route=mcp/metadata&doc=resource"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server/:path*",
+      "destination": "/api/router?__route=mcp/metadata&doc=server"
+    },
+    {
       "source": "/api/:route*",
       "destination": "/api/router?__route=:route*"
     },

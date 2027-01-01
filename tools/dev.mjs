@@ -53,6 +53,12 @@ http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   let pathname = decodeURIComponent(url.pathname);
   if (pathname.startsWith("/api/")) return api(req, res, pathname);
+  // how Claude finds the MCP server's sign-in (vercel.json rewrites)
+  const known = /^\/\.well-known\/oauth-(protected-resource|authorization-server)(\/|$)/.exec(pathname);
+  if (known) {
+    req.url = `/api/router?__route=mcp/metadata&doc=${known[1] === "protected-resource" ? "resource" : "server"}`;
+    return api(req, res);
+  }
 
   for (const r of rules()) {
     if (r.src !== pathname) continue;
