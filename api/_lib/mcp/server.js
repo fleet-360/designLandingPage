@@ -96,7 +96,8 @@ async function useToken(grant, tool, args, preview, token) {
 async function recorded(ctx, tool, args) {
   const { grant } = ctx;
   const h = hash(args);
-  if (tool.creates) {
+  // adding the same thing twice in a row is a repeated call; changing something back and forth is not
+  if (typeof tool.creates === "function" ? tool.creates(args) : tool.creates) {
     const again = (await query(
       `SELECT result FROM mcp.calls WHERE grant_id = $1 AND tool = $2 AND args_hash = $3 AND status = 'done' AND at > now() - make_interval(secs => $4) ORDER BY id DESC LIMIT 1`,
       [grant.id, tool.name, h, REPEAT_SECONDS])).rows[0];

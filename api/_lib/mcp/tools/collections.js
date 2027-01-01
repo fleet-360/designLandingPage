@@ -147,7 +147,7 @@ export const collectionsTools = [
   },
 
   {
-    name: "save_collections_customer", title: "Add or change a customer", access: "write", who: "admin", creates: true,
+    name: "save_collections_customer", title: "Add or change a customer", access: "write", who: "admin", creates: (a) => !a.customer_id,
     description: "Adds a customer to collections, or changes one when customer_id is given (only the fields given change). Search first, so that nobody is added twice.",
     input: { customer_id: s.id("The customer to change; left out adds a new one"), name: s.text("The customer's name", 120), ...custFields },
     async run(ctx, { customer_id: id, ...a }) {
@@ -186,7 +186,7 @@ export const collectionsTools = [
     },
   },
   {
-    name: "save_check_pickup", title: "Plan a check pickup", access: "write", who: "admin", creates: true,
+    name: "save_check_pickup", title: "Plan a check pickup", access: "write", who: "admin", creates: (a) => !a.pickup_id,
     description: "Plans a courier pickup of a customer's checks, or changes one when pickup_id is given. A new one takes the customer's open checks that have no pickup date. Nobody is told: the courier is ordered outside the system.",
     input: { pickup_id: s.id("The pickup to change"), ...who, date: s.date("When"), check_count: s.int("How many checks (counted from the payments when left out)", 0, 1000), total: s.number("Their sum", 0), contact_person: s.text("Who hands them over", 120), address: s.text("Where", 200), notes: s.text("Notes", 1000) },
     async run(ctx, a) {

@@ -181,6 +181,7 @@ ok(`both protocol generations answer; ${tools.length} tools`);
 // ---- spec requests and deals ----
 
 const CO = `חברת בדיקה ${RUN}`;
+const TAX = String(510000000 + (parseInt(RUN, 16) % 9000000));   // collections finds a customer by it
 const mail = `client-${RUN}@example.com`;
 const spec = (await A.tool("create_spec_request", { client_name: "ישראל ישראלי", company: CO, email: mail, phone: "0501234567", price_before_vat: 1200, crm_client_id: `crm-${RUN}` })).created;
 assert.equal(spec.price_before_vat, 1200);
@@ -210,7 +211,7 @@ assert.equal(sent.email.sent, true);
 assert.equal(toro.length, 1);
 ok("sending takes a fresh yes to exactly what was shown");
 
-const dealArgs = { project: { name: `פרויקט ${RUN}`, summary: "מערכת לדוגמה" }, price_before_vat: 50000, client: { company: CO, signer_name: "ישראל ישראלי", email: mail, tax_id: "513000000" }, service: { enabled: true, monthly_before_vat: 900, first_charge_date: "2027-06-01" } };
+const dealArgs = { project: { name: `פרויקט ${RUN}`, summary: "מערכת לדוגמה" }, price_before_vat: 50000, client: { company: CO, signer_name: "ישראל ישראלי", email: mail, tax_id: TAX }, service: { enabled: true, monthly_before_vat: 900, first_charge_date: "2027-06-01" } };
 const pv = await A.tool("preview_deal", dealArgs);
 assert.equal(pv.payments.reduce((t, x) => t + x.before_vat, 0), 50000);
 assert.equal((await A.tool("list_deals", { search: CO })).total, 0);
